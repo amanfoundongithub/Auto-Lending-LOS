@@ -15,19 +15,20 @@ import org.springframework.context.annotation.Configuration;
 public class ApplicationMessagingConfig {
 
     @Bean
-    public Queue applicationDecisionQueue() {
+    Queue applicationDecisionQueue() {
         return new Queue(MessagingConstants.QUEUE_APPLICATION_DECISION_RENDERED, true);
     }
 
     @Bean
-    public Binding applicationDecisionBinding(Queue applicationDecisionQueue, TopicExchange autoLosTopicExchange) {
+    Binding applicationDecisionBinding(Queue applicationDecisionQueue, TopicExchange autoLosTopicExchange) {
         return BindingBuilder.bind(applicationDecisionQueue)
                 .to(autoLosTopicExchange)
                 .with(MessagingConstants.ROUTING_KEY_DECISION_RENDERED);
     }
 
     @Bean
-    public EventPublisher eventPublisher(RabbitTemplate rabbitTemplate) {
+    EventPublisher eventPublisher(RabbitTemplate rabbitTemplate) {
         return new RabbitEventPublisher(rabbitTemplate, MessagingConstants.AUTO_LOS_TOPIC_EXCHANGE);
     }
+    
 }
