@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class DecisionRenderedListener {
 
-    private static final Logger log = LoggerFactory.getLogger(DecisionRenderedListener.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(DecisionRenderedListener.class);
 
     private final LoanApplicationService applicationService;
 
@@ -25,21 +25,19 @@ public class DecisionRenderedListener {
 
     @RabbitListener(queues = MessagingConstants.QUEUE_APPLICATION_DECISION_RENDERED)
     public void onDecisionRendered(
-            DomainEvent<DecisionRenderedPayload> event,
-            @Header(name = CorrelationIdFilter.CORRELATION_ID_HEADER, required = false) String correlationId) {
-
+        DomainEvent<DecisionRenderedPayload> event,
+        @Header(name = CorrelationIdFilter.CORRELATION_ID_HEADER, required = false) String correlationId
+    ) {
         if (correlationId != null) {
             MDC.put(CorrelationIdFilter.MDC_KEY, correlationId);
         }
-
         try {
-            log.info("[RABBITMQ CONSUME] Received DecisionRenderedEvent for AppId='{}' -> Result='{}'",
-                    event.aggregateId(), event.payload().decisionStatus());
-
+            LOGGER.info("[DECISION_RENDERED_CONSUMER] Received DecisionRenderedEvent for AppId='{}' -> Result='{}'",
+                    event.aggregateId(), 
+                    event.payload().decisionStatus());
             applicationService.updateDecision(event.aggregateId(), event.payload());
-
         } catch (Exception ex) {
-            log.error("Failed to update application with decision result", ex);
+            LOGGER.error("Failed to update application with decision result", ex);
         } finally {
             MDC.remove(CorrelationIdFilter.MDC_KEY);
         }
