@@ -30,5 +30,17 @@ public class ApplicationMessagingConfig {
     EventPublisher eventPublisher(RabbitTemplate rabbitTemplate) {
         return new RabbitEventPublisher(rabbitTemplate, MessagingConstants.AUTO_LOS_TOPIC_EXCHANGE);
     }
-    
+
+    @Bean
+    public Queue applicationDocumentUploadedQueue() {
+        return new Queue(MessagingConstants.QUEUE_APPLICATION_DOCUMENT_UPLOADED, true);
+    }
+
+    @Bean
+    public Binding documentUploadedBinding(Queue applicationDocumentUploadedQueue, TopicExchange autoLosTopicExchange) {
+        return BindingBuilder.bind(applicationDocumentUploadedQueue)
+                .to(autoLosTopicExchange)
+                .with(MessagingConstants.ROUTING_KEY_DOCUMENT_UPLOADED);
+    }
+
 }
