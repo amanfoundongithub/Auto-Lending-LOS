@@ -3,17 +3,26 @@ package com.autolos.application.service;
 import com.autolos.application.domain.LoanApplication;
 import com.autolos.contracts.dto.ApplicationResponse;
 import com.autolos.contracts.dto.CreateApplicationRequest;
+import com.autolos.contracts.events.ApplicationSubmittedPayload;
+import com.autolos.contracts.events.DomainEvent;
+import com.autolos.logging.CorrelationIdFilter;
+import com.autolos.messaging.EventPublisher;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
 
 @Service
 public class LoanApplicationService {
 
-	// Concurrent in-memory store before plugging persistence
 	private final Map<String, LoanApplication> applicationStore = new ConcurrentHashMap<>();
+	private final EventPublisher eventPublisher;
+
+	public LoanApplicationService(EventPublisher eventPublisher) {
+		this.eventPublisher = eventPublisher;
+	}
 
 	public ApplicationResponse createDraft(CreateApplicationRequest request) {
 		String appId = "APP-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
@@ -35,6 +44,20 @@ public class LoanApplicationService {
 		}
 
 		app.submit();
+
+		// 1. Create clean payload
+		ApplicationSubmittedPayload payload = new ApplicationSubmittedPayload(app.getId(), app.getDealerId(),
+				app.getCustomerId(), app.getPrimaryApplicant(), app.getCoApplicant(), app.getVehicle(),
+				app.getDealStructure());
+
+		// 2. Wrap in standardized DomainEvent<T> envelope
+		String correlationId = MDC.get(CorrelationIdFilter.MDC_KEY);
+		DomainEvent<ApplicationSubmittedPayload> event = DomainEvent.of("APPLICATION_SUBMITTED", app.getId(),
+				correlationId, payload);
+
+		// 3. Publish
+		eventPublisher.publish(event);
+
 		return toResponse(app);
 	}
 
