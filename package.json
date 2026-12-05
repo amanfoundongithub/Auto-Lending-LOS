@@ -1,0 +1,13 @@
+{
+  "name": "auto-los-monorepo",
+  "version": "0.0.1",
+  "private": true,
+  "scripts": {
+    "format": "prettier --write \"**/*.{json,md,yml,yaml,ts,html,css}\"",
+    "lint:web": "pnpm -r --filter \"./web/*\" run lint",
+    "clean": "./gradlew clean && pnpm -r run clean"
+  },
+  "devDependencies": {
+    "prettier": "^3.2.5"
+  }
+}
