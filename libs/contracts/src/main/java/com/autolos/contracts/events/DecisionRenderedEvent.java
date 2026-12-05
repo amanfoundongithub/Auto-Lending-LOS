@@ -6,19 +6,8 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
-public record DecisionRenderedEvent(
-    String eventId,
-    String applicationId,
-    ApplicationStatus decisionStatus,
-    CreditTier creditTier,
-    Integer creditScore,
-    BigDecimal approvedAmount,
-    BigDecimal buyRate,
-    BigDecimal contractApr,
-    BigDecimal ltvRatio,
-    BigDecimal dtiRatio,
-    BigDecimal ptiRatio,
-    List<String> requiredStipulations,
-    List<String> adverseActionReasons,
-    Instant timestamp
-) {}
+public record DecisionRenderedEvent(String eventId, String applicationId, ApplicationStatus decisionStatus,
+		CreditTier creditTier, Integer creditScore, BigDecimal approvedAmount, BigDecimal buyRate,
+		BigDecimal contractApr, BigDecimal ltvRatio, BigDecimal dtiRatio, BigDecimal ptiRatio,
+		List<String> requiredStipulations, List<String> adverseActionReasons, Instant timestamp) {
+}

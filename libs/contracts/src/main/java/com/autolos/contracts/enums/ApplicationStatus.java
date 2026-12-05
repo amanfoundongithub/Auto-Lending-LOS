@@ -1,26 +1,12 @@
 package com.autolos.contracts.enums;
 
 /**
- * Application status for tracking the status of loan 
- * application.
- * 
+ * Application status for tracking the status of loan application.
+ *
  * @author amanfoundongithub
  * @version 1.0.0
- * 
+ *
  */
 public enum ApplicationStatus {
-    DRAFT,
-    SUBMITTED,
-    IN_REVIEW,
-    DECIDED_APPROVED,
-    DECIDED_CONDITIONALLY_APPROVED,
-    DECIDED_DECLINED,
-    STIPULATIONS_PENDING,
-    STIPULATIONS_CLEARED,
-    CONTRACT_GENERATED,
-    CONTRACT_SIGNED,
-    FUNDING_PENDING,
-    FUNDED,
-    CANCELLED,
-    EXPIRED
+	DRAFT, SUBMITTED, IN_REVIEW, DECIDED_APPROVED, DECIDED_CONDITIONALLY_APPROVED, DECIDED_DECLINED, STIPULATIONS_PENDING, STIPULATIONS_CLEARED, CONTRACT_GENERATED, CONTRACT_SIGNED, FUNDING_PENDING, FUNDED, CANCELLED, EXPIRED
 }

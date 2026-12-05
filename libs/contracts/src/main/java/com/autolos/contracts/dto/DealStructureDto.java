@@ -7,13 +7,9 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import java.math.BigDecimal;
 
-public record DealStructureDto(
-    @NotNull @Positive BigDecimal requestedLoanAmount,
-    @NotNull @PositiveOrZero BigDecimal downPayment,
-    @PositiveOrZero BigDecimal tradeInAllowance,
-    @PositiveOrZero BigDecimal tradeInPayoff,
-    @NotNull @Min(12) @Max(84) Integer tenorMonths,
-    @PositiveOrZero BigDecimal gapInsuranceAmount,
-    @PositiveOrZero BigDecimal warrantyAmount,
-    @PositiveOrZero BigDecimal dealerMarkupRate
-) {}
+public record DealStructureDto(@NotNull @Positive BigDecimal requestedLoanAmount,
+		@NotNull @PositiveOrZero BigDecimal downPayment, @PositiveOrZero BigDecimal tradeInAllowance,
+		@PositiveOrZero BigDecimal tradeInPayoff, @NotNull @Min(12) @Max(84) Integer tenorMonths,
+		@PositiveOrZero BigDecimal gapInsuranceAmount, @PositiveOrZero BigDecimal warrantyAmount,
+		@PositiveOrZero BigDecimal dealerMarkupRate) {
+}
