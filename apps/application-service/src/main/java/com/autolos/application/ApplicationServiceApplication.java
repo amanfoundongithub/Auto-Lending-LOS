@@ -25,9 +25,9 @@ public class ApplicationServiceApplication {
 		return registration;
 	}
 
-	@Bean 
+	@Bean
 	EventPublisher eventPublisher() {
 		return new LoggingEventPublisher();
 	}
-	
+
 }
