@@ -33,5 +33,13 @@ public class LoanApplicationController {
 	public ResponseEntity<ApplicationResponse> getById(@PathVariable String id) {
 		return service.getById(id).map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
 	}
-	
+
+	@PostMapping("/{id}/stipulations/{stipCode}/verify")
+	public ResponseEntity<ApplicationResponse> verifyStipulation(
+			@PathVariable String id,
+			@PathVariable String stipCode,
+			@RequestParam(defaultValue = "UW-ADMIN") String underwriterId) {
+		return ResponseEntity.ok(service.verifyStipulation(id, stipCode, underwriterId));
+	}
+
 }
