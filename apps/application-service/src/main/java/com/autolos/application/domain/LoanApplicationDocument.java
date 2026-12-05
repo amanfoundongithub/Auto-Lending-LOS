@@ -5,6 +5,9 @@ import com.autolos.contracts.dto.DealStructureDto;
 import com.autolos.contracts.dto.VehicleDto;
 import com.autolos.contracts.enums.ApplicationStatus;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.LastModifiedDate;
@@ -16,7 +19,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
 
 @Document(collection = "loan_applications")
 @CompoundIndexes({
-    @CompoundIndex(name = "dealer_status_idx", def = "{'dealerId': 1, 'status': 1}")
+        @CompoundIndex(name = "dealer_status_idx", def = "{'dealerId': 1, 'status': 1}")
 })
 public class LoanApplicationDocument {
 
@@ -47,7 +50,10 @@ public class LoanApplicationDocument {
     @LastModifiedDate
     private Instant updatedAt;
 
-    public LoanApplicationDocument() {}
+    private List<StipulationItem> stipulations = new ArrayList<>();
+
+    public LoanApplicationDocument() {
+    }
 
     public LoanApplicationDocument(
             String id,
@@ -74,39 +80,115 @@ public class LoanApplicationDocument {
         this.updatedAt = updatedAt;
     }
 
-    public String getId() { return id; }
-    public void setId(String id) { this.id = id; }
+    public String getId() {
+        return id;
+    }
 
-    public String getDealerId() { return dealerId; }
-    public void setDealerId(String dealerId) { this.dealerId = dealerId; }
+    public void setId(String id) {
+        this.id = id;
+    }
 
-    public String getCustomerId() { return customerId; }
-    public void setCustomerId(String customerId) { this.customerId = customerId; }
+    public String getDealerId() {
+        return dealerId;
+    }
 
-    public ApplicationStatus getStatus() { return status; }
-    public void setStatus(ApplicationStatus status) { this.status = status; }
+    public void setDealerId(String dealerId) {
+        this.dealerId = dealerId;
+    }
 
-    public ApplicantDto getPrimaryApplicant() { return primaryApplicant; }
-    public void setPrimaryApplicant(ApplicantDto primaryApplicant) { this.primaryApplicant = primaryApplicant; }
+    public String getCustomerId() {
+        return customerId;
+    }
 
-    public ApplicantDto getCoApplicant() { return coApplicant; }
-    public void setCoApplicant(ApplicantDto coApplicant) { this.coApplicant = coApplicant; }
+    public void setCustomerId(String customerId) {
+        this.customerId = customerId;
+    }
 
-    public VehicleDto getVehicle() { return vehicle; }
-    public void setVehicle(VehicleDto vehicle) { this.vehicle = vehicle; }
+    public ApplicationStatus getStatus() {
+        return status;
+    }
 
-    public DealStructureDto getDealStructure() { return dealStructure; }
-    public void setDealStructure(DealStructureDto dealStructure) { this.dealStructure = dealStructure; }
+    public void setStatus(ApplicationStatus status) {
+        this.status = status;
+    }
 
-    public UnderwritingSnapshot getSnapshot() { return snapshot; }
-    public void setSnapshot(UnderwritingSnapshot snapshot) { this.snapshot = snapshot; }
+    public ApplicantDto getPrimaryApplicant() {
+        return primaryApplicant;
+    }
 
-    public Long getVersion() { return version; }
-    public void setVersion(Long version) { this.version = version; }
+    public void setPrimaryApplicant(ApplicantDto primaryApplicant) {
+        this.primaryApplicant = primaryApplicant;
+    }
 
-    public Instant getCreatedAt() { return createdAt; }
-    public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
+    public ApplicantDto getCoApplicant() {
+        return coApplicant;
+    }
 
-    public Instant getUpdatedAt() { return updatedAt; }
-    public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
+    public void setCoApplicant(ApplicantDto coApplicant) {
+        this.coApplicant = coApplicant;
+    }
+
+    public VehicleDto getVehicle() {
+        return vehicle;
+    }
+
+    public void setVehicle(VehicleDto vehicle) {
+        this.vehicle = vehicle;
+    }
+
+    public DealStructureDto getDealStructure() {
+        return dealStructure;
+    }
+
+    public void setDealStructure(DealStructureDto dealStructure) {
+        this.dealStructure = dealStructure;
+    }
+
+    public UnderwritingSnapshot getSnapshot() {
+        return snapshot;
+    }
+
+    public void setSnapshot(UnderwritingSnapshot snapshot) {
+        this.snapshot = snapshot;
+    }
+
+    public Long getVersion() {
+        return version;
+    }
+
+    public void setVersion(Long version) {
+        this.version = version;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(Instant createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public void setUpdatedAt(Instant updatedAt) {
+        this.updatedAt = updatedAt;
+    }
+
+    public List<StipulationItem> getStipulations() {
+        return stipulations;
+    }
+
+    public void setStipulations(List<StipulationItem> stipulations) {
+        this.stipulations = stipulations;
+    }
+
+    public boolean areAllStipulationsCleared() {
+        if (stipulations == null || stipulations.isEmpty()) {
+            return true;
+        }
+        return stipulations.stream().allMatch(
+                s -> s.getStatus() == StipulationStatus.VERIFIED || s.getStatus() == StipulationStatus.WAIVED);
+    }
 }
