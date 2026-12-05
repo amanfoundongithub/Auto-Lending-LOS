@@ -7,8 +7,6 @@ import com.autolos.decision.service.UnderwritingEngine;
 import com.autolos.logging.CorrelationIdFilter;
 import com.autolos.messaging.EventPublisher;
 import com.autolos.messaging.MessagingConstants;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -23,32 +21,26 @@ public class ApplicationSubmittedListener {
 
     private final UnderwritingEngine underwritingEngine;
     private final EventPublisher eventPublisher;
-    private final ObjectMapper objectMapper;
 
     public ApplicationSubmittedListener(
             UnderwritingEngine underwritingEngine,
-            EventPublisher eventPublisher,
-            ObjectMapper objectMapper) {
+            EventPublisher eventPublisher) {
         this.underwritingEngine = underwritingEngine;
         this.eventPublisher = eventPublisher;
-        this.objectMapper = objectMapper;
     }
 
     @RabbitListener(queues = MessagingConstants.QUEUE_DECISION_APPLICATION_SUBMITTED)
     public void onApplicationSubmitted(
-            Object rawMessage,
+            DomainEvent<ApplicationSubmittedPayload> event,
             @Header(name = CorrelationIdFilter.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        log.info("[RABBITMQ CONSUME] CorrelationId: {}", correlationId);
+        log.info("[RABBITMQ CONSUME] Event: {}", event);
 
         if (correlationId != null) {
             MDC.put(CorrelationIdFilter.MDC_KEY, correlationId);
         }
 
         try {
-            // Re-hydrate envelope payload
-            DomainEvent<ApplicationSubmittedPayload> event = objectMapper.convertValue(
-                    rawMessage,
-                    new TypeReference<>() {});
-
             log.info("[RABBITMQ CONSUME] Received ApplicationSubmittedEvent for AppId='{}'", event.aggregateId());
 
             // 1. Run Underwriting Engine
