@@ -2,19 +2,20 @@ package com.autolos.security;
 
 public final class UserContextHolder {
 
-    private static final ThreadLocal<UserContext> CONTEXT = new ThreadLocal<>();
+	private static final ThreadLocal<UserContext> CONTEXT = new ThreadLocal<>();
 
-    private UserContextHolder() {}
+	private UserContextHolder() {
+	}
 
-    public static void set(UserContext context) {
-        CONTEXT.set(context);
-    }
+	public static void set(UserContext context) {
+		CONTEXT.set(context);
+	}
 
-    public static UserContext get() {
-        return CONTEXT.get();
-    }
+	public static UserContext get() {
+		return CONTEXT.get();
+	}
 
-    public static void clear() {
-        CONTEXT.remove();
-    }
+	public static void clear() {
+		CONTEXT.remove();
+	}
 }
