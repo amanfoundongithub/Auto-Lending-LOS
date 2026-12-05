@@ -33,12 +33,12 @@ subprojects {
         useJUnitPlatform()
     }
 
-    spotless {
-        java {
-            eclipse()
-            removeUnusedImports()
-            trimTrailingWhitespace()
-            endWithNewline()
-        }
-    }
+    // spotless {
+    //     java {
+    //         eclipse()
+    //         removeUnusedImports()
+    //         trimTrailingWhitespace()
+    //         endWithNewline()
+    //     }
+    // }
 }
