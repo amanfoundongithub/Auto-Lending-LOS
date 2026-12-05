@@ -1,27 +1,33 @@
 package com.autolos.application.service.impl;
 
-import java.time.Instant;
-import java.util.Optional;
-import java.util.UUID;
-
 import com.autolos.application.domain.LoanApplicationDocument;
+import com.autolos.application.domain.StipulationItem;
 import com.autolos.application.domain.UnderwritingSnapshot;
-import com.autolos.contracts.enums.ApplicationStatus;
-import com.autolos.contracts.events.ApplicationSubmittedPayload;
-import com.autolos.contracts.events.DecisionRenderedPayload;
-import com.autolos.contracts.events.DomainEvent;
-import com.autolos.logging.CorrelationIdFilter;
-import org.slf4j.MDC;
-import org.springframework.stereotype.Service;
-
 import com.autolos.application.models.ApplicationResponse;
 import com.autolos.application.models.CreateApplicationRequest;
 import com.autolos.application.repository.LoanApplicationRepository;
 import com.autolos.application.service.LoanApplicationService;
+import com.autolos.contracts.enums.ApplicationStatus;
+import com.autolos.contracts.events.ApplicationReadyForContractPayload;
+import com.autolos.contracts.events.ApplicationSubmittedPayload;
+import com.autolos.contracts.events.DecisionRenderedPayload;
+import com.autolos.contracts.events.DomainEvent;
+import com.autolos.logging.CorrelationIdFilter;
 import com.autolos.messaging.EventPublisher;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
+import org.springframework.stereotype.Service;
 
-@Service 
+@Service
 public class LoanApplicationServiceImpl implements LoanApplicationService {
+
+    private static final Logger log = LoggerFactory.getLogger(LoanApplicationServiceImpl.class);
 
     private final EventPublisher eventPublisher;
     private final LoanApplicationRepository repository;
@@ -31,11 +37,10 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
         this.repository = repository;
     }
 
-    @Override 
+    @Override
     public ApplicationResponse createDraft(CreateApplicationRequest request) {
-
         String appId = "APP-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-        String customerId = request.primaryApplicant().customerId() != null
+        String customerId = (request.primaryApplicant() != null && request.primaryApplicant().customerId() != null)
                 ? request.primaryApplicant().customerId()
                 : "CUST-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
 
@@ -50,18 +55,17 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
                 request.dealStructure(),
                 null,
                 Instant.now(),
-                Instant.now()
-        );
+                Instant.now());
 
         LoanApplicationDocument saved = repository.save(doc);
         return toResponse(saved);
     }
 
-    @Override 
+    @Override
     public ApplicationResponse submit(String applicationId) {
-
         LoanApplicationDocument doc = repository.findById(applicationId)
                 .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
+
         if (doc.getStatus() != ApplicationStatus.DRAFT) {
             throw new IllegalStateException("Only DRAFT applications can be submitted. Current: " + doc.getStatus());
         }
@@ -77,16 +81,14 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
                 saved.getPrimaryApplicant(),
                 saved.getCoApplicant(),
                 saved.getVehicle(),
-                saved.getDealStructure()
-        );
+                saved.getDealStructure());
 
         String correlationId = MDC.get(CorrelationIdFilter.MDC_KEY);
         DomainEvent<ApplicationSubmittedPayload> event = DomainEvent.of(
                 "APPLICATION_SUBMITTED",
                 saved.getId(),
                 correlationId,
-                payload
-        );
+                payload);
 
         eventPublisher.publish(event);
         return toResponse(saved);
@@ -102,8 +104,9 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
         LoanApplicationDocument doc = repository.findById(applicationId)
                 .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
 
-        if (doc.getStatus() != ApplicationStatus.SUBMITTED) {
-            throw new IllegalStateException("Application must be in SUBMITTED state before applying a decision. Current: " + doc.getStatus());
+        if (doc.getStatus() != ApplicationStatus.SUBMITTED && doc.getStatus() != ApplicationStatus.IN_REVIEW) {
+            throw new IllegalStateException(
+                    "Application must be in SUBMITTED/IN_REVIEW state before applying a decision. Current: " + doc.getStatus());
         }
 
         UnderwritingSnapshot snapshot = new UnderwritingSnapshot(
@@ -118,14 +121,119 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
                 payload.ptiRatio(),
                 payload.requiredStipulations(),
                 payload.adverseActionReasons(),
-                Instant.now()
-        );
+                Instant.now());
 
-        doc.setStatus(payload.decisionStatus());
         doc.setSnapshot(snapshot);
-        doc.setUpdatedAt(Instant.now());
 
+        if (payload.decisionStatus() == ApplicationStatus.DECIDED_APPROVED) {
+            if (payload.requiredStipulations() != null && !payload.requiredStipulations().isEmpty()) {
+                List<StipulationItem> items = payload.requiredStipulations().stream()
+                        .map(StipulationItem::new)
+                        .toList();
+                doc.setStipulations(new ArrayList<>(items));
+                doc.setStatus(ApplicationStatus.STIPULATIONS_PENDING);
+            } else {
+                doc.setStipulations(new ArrayList<>());
+                doc.setStatus(ApplicationStatus.STIPULATIONS_CLEARED);
+                publishReadyForContract(doc);
+            }
+        } else {
+            doc.setStatus(payload.decisionStatus());
+        }
+
+        doc.setUpdatedAt(Instant.now());
         repository.save(doc);
+    }
+
+    @Override
+    public void attachUploadedDocument(String applicationId, String documentType, String documentId) {
+        LoanApplicationDocument doc = repository.findById(applicationId)
+                .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
+
+        boolean matched = false;
+        if (doc.getStipulations() != null) {
+            for (StipulationItem item : doc.getStipulations()) {
+                if (item.getStipulationCode().equalsIgnoreCase(documentType)) {
+                    item.attachDocument(documentId);
+                    matched = true;
+                    log.info("[STIP ATTACHED] AppId='{}', Stip='{}', DocId='{}'", applicationId, documentType, documentId);
+                    break;
+                }
+            }
+        }
+
+        if (!matched) {
+            log.warn("[STIP UNMATCHED] Received DocId='{}' for AppId='{}' with Type='{}' but no matching stip found",
+                    documentId, applicationId, documentType);
+        }
+
+        doc.setUpdatedAt(Instant.now());
+        repository.save(doc);
+    }
+
+    @Override
+    public ApplicationResponse verifyStipulation(String applicationId, String stipCode, String underwriterId) {
+        return processStipulationReview(applicationId, stipCode, underwriterId, true);
+    }
+
+    @Override
+    public ApplicationResponse waiveStipulation(String applicationId, String stipCode, String underwriterId) {
+        return processStipulationReview(applicationId, stipCode, underwriterId, false);
+    }
+
+    private ApplicationResponse processStipulationReview(
+            String applicationId,
+            String stipCode,
+            String underwriterId,
+            boolean isVerify) {
+        LoanApplicationDocument doc = repository.findById(applicationId)
+                .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
+
+        if (doc.getStipulations() != null) {
+            doc.getStipulations().stream()
+                    .filter(s -> s.getStipulationCode().equalsIgnoreCase(stipCode))
+                    .findFirst()
+                    .ifPresent(s -> {
+                        if (isVerify) {
+                            s.verify(underwriterId);
+                            log.info("[STIP VERIFIED] AppId='{}', Stip='{}', By='{}'", applicationId, stipCode, underwriterId);
+                        } else {
+                            s.waive(underwriterId);
+                            log.info("[STIP WAIVED] AppId='{}', Stip='{}', By='{}'", applicationId, stipCode, underwriterId);
+                        }
+                    });
+        }
+
+        if (doc.areAllStipulationsCleared() && doc.getStatus() == ApplicationStatus.STIPULATIONS_PENDING) {
+            doc.setStatus(ApplicationStatus.STIPULATIONS_CLEARED);
+            log.info("[ALL STIPS CLEARED] Transitioning AppId='{}' to STIPULATIONS_CLEARED", applicationId);
+            publishReadyForContract(doc);
+        }
+
+        doc.setUpdatedAt(Instant.now());
+        return toResponse(repository.save(doc));
+    }
+
+    private void publishReadyForContract(LoanApplicationDocument doc) {
+        ApplicationReadyForContractPayload payload = new ApplicationReadyForContractPayload(
+                doc.getId(),
+                doc.getDealerId(),
+                doc.getCustomerId(),
+                doc.getPrimaryApplicant().firstName() + " " + doc.getPrimaryApplicant().lastName(),
+                doc.getVehicle().vin(),
+                doc.getSnapshot() != null ? doc.getSnapshot().approvedAmount() : doc.getDealStructure().requestedLoanAmount(),
+                doc.getSnapshot() != null ? doc.getSnapshot().contractApr() : null,
+                doc.getDealStructure().tenorMonths(),
+                Instant.now());
+
+        String correlationId = MDC.get(CorrelationIdFilter.MDC_KEY);
+        DomainEvent<ApplicationReadyForContractPayload> event = DomainEvent.of(
+                "APPLICATION_READY_FOR_CONTRACT",
+                doc.getId(),
+                correlationId,
+                payload);
+
+        eventPublisher.publish(event);
     }
 
     private ApplicationResponse toResponse(LoanApplicationDocument doc) {
@@ -137,9 +245,8 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
                 doc.getVehicle(),
                 doc.getDealStructure(),
                 doc.getSnapshot(),
+                doc.getStipulations(),
                 doc.getCreatedAt(),
-                doc.getUpdatedAt()
-        );
+                doc.getUpdatedAt());
     }
-    
 }
