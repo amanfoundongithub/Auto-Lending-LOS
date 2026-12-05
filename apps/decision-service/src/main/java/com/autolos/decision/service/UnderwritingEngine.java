@@ -1,153 +1,170 @@
 package com.autolos.decision.service;
 
-import com.autolos.contracts.dto.ApplicantDto;
-import com.autolos.contracts.dto.DealStructureDto;
-import com.autolos.contracts.dto.VehicleDto;
+import com.autolos.contracts.collateral.VehicleValuationRequest;
+import com.autolos.contracts.collateral.VehicleValuationResponse;
+import com.autolos.contracts.credit.CreditBureauPullRequest;
+import com.autolos.contracts.credit.CreditBureauReportResponse;
 import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.enums.CreditTier;
 import com.autolos.contracts.events.ApplicationSubmittedPayload;
 import com.autolos.contracts.events.DecisionRenderedPayload;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.Year;
 import java.util.ArrayList;
 import java.util.List;
-import org.springframework.beans.factory.annotation.Value;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClient;
 
 @Service
 public class UnderwritingEngine {
 
-	private final BigDecimal maxLtv;
-	private final BigDecimal maxDti;
-	private final BigDecimal maxPti;
-	private final BigDecimal minIncome;
-	private final int maxVehicleAgeYears;
+    private static final Logger log = LoggerFactory.getLogger(UnderwritingEngine.class);
 
-	public UnderwritingEngine(@Value("${underwriting.max-ltv-percentage:125.00}") BigDecimal maxLtv,
-			@Value("${underwriting.max-dti-percentage:50.00}") BigDecimal maxDti,
-			@Value("${underwriting.max-pti-percentage:20.00}") BigDecimal maxPti,
-			@Value("${underwriting.min-gross-monthly-income:1800.00}") BigDecimal minIncome,
-			@Value("${underwriting.max-vehicle-age-years:10}") int maxVehicleAgeYears) {
-		this.maxLtv = maxLtv;
-		this.maxDti = maxDti;
-		this.maxPti = maxPti;
-		this.minIncome = minIncome;
-		this.maxVehicleAgeYears = maxVehicleAgeYears;
-	}
+    private final RestClient collateralClient;
+    private final RestClient creditClient;
 
-	public DecisionRenderedPayload evaluate(ApplicationSubmittedPayload payload) {
-		ApplicantDto applicant = payload.primaryApplicant();
-		VehicleDto vehicle = payload.vehicle();
-		DealStructureDto deal = payload.dealStructure();
+    public UnderwritingEngine(RestClient collateralClient, RestClient creditClient) {
+        this.collateralClient = collateralClient;
+        this.creditClient = creditClient;
+    }
 
-		List<String> knockoutReasons = new ArrayList<>();
-		List<String> requiredStipulations = new ArrayList<>();
+    public DecisionRenderedPayload evaluate(ApplicationSubmittedPayload app) {
+        List<String> adverseReasons = new ArrayList<>();
+        List<String> stips = new ArrayList<>();
 
-		// 1. Hard Knockout: Minimum Gross Income
-		if (applicant.monthlyGrossIncome().compareTo(minIncome) < 0) {
-			knockoutReasons.add("Gross monthly income below minimum threshold of $" + minIncome);
-		}
+        // 1. Fetch Collateral Valuation
+        VehicleValuationRequest valReq = new VehicleValuationRequest(
+                app.vehicle().vin(),
+                app.vehicle().make(),
+                app.vehicle().model(),
+                app.vehicle().year(),
+                app.vehicle().mileage(),
+                app.vehicle().condition().toString(),
+                app.vehicle().purchasePrice()
+        );
 
-		// 2. Hard Knockout: Vehicle Age
-		int currentYear = Year.now().getValue();
-		if (currentYear - vehicle.year() > maxVehicleAgeYears) {
-			knockoutReasons.add("Vehicle age exceeds maximum allowed policy of " + maxVehicleAgeYears + " years");
-		}
+        VehicleValuationResponse valuation = collateralClient.post()
+                .uri("/api/v1/collateral/valuate")
+                .body(valReq)
+                .retrieve()
+                .body(VehicleValuationResponse.class);
 
-		// 3. Ratio Calculations
-		// Total Financed = Requested Loan Amount + GAP + Warranty
-		BigDecimal totalFinanced = deal.requestedLoanAmount()
-				.add(deal.gapInsuranceAmount() != null ? deal.gapInsuranceAmount() : BigDecimal.ZERO)
-				.add(deal.warrantyAmount() != null ? deal.warrantyAmount() : BigDecimal.ZERO);
+        if (valuation != null && !valuation.eligibleForFinancing()) {
+            adverseReasons.addAll(valuation.knockoutReasons());
+        }
 
-		// LTV = (Total Financed / Vehicle Purchase Price) * 100
-		BigDecimal ltvRatio = totalFinanced.multiply(BigDecimal.valueOf(100)).divide(vehicle.purchasePrice(), 2,
-				RoundingMode.HALF_UP);
+        // 2. Fetch Credit Bureau Report
+        CreditBureauPullRequest credReq = new CreditBureauPullRequest(
+                app.primaryApplicant().taxId(),
+                app.primaryApplicant().firstName(),
+                app.primaryApplicant().lastName(),
+                app.primaryApplicant().dateOfBirth().toString()
+        );
 
-		if (ltvRatio.compareTo(maxLtv) > 0) {
-			knockoutReasons.add("Loan-to-Value (LTV) of " + ltvRatio + "% exceeds max policy limit of " + maxLtv + "%");
-		}
+        CreditBureauReportResponse creditReport = creditClient.post()
+                .uri("/api/v1/credit/bureau-pull")
+                .body(credReq)
+                .retrieve()
+                .body(CreditBureauReportResponse.class);
 
-		// Synthetic Credit Score Stub (Replaceable by credit-service Tradeline pull)
-		int simulatedScore = 710;
-		CreditTier creditTier = determineTier(simulatedScore);
+        int creditScore = (creditReport != null) ? creditReport.creditScore() : 580;
+        CreditTier tier = (creditReport != null) 
+                ? CreditTier.valueOf(creditReport.creditTier()) 
+                : CreditTier.SUBPRIME;
 
-		// Pricing Matrix (Buy Rate based on credit tier)
-		BigDecimal buyRate = determineBuyRate(creditTier);
-		BigDecimal contractApr = buyRate
-				.add(deal.dealerMarkupRate() != null ? deal.dealerMarkupRate() : BigDecimal.ZERO);
+        if (creditReport != null && creditReport.hasBankruptcy()) {
+            adverseReasons.add("BANKRUPTCY_DISQUALIFICATION: Applicant has active/recent bankruptcy");
+        }
 
-		// Estimated Monthly Payment = P * (r / (1 - (1 + r)^-n)) approx using simple
-		// amortized estimate
-		BigDecimal monthlyRate = contractApr.divide(BigDecimal.valueOf(1200), 6, RoundingMode.HALF_UP);
-		BigDecimal estimatedPayment = calculateMonthlyPayment(totalFinanced, monthlyRate, deal.tenorMonths());
+        // 3. Compute Real Ratios
+        BigDecimal totalFinanced = app.dealStructure().requestedLoanAmount()
+                .add(app.dealStructure().gapInsuranceAmount())
+                .add(app.dealStructure().warrantyAmount());
 
-		// PTI = (Estimated Monthly Auto Payment / Monthly Gross Income) * 100
-		BigDecimal ptiRatio = estimatedPayment.multiply(BigDecimal.valueOf(100)).divide(applicant.monthlyGrossIncome(),
-				2, RoundingMode.HALF_UP);
+        // Use Appraised Wholesale Value for LTV if available
+        BigDecimal collateralBase = (valuation != null && valuation.wholesaleValue().compareTo(BigDecimal.ZERO) > 0)
+                ? valuation.wholesaleValue()
+                : app.vehicle().purchasePrice();
 
-		if (ptiRatio.compareTo(maxPti) > 0) {
-			knockoutReasons
-					.add("Payment-to-Income (PTI) of " + ptiRatio + "% exceeds max policy limit of " + maxPti + "%");
-		}
+        BigDecimal ltv = totalFinanced
+                .divide(collateralBase, 4, RoundingMode.HALF_UP)
+                .multiply(BigDecimal.valueOf(100))
+                .setScale(2, RoundingMode.HALF_UP);
 
-		// DTI = ((Housing Expense + Auto Payment) / Monthly Gross Income) * 100
-		BigDecimal totalMonthlyDebt = applicant.monthlyHousingExpense().add(estimatedPayment);
-		BigDecimal dtiRatio = totalMonthlyDebt.multiply(BigDecimal.valueOf(100)).divide(applicant.monthlyGrossIncome(),
-				2, RoundingMode.HALF_UP);
+        // Compute Monthly Auto Payment (approximate amortization)
+        BigDecimal monthlyRate = BigDecimal.valueOf(0.0799 / 12);
+        int tenor = app.dealStructure().tenorMonths();
+        BigDecimal estimatedPayment = totalFinanced.multiply(monthlyRate)
+                .divide(BigDecimal.ONE.subtract(BigDecimal.valueOf(Math.pow(1 + monthlyRate.doubleValue(), -tenor))), 2, RoundingMode.HALF_UP);
 
-		if (dtiRatio.compareTo(maxDti) > 0) {
-			knockoutReasons
-					.add("Debt-to-Income (DTI) of " + dtiRatio + "% exceeds max policy limit of " + maxDti + "%");
-		}
+        BigDecimal grossMonthlyIncome = app.primaryApplicant().monthlyGrossIncome();
+        BigDecimal housingExpense = app.primaryApplicant().monthlyHousingExpense();
+        BigDecimal bureauDebt = (creditReport != null) ? creditReport.totalMonthlyDebtObligations() : BigDecimal.ZERO;
 
-		// 4. Determine Final State & Stipulations
-		ApplicationStatus decisionStatus;
-		if (!knockoutReasons.isEmpty()) {
-			decisionStatus = ApplicationStatus.DECIDED_DECLINED;
-		} else if (ltvRatio.compareTo(BigDecimal.valueOf(100)) > 0 || creditTier == CreditTier.NEAR_PRIME) {
-			decisionStatus = ApplicationStatus.DECIDED_CONDITIONALLY_APPROVED;
-			requiredStipulations.add("PROOF_OF_INCOME_RECENT_PAYSTUB");
-			requiredStipulations.add("PROOF_OF_RESIDENCE_UTILITY_BILL");
-		} else {
-			decisionStatus = ApplicationStatus.DECIDED_APPROVED;
-			requiredStipulations.add("PROOF_OF_FULL_COVERAGE_INSURANCE");
-		}
+        BigDecimal totalMonthlyDebt = housingExpense.add(bureauDebt).add(estimatedPayment);
 
-		return new DecisionRenderedPayload(payload.applicationId(), payload.dealerId(), payload.customerId(),
-				decisionStatus, creditTier, simulatedScore, totalFinanced, buyRate, contractApr, ltvRatio, dtiRatio,
-				ptiRatio, requiredStipulations, knockoutReasons);
-	}
+        BigDecimal dti = totalMonthlyDebt
+                .divide(grossMonthlyIncome, 4, RoundingMode.HALF_UP)
+                .multiply(BigDecimal.valueOf(100))
+                .setScale(2, RoundingMode.HALF_UP);
 
-	private CreditTier determineTier(int score) {
-		if (score >= 740)
-			return CreditTier.SUPER_PRIME;
-		if (score >= 680)
-			return CreditTier.PRIME;
-		if (score >= 620)
-			return CreditTier.NEAR_PRIME;
-		if (score >= 580)
-			return CreditTier.SUBPRIME;
-		return CreditTier.DEEP_SUBPRIME;
-	}
+        BigDecimal pti = estimatedPayment
+                .divide(grossMonthlyIncome, 4, RoundingMode.HALF_UP)
+                .multiply(BigDecimal.valueOf(100))
+                .setScale(2, RoundingMode.HALF_UP);
 
-	private BigDecimal determineBuyRate(CreditTier tier) {
-		return switch (tier) {
-			case SUPER_PRIME -> new BigDecimal("5.49");
-			case PRIME -> new BigDecimal("6.99");
-			case NEAR_PRIME -> new BigDecimal("9.49");
-			case SUBPRIME -> new BigDecimal("13.99");
-			case DEEP_SUBPRIME -> new BigDecimal("18.99");
-		};
-	}
+        // 4. Knockout Checks
+        if (ltv.compareTo(BigDecimal.valueOf(125.0)) > 0) {
+            adverseReasons.add("EXCESSIVE_LTV: LTV " + ltv + "% exceeds maximum limit of 125%");
+        }
+        if (dti.compareTo(BigDecimal.valueOf(50.0)) > 0) {
+            adverseReasons.add("EXCESSIVE_DTI: Debt-to-Income " + dti + "% exceeds maximum limit of 50%");
+        }
+        if (creditScore < 600) {
+            adverseReasons.add("CREDIT_SCORE_BELOW_MINIMUM: Score " + creditScore + " below 600 threshold");
+        }
 
-	private BigDecimal calculateMonthlyPayment(BigDecimal principal, BigDecimal monthlyRate, int months) {
-		double p = principal.doubleValue();
-		double r = monthlyRate.doubleValue();
-		if (r == 0)
-			return principal.divide(BigDecimal.valueOf(months), 2, RoundingMode.HALF_UP);
-		double payment = (p * r * Math.pow(1 + r, months)) / (Math.pow(1 + r, months) - 1);
-		return BigDecimal.valueOf(payment).setScale(2, RoundingMode.HALF_UP);
-	}
+        // 5. Build Decision
+        ApplicationStatus status;
+        BigDecimal buyRate;
+        BigDecimal contractApr;
+
+        if (!adverseReasons.isEmpty()) {
+            status = ApplicationStatus.DECIDED_DECLINED;
+            buyRate = BigDecimal.ZERO;
+            contractApr = BigDecimal.ZERO;
+        } else {
+            status = ApplicationStatus.DECIDED_APPROVED;
+            buyRate = switch (tier) {
+                case SUPER_PRIME -> BigDecimal.valueOf(5.49);
+                case PRIME -> BigDecimal.valueOf(6.99);
+                case NEAR_PRIME -> BigDecimal.valueOf(9.49);
+                default -> BigDecimal.valueOf(13.99);
+            };
+            contractApr = buyRate.add(app.dealStructure().dealerMarkupRate());
+            stips.add("PROOF_OF_FULL_COVERAGE_INSURANCE");
+            if (tier == CreditTier.NEAR_PRIME || tier == CreditTier.SUBPRIME) {
+                stips.add("PROOF_OF_INCOME_RECENT_PAYSTUB");
+            }
+        }
+
+        return new DecisionRenderedPayload(
+                app.applicationId(),
+                app.dealerId(),
+                app.customerId(),
+                status,
+                tier,
+                creditScore,
+                status == ApplicationStatus.DECIDED_APPROVED ? totalFinanced : BigDecimal.ZERO,
+                buyRate,
+                contractApr,
+                ltv,
+                dti,
+                pti,
+                stips,
+                adverseReasons
+        );
+    }
 }
