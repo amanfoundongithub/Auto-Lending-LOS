@@ -8,5 +8,7 @@ package com.autolos.contracts.enums;
  *
  */
 public enum VehicleCondition {
-	NEW, USED, CERTIFIED_PRE_OWNED
+	NEW, 
+	USED, 
+	CERTIFIED_PRE_OWNED
 }
