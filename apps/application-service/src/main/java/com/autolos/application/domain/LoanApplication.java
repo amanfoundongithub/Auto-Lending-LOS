@@ -18,6 +18,7 @@ public class LoanApplication {
 	private DealStructureDto dealStructure;
 	private Instant createdAt;
 	private Instant updatedAt;
+	private UnderwritingSnapshot decisionSnapshot;
 
 	public LoanApplication(String id, String dealerId, String customerId, ApplicantDto primaryApplicant,
 			ApplicantDto coApplicant, VehicleDto vehicle, DealStructureDto dealStructure) {
@@ -82,12 +83,17 @@ public class LoanApplication {
 		return updatedAt;
 	}
 
-	public void applyDecision(ApplicationStatus newStatus) {
+	public UnderwritingSnapshot getDecisionSnapshot() {
+    return decisionSnapshot;
+}
+
+	public void applyDecision(ApplicationStatus newStatus, UnderwritingSnapshot snapshot) {
 		if (this.status != ApplicationStatus.SUBMITTED) {
 			throw new IllegalStateException(
 					"Application must be in SUBMITTED state before applying a decision. Current: " + this.status);
 		}
 		this.status = newStatus;
+		this.decisionSnapshot = snapshot;
 		this.updatedAt = Instant.now();
 	}
 }

@@ -36,7 +36,7 @@ public class DecisionRenderedListener {
             log.info("[RABBITMQ CONSUME] Received DecisionRenderedEvent for AppId='{}' -> Result='{}'",
                     event.aggregateId(), event.payload().decisionStatus());
 
-            applicationService.updateDecision(event.aggregateId(), event.payload().decisionStatus());
+            applicationService.updateDecision(event.aggregateId(), event.payload());
 
         } catch (Exception ex) {
             log.error("Failed to update application with decision result", ex);
