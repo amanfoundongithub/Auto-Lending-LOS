@@ -1,0 +1,19 @@
+server:
+  port: 8553
+
+spring:
+  application:
+    name: api-gateway
+
+gateway:
+  routes:
+    - path-prefix: "/api/v1/applications"
+      target-uri: "http://localhost:8083"
+    - path-prefix: "/api/v1/decisions"
+      target-uri: "http://localhost:8084"
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
