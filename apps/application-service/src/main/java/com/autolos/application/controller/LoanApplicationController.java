@@ -1,8 +1,8 @@
 package com.autolos.application.controller;
 
+import com.autolos.application.models.ApplicationResponse;
+import com.autolos.application.models.CreateApplicationRequest;
 import com.autolos.application.service.LoanApplicationService;
-import com.autolos.contracts.dto.ApplicationResponse;
-import com.autolos.contracts.dto.CreateApplicationRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -33,4 +33,5 @@ public class LoanApplicationController {
 	public ResponseEntity<ApplicationResponse> getById(@PathVariable String id) {
 		return service.getById(id).map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
 	}
+	
 }
