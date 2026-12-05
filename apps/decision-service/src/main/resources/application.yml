@@ -4,6 +4,11 @@ server:
 spring:
   application:
     name: decision-service
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
 
 underwriting:
   max-ltv-percentage: 125.00

@@ -45,31 +45,49 @@ public class LoanApplication {
 	public String getId() {
 		return id;
 	}
+
 	public String getDealerId() {
 		return dealerId;
 	}
+
 	public String getCustomerId() {
 		return customerId;
 	}
+
 	public ApplicationStatus getStatus() {
 		return status;
 	}
+
 	public ApplicantDto getPrimaryApplicant() {
 		return primaryApplicant;
 	}
+
 	public ApplicantDto getCoApplicant() {
 		return coApplicant;
 	}
+
 	public VehicleDto getVehicle() {
 		return vehicle;
 	}
+
 	public DealStructureDto getDealStructure() {
 		return dealStructure;
 	}
+
 	public Instant getCreatedAt() {
 		return createdAt;
 	}
+
 	public Instant getUpdatedAt() {
 		return updatedAt;
+	}
+
+	public void applyDecision(ApplicationStatus newStatus) {
+		if (this.status != ApplicationStatus.SUBMITTED) {
+			throw new IllegalStateException(
+					"Application must be in SUBMITTED state before applying a decision. Current: " + this.status);
+		}
+		this.status = newStatus;
+		this.updatedAt = Instant.now();
 	}
 }

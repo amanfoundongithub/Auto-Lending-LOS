@@ -21,92 +21,85 @@ import org.springframework.web.client.RestClientResponseException;
 @RestController
 public class DynamicProxyController {
 
-    private final RestClient restClient;
-    private final List<GatewayRouteProperties.RouteDefinition> sortedRoutes;
+	private final RestClient restClient;
+	private final List<GatewayRouteProperties.RouteDefinition> sortedRoutes;
 
-    public DynamicProxyController(RestClient restClient, GatewayRouteProperties properties) {
-        this.restClient = restClient;
-        // Sort routes by prefix length descending so more specific paths match first
-        this.sortedRoutes = properties.getRoutes().stream()
-                .sorted(Comparator
-                        .comparingInt((GatewayRouteProperties.RouteDefinition r) -> r.getPathPrefix().length())
-                        .reversed())
-                .toList();
-    }
+	public DynamicProxyController(RestClient restClient, GatewayRouteProperties properties) {
+		this.restClient = restClient;
+		// Sort routes by prefix length descending so more specific paths match first
+		this.sortedRoutes = properties.getRoutes().stream().sorted(Comparator
+				.comparingInt((GatewayRouteProperties.RouteDefinition r) -> r.getPathPrefix().length()).reversed())
+				.toList();
+	}
 
-    @RequestMapping("/**")
-    public ResponseEntity<byte[]> handleRequest(
-            HttpMethod method,
-            HttpServletRequest request,
-            @RequestBody(required = false) byte[] body) {
+	@RequestMapping("/**")
+	public ResponseEntity<byte[]> handleRequest(HttpMethod method, HttpServletRequest request,
+			@RequestBody(required = false) byte[] body) {
 
-        String requestUri = request.getRequestURI();
+		String requestUri = request.getRequestURI();
 
-        // 1. Resolve matching target service from YAML definitions
-        Optional<GatewayRouteProperties.RouteDefinition> matchingRoute = sortedRoutes.stream()
-                .filter(route -> requestUri.startsWith(route.getPathPrefix()))
-                .findFirst();
+		// 1. Resolve matching target service from YAML definitions
+		Optional<GatewayRouteProperties.RouteDefinition> matchingRoute = sortedRoutes.stream()
+				.filter(route -> requestUri.startsWith(route.getPathPrefix())).findFirst();
 
-        if (matchingRoute.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(("No gateway route configured for path: " + requestUri).getBytes());
-        }
+		if (matchingRoute.isEmpty()) {
+			return ResponseEntity.status(HttpStatus.NOT_FOUND)
+					.body(("No gateway route configured for path: " + requestUri).getBytes());
+		}
 
-        String targetBaseUri = matchingRoute.get().getTargetUri();
-        String queryString = request.getQueryString();
-        String destinationUrl = targetBaseUri + requestUri + (queryString != null ? "?" + queryString : "");
+		String targetBaseUri = matchingRoute.get().getTargetUri();
+		String queryString = request.getQueryString();
+		String destinationUrl = targetBaseUri + requestUri + (queryString != null ? "?" + queryString : "");
 
-        // 2. Propagate inbound HTTP headers (excluding connection/hop-by-hop headers)
-        HttpHeaders headers = new HttpHeaders();
-        Enumeration<String> headerNames = request.getHeaderNames();
-        while (headerNames.hasMoreElements()) {
-            String headerName = headerNames.nextElement();
-            if (!headerName.equalsIgnoreCase("host") && !headerName.equalsIgnoreCase("content-length")) {
-                headers.addAll(headerName, Collections.list(request.getHeaders(headerName)));
-            }
-        }
+		// 2. Propagate inbound HTTP headers (excluding connection/hop-by-hop headers)
+		HttpHeaders headers = new HttpHeaders();
+		Enumeration<String> headerNames = request.getHeaderNames();
+		while (headerNames.hasMoreElements()) {
+			String headerName = headerNames.nextElement();
+			if (!headerName.equalsIgnoreCase("host") && !headerName.equalsIgnoreCase("content-length")) {
+				headers.addAll(headerName, Collections.list(request.getHeaders(headerName)));
+			}
+		}
 
-        // 3. Dispatch and stream response
-        try {
-            RestClient.RequestBodySpec requestSpec = restClient.method(method)
-                    .uri(URI.create(destinationUrl))
-                    .headers(h -> h.addAll(headers));
+		// 3. Dispatch and stream response
+		try {
+			RestClient.RequestBodySpec requestSpec = restClient.method(method).uri(URI.create(destinationUrl))
+					.headers(h -> h.addAll(headers));
 
-            if (body != null && body.length > 0) {
-                requestSpec.body(body);
-            }
+			if (body != null && body.length > 0) {
+				requestSpec.body(body);
+			}
 
-            return requestSpec.exchange((clientRequest, clientResponse) -> {
-                HttpHeaders responseHeaders = new HttpHeaders();
-                clientResponse.getHeaders().forEach((headerName, headerValues) -> {
-                    // Strip hop-by-hop headers that conflict with Spring MVC's response streaming
-                    if (!headerName.equalsIgnoreCase(HttpHeaders.TRANSFER_ENCODING)
-                            && !headerName.equalsIgnoreCase(HttpHeaders.CONNECTION)
-                            && !headerName.equalsIgnoreCase(HttpHeaders.CONTENT_LENGTH)) {
-                        responseHeaders.addAll(headerName, headerValues);
-                    }
-                });
+			return requestSpec.exchange((clientRequest, clientResponse) -> {
+				HttpHeaders responseHeaders = new HttpHeaders();
+				clientResponse.getHeaders().forEach((headerName, headerValues) -> {
+					// Strip hop-by-hop headers that conflict with Spring MVC's response streaming
+					if (!headerName.equalsIgnoreCase(HttpHeaders.TRANSFER_ENCODING)
+							&& !headerName.equalsIgnoreCase(HttpHeaders.CONNECTION)
+							&& !headerName.equalsIgnoreCase(HttpHeaders.CONTENT_LENGTH)) {
+						responseHeaders.addAll(headerName, headerValues);
+					}
+				});
 
-                byte[] responseBody = clientResponse.getBody().readAllBytes();
-                return new ResponseEntity<>(responseBody, responseHeaders, clientResponse.getStatusCode());
-            });
-        } catch (RestClientResponseException ex) {
-            HttpHeaders errorHeaders = new HttpHeaders();
-            ex.getResponseHeaders().forEach((headerName, headerValues) -> {
-                if (!headerName.equalsIgnoreCase(HttpHeaders.TRANSFER_ENCODING)
-                        && !headerName.equalsIgnoreCase(HttpHeaders.CONNECTION)
-                        && !headerName.equalsIgnoreCase(HttpHeaders.CONTENT_LENGTH)) {
-                    errorHeaders.addAll(headerName, headerValues);
-                }
-            });
+				byte[] responseBody = clientResponse.getBody().readAllBytes();
+				return new ResponseEntity<>(responseBody, responseHeaders, clientResponse.getStatusCode());
+			});
+		} catch (RestClientResponseException ex) {
+			HttpHeaders errorHeaders = new HttpHeaders();
+			ex.getResponseHeaders().forEach((headerName, headerValues) -> {
+				if (!headerName.equalsIgnoreCase(HttpHeaders.TRANSFER_ENCODING)
+						&& !headerName.equalsIgnoreCase(HttpHeaders.CONNECTION)
+						&& !headerName.equalsIgnoreCase(HttpHeaders.CONTENT_LENGTH)) {
+					errorHeaders.addAll(headerName, headerValues);
+				}
+			});
 
-            return ResponseEntity.status(ex.getStatusCode())
-                    .headers(errorHeaders)
-                    .body(ex.getResponseBodyAsByteArray());
+			return ResponseEntity.status(ex.getStatusCode()).headers(errorHeaders)
+					.body(ex.getResponseBodyAsByteArray());
 
-        } catch (Exception ex) {
-            return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
-                    .body(("Gateway forwarding failure: " + ex.getMessage()).getBytes());
-        }
-    }
+		} catch (Exception ex) {
+			return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+					.body(("Gateway forwarding failure: " + ex.getMessage()).getBytes());
+		}
+	}
 }

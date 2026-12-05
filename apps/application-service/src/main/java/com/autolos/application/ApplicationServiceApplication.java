@@ -1,15 +1,13 @@
 package com.autolos.application;
 
 import com.autolos.logging.CorrelationIdFilter;
-import com.autolos.messaging.EventPublisher;
-import com.autolos.messaging.impl.LoggingEventPublisher;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 
-@SpringBootApplication
+@SpringBootApplication(scanBasePackages = {"com.autolos.application", "com.autolos.messaging"})
 public class ApplicationServiceApplication {
 
 	public static void main(String[] args) {
@@ -23,11 +21,6 @@ public class ApplicationServiceApplication {
 		registration.addUrlPatterns("/api/*");
 		registration.setOrder(1);
 		return registration;
-	}
-
-	@Bean
-	EventPublisher eventPublisher() {
-		return new LoggingEventPublisher();
 	}
 
 }

@@ -3,6 +3,7 @@ package com.autolos.application.service;
 import com.autolos.application.domain.LoanApplication;
 import com.autolos.contracts.dto.ApplicationResponse;
 import com.autolos.contracts.dto.CreateApplicationRequest;
+import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.events.ApplicationSubmittedPayload;
 import com.autolos.contracts.events.DomainEvent;
 import com.autolos.logging.CorrelationIdFilter;
@@ -69,4 +70,12 @@ public class LoanApplicationService {
 		return new ApplicationResponse(app.getId(), app.getDealerId(), app.getCustomerId(), app.getStatus(),
 				app.getVehicle(), app.getDealStructure(), app.getCreatedAt(), app.getUpdatedAt());
 	}
+
+	public void updateDecision(String applicationId, ApplicationStatus decisionStatus) {
+    LoanApplication app = applicationStore.get(applicationId);
+    if (app == null) {
+        throw new IllegalArgumentException("Application not found: " + applicationId);
+    }
+    app.applyDecision(decisionStatus);
+}
 }

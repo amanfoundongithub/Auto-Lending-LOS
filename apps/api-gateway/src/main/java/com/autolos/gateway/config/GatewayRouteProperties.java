@@ -9,34 +9,34 @@ import org.springframework.context.annotation.Configuration;
 @ConfigurationProperties(prefix = "gateway")
 public class GatewayRouteProperties {
 
-    private List<RouteDefinition> routes = new ArrayList<>();
+	private List<RouteDefinition> routes = new ArrayList<>();
 
-    public List<RouteDefinition> getRoutes() {
-        return routes;
-    }
+	public List<RouteDefinition> getRoutes() {
+		return routes;
+	}
 
-    public void setRoutes(List<RouteDefinition> routes) {
-        this.routes = routes;
-    }
+	public void setRoutes(List<RouteDefinition> routes) {
+		this.routes = routes;
+	}
 
-    public static class RouteDefinition {
-        private String pathPrefix;
-        private String targetUri;
+	public static class RouteDefinition {
+		private String pathPrefix;
+		private String targetUri;
 
-        public String getPathPrefix() {
-            return pathPrefix;
-        }
+		public String getPathPrefix() {
+			return pathPrefix;
+		}
 
-        public void setPathPrefix(String pathPrefix) {
-            this.pathPrefix = pathPrefix;
-        }
+		public void setPathPrefix(String pathPrefix) {
+			this.pathPrefix = pathPrefix;
+		}
 
-        public String getTargetUri() {
-            return targetUri;
-        }
+		public String getTargetUri() {
+			return targetUri;
+		}
 
-        public void setTargetUri(String targetUri) {
-            this.targetUri = targetUri;
-        }
-    }
+		public void setTargetUri(String targetUri) {
+			this.targetUri = targetUri;
+		}
+	}
 }

@@ -5,5 +5,10 @@ plugins {
 dependencies {
     api project(':libs:contracts')
     api project(':libs:common-logging')
+
+    // Export Spring AMQP and Jackson transitively
+    api 'org.springframework.amqp:spring-rabbit:3.2.3'
+    api 'com.fasterxml.jackson.core:jackson-databind:2.18.2'
+    api 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.18.2'
     api 'org.slf4j:slf4j-api:2.0.16'
 }

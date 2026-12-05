@@ -1,0 +1,52 @@
+package com.autolos.messaging.impl;
+
+import com.autolos.contracts.events.DomainEvent;
+import com.autolos.logging.CorrelationIdFilter;
+import com.autolos.messaging.EventPublisher;
+import com.autolos.messaging.MessagingConstants;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+
+public class RabbitEventPublisher implements EventPublisher {
+
+	private static final Logger log = LoggerFactory.getLogger(RabbitEventPublisher.class);
+
+	private final RabbitTemplate rabbitTemplate;
+	private final String defaultExchange;
+
+	public RabbitEventPublisher(RabbitTemplate rabbitTemplate, String defaultExchange) {
+		this.rabbitTemplate = rabbitTemplate;
+		this.defaultExchange = defaultExchange;
+	}
+
+	@Override
+	public <T> void publish(DomainEvent<T> event) {
+		String routingKey = resolveRoutingKey(event.eventType());
+		String correlationId = event.correlationId() != null
+				? event.correlationId()
+				: MDC.get(CorrelationIdFilter.MDC_KEY);
+
+		log.info(
+				"[RABBITMQ PUBLISH] Exchange='{}', RoutingKey='{}', EventType='{}', AggregateId='{}', CorrelationId='{}'",
+				defaultExchange, routingKey, event.eventType(), event.aggregateId(), correlationId);
+
+		rabbitTemplate.convertAndSend(defaultExchange, routingKey, event, message -> {
+			if (correlationId != null) {
+				message.getMessageProperties().setHeader(CorrelationIdFilter.CORRELATION_ID_HEADER, correlationId);
+				message.getMessageProperties().setCorrelationId(correlationId);
+			}
+			return message;
+		});
+	}
+
+	private String resolveRoutingKey(String eventType) {
+		return switch (eventType) {
+			case "APPLICATION_SUBMITTED" -> MessagingConstants.ROUTING_KEY_APPLICATION_SUBMITTED;
+			case "DECISION_RENDERED" -> MessagingConstants.ROUTING_KEY_DECISION_RENDERED;
+			default -> "autolos.event." + eventType.toLowerCase();
+		};
+	}
+}
