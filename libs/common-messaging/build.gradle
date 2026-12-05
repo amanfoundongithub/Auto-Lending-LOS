@@ -1,0 +1,9 @@
+plugins {
+    id 'java-library'
+}
+
+dependencies {
+    api project(':libs:contracts')
+    api project(':libs:common-logging')
+    api 'org.slf4j:slf4j-api:2.0.16'
+}
