@@ -1,0 +1,13 @@
+server:
+  port: 8084
+
+spring:
+  application:
+    name: decision-service
+
+underwriting:
+  max-ltv-percentage: 125.00
+  max-dti-percentage: 50.00
+  max-pti-percentage: 20.00
+  min-gross-monthly-income: 1800.00
+  max-vehicle-age-years: 10
