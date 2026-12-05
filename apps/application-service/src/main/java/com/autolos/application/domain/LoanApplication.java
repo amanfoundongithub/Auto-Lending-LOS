@@ -42,7 +42,6 @@ public class LoanApplication {
 		this.updatedAt = Instant.now();
 	}
 
-	// Getters
 	public String getId() {
 		return id;
 	}
@@ -84,8 +83,8 @@ public class LoanApplication {
 	}
 
 	public UnderwritingSnapshot getDecisionSnapshot() {
-    return decisionSnapshot;
-}
+		return decisionSnapshot;
+	}
 
 	public void applyDecision(ApplicationStatus newStatus, UnderwritingSnapshot snapshot) {
 		if (this.status != ApplicationStatus.SUBMITTED) {
@@ -96,4 +95,5 @@ public class LoanApplication {
 		this.decisionSnapshot = snapshot;
 		this.updatedAt = Instant.now();
 	}
+	
 }
