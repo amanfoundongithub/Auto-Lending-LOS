@@ -1,0 +1,112 @@
+package com.autolos.application.domain;
+
+import com.autolos.contracts.dto.ApplicantDto;
+import com.autolos.contracts.dto.DealStructureDto;
+import com.autolos.contracts.dto.VehicleDto;
+import com.autolos.contracts.enums.ApplicationStatus;
+import java.time.Instant;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.annotation.Version;
+import org.springframework.data.mongodb.core.index.CompoundIndex;
+import org.springframework.data.mongodb.core.index.CompoundIndexes;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.mapping.Document;
+
+@Document(collection = "loan_applications")
+@CompoundIndexes({
+    @CompoundIndex(name = "dealer_status_idx", def = "{'dealerId': 1, 'status': 1}")
+})
+public class LoanApplicationDocument {
+
+    @Id
+    private String id;
+
+    @Indexed
+    private String dealerId;
+
+    @Indexed
+    private String customerId;
+
+    @Indexed
+    private ApplicationStatus status;
+
+    private ApplicantDto primaryApplicant;
+    private ApplicantDto coApplicant;
+    private VehicleDto vehicle;
+    private DealStructureDto dealStructure;
+    private UnderwritingSnapshot snapshot;
+
+    @Version
+    private Long version;
+
+    @CreatedDate
+    private Instant createdAt;
+
+    @LastModifiedDate
+    private Instant updatedAt;
+
+    public LoanApplicationDocument() {}
+
+    public LoanApplicationDocument(
+            String id,
+            String dealerId,
+            String customerId,
+            ApplicationStatus status,
+            ApplicantDto primaryApplicant,
+            ApplicantDto coApplicant,
+            VehicleDto vehicle,
+            DealStructureDto dealStructure,
+            UnderwritingSnapshot snapshot,
+            Instant createdAt,
+            Instant updatedAt) {
+        this.id = id;
+        this.dealerId = dealerId;
+        this.customerId = customerId;
+        this.status = status;
+        this.primaryApplicant = primaryApplicant;
+        this.coApplicant = coApplicant;
+        this.vehicle = vehicle;
+        this.dealStructure = dealStructure;
+        this.snapshot = snapshot;
+        this.createdAt = createdAt;
+        this.updatedAt = updatedAt;
+    }
+
+    public String getId() { return id; }
+    public void setId(String id) { this.id = id; }
+
+    public String getDealerId() { return dealerId; }
+    public void setDealerId(String dealerId) { this.dealerId = dealerId; }
+
+    public String getCustomerId() { return customerId; }
+    public void setCustomerId(String customerId) { this.customerId = customerId; }
+
+    public ApplicationStatus getStatus() { return status; }
+    public void setStatus(ApplicationStatus status) { this.status = status; }
+
+    public ApplicantDto getPrimaryApplicant() { return primaryApplicant; }
+    public void setPrimaryApplicant(ApplicantDto primaryApplicant) { this.primaryApplicant = primaryApplicant; }
+
+    public ApplicantDto getCoApplicant() { return coApplicant; }
+    public void setCoApplicant(ApplicantDto coApplicant) { this.coApplicant = coApplicant; }
+
+    public VehicleDto getVehicle() { return vehicle; }
+    public void setVehicle(VehicleDto vehicle) { this.vehicle = vehicle; }
+
+    public DealStructureDto getDealStructure() { return dealStructure; }
+    public void setDealStructure(DealStructureDto dealStructure) { this.dealStructure = dealStructure; }
+
+    public UnderwritingSnapshot getSnapshot() { return snapshot; }
+    public void setSnapshot(UnderwritingSnapshot snapshot) { this.snapshot = snapshot; }
+
+    public Long getVersion() { return version; }
+    public void setVersion(Long version) { this.version = version; }
+
+    public Instant getCreatedAt() { return createdAt; }
+    public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
+
+    public Instant getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
+}
