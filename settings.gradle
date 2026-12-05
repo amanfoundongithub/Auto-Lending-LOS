@@ -1,0 +1,14 @@
+// Project name for the build
+rootProject.name = 'AutoLending-LOS'
+
+// Cross-cutting shared modules
+include 'libs:contracts'
+include 'libs:common-logging'
+include 'libs:common-security'
+include 'libs:common-resilience'
+
+// Our backend microservices
+include 'apps:api-gateway'
+include 'apps:iam-service'
+include 'apps:customer-service'
+include 'apps:application-service'
