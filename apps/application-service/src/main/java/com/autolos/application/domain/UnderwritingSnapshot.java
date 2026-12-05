@@ -16,4 +16,5 @@ public record UnderwritingSnapshot(
         BigDecimal ptiRatio,
         List<String> requiredStipulations,
         List<String> adverseActionReasons,
-        Instant decidedAt) {}
+        Instant decidedAt
+) {}
