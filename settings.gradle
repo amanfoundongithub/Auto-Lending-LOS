@@ -6,6 +6,7 @@ include 'libs:contracts'
 include 'libs:common-logging'
 include 'libs:common-security'
 include 'libs:common-resilience'
+include 'libs:common-messaging'
 
 // Our backend microservices
 include 'apps:api-gateway'
