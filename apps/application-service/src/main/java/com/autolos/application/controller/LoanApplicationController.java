@@ -1,0 +1,36 @@
+package com.autolos.application.controller;
+
+import com.autolos.application.service.LoanApplicationService;
+import com.autolos.contracts.dto.ApplicationResponse;
+import com.autolos.contracts.dto.CreateApplicationRequest;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/v1/applications")
+public class LoanApplicationController {
+
+	private final LoanApplicationService service;
+
+	public LoanApplicationController(LoanApplicationService service) {
+		this.service = service;
+	}
+
+	@PostMapping
+	public ResponseEntity<ApplicationResponse> createDraft(@Valid @RequestBody CreateApplicationRequest request) {
+		ApplicationResponse created = service.createDraft(request);
+		return ResponseEntity.status(HttpStatus.CREATED).body(created);
+	}
+
+	@PostMapping("/{id}/submit")
+	public ResponseEntity<ApplicationResponse> submit(@PathVariable String id) {
+		return ResponseEntity.ok(service.submit(id));
+	}
+
+	@GetMapping("/{id}")
+	public ResponseEntity<ApplicationResponse> getById(@PathVariable String id) {
+		return service.getById(id).map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
+	}
+}
