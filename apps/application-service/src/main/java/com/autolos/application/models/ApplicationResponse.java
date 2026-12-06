@@ -3,6 +3,7 @@ package com.autolos.application.models;
 import com.autolos.application.domain.SignatureRecord;
 import com.autolos.application.domain.StipulationItem;
 import com.autolos.application.domain.UnderwritingSnapshot;
+import com.autolos.contracts.dto.ApplicantDto;
 import com.autolos.contracts.dto.CounterOfferDetails;
 import com.autolos.contracts.dto.DealStructureDto;
 import com.autolos.contracts.dto.VehicleDto;
@@ -15,6 +16,8 @@ public record ApplicationResponse(
     String dealerId, 
     String customerId, 
     ApplicationStatus status,
+    ApplicantDto primaryApplicant,
+    ApplicantDto coApplicant,
     VehicleDto vehicle, 
     DealStructureDto dealStructure, 
     UnderwritingSnapshot snapshot,
@@ -22,7 +25,8 @@ public record ApplicationResponse(
     CounterOfferDetails counterOffer,
     String contractId,
     String contractDocumentId,
-    SignatureRecord signatureRecord,
+    SignatureRecord primarySignatureRecord,
+    SignatureRecord coApplicantSignatureRecord,
     String loanId,
     Instant fundedAt,
     Instant createdAt, 
