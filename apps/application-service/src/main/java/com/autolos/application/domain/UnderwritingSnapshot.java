@@ -1,6 +1,8 @@
 package com.autolos.application.domain;
 
 import com.autolos.contracts.dto.CounterOfferDetails;
+import com.autolos.contracts.dto.DealerReserveDetails;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -20,5 +22,6 @@ public record UnderwritingSnapshot(
         List<String> requiredStipulations,
         List<String> adverseActionReasons,
         CounterOfferDetails counterOffer,
+        DealerReserveDetails dealerReserve,
         Instant decidedAt
 ) {}
