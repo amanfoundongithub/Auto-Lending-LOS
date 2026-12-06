@@ -32,15 +32,27 @@ public class ApplicationMessagingConfig {
     }
 
     @Bean
-    public Queue applicationDocumentUploadedQueue() {
+    Queue applicationDocumentUploadedQueue() {
         return new Queue(MessagingConstants.QUEUE_APPLICATION_DOCUMENT_UPLOADED, true);
     }
 
     @Bean
-    public Binding documentUploadedBinding(Queue applicationDocumentUploadedQueue, TopicExchange autoLosTopicExchange) {
+    Binding documentUploadedBinding(Queue applicationDocumentUploadedQueue, TopicExchange autoLosTopicExchange) {
         return BindingBuilder.bind(applicationDocumentUploadedQueue)
                 .to(autoLosTopicExchange)
                 .with(MessagingConstants.ROUTING_KEY_DOCUMENT_UPLOADED);
+    }
+
+    @Bean
+    Queue applicationContractGeneratedQueue() {
+        return new Queue(MessagingConstants.QUEUE_APPLICATION_CONTRACT_GENERATED, true);
+    }
+
+    @Bean
+    Binding contractGeneratedBinding(Queue applicationContractGeneratedQueue, TopicExchange autoLosTopicExchange) {
+        return BindingBuilder.bind(applicationContractGeneratedQueue)
+                .to(autoLosTopicExchange)
+                .with(MessagingConstants.ROUTING_KEY_CONTRACT_GENERATED);
     }
 
 }
