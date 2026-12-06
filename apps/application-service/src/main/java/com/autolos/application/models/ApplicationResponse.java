@@ -23,6 +23,8 @@ public record ApplicationResponse(
     UnderwritingSnapshot snapshot,
     List<StipulationItem> stipulations,
     CounterOfferDetails counterOffer,
+    String adverseActionNoticeId,
+    Instant adverseActionGeneratedAt,
     String contractId,
     String contractDocumentId,
     SignatureRecord primarySignatureRecord,
