@@ -49,6 +49,8 @@ public class RabbitEventPublisher implements EventPublisher {
 			case "APPLICATION_READY_FOR_CONTRACT" -> MessagingConstants.ROUTING_KEY_APPLICATION_READY_FOR_CONTRACT;
 			case "DOCUMENT_UPLOADED" -> MessagingConstants.ROUTING_KEY_DOCUMENT_UPLOADED;
 			case "CONTRACT_GENERATED" -> MessagingConstants.ROUTING_KEY_CONTRACT_GENERATED;
+			case "ADVERSE_ACTION_GENERATED" -> MessagingConstants.ROUTING_KEY_ADVERSE_ACTION_GENERATED;
+			case "APPLICATION_DECLINED" -> MessagingConstants.ROUTING_KEY_APPLICATION_DECLINED;
 			default -> "autolos.event." + eventType.toLowerCase();
 		};
 	}
