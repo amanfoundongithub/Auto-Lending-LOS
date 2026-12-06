@@ -106,7 +106,8 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
 
         if (doc.getStatus() != ApplicationStatus.SUBMITTED && doc.getStatus() != ApplicationStatus.IN_REVIEW) {
             throw new IllegalStateException(
-                    "Application must be in SUBMITTED/IN_REVIEW state before applying a decision. Current: " + doc.getStatus());
+                    "Application must be in SUBMITTED/IN_REVIEW state before applying a decision. Current: "
+                            + doc.getStatus());
         }
 
         UnderwritingSnapshot snapshot = new UnderwritingSnapshot(
@@ -156,7 +157,8 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
                 if (item.getStipulationCode().equalsIgnoreCase(documentType)) {
                     item.attachDocument(documentId);
                     matched = true;
-                    log.info("[STIP ATTACHED] AppId='{}', Stip='{}', DocId='{}'", applicationId, documentType, documentId);
+                    log.info("[STIP ATTACHED] AppId='{}', Stip='{}', DocId='{}'", applicationId, documentType,
+                            documentId);
                     break;
                 }
             }
@@ -196,10 +198,12 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
                     .ifPresent(s -> {
                         if (isVerify) {
                             s.verify(underwriterId);
-                            log.info("[STIP VERIFIED] AppId='{}', Stip='{}', By='{}'", applicationId, stipCode, underwriterId);
+                            log.info("[STIP VERIFIED] AppId='{}', Stip='{}', By='{}'", applicationId, stipCode,
+                                    underwriterId);
                         } else {
                             s.waive(underwriterId);
-                            log.info("[STIP WAIVED] AppId='{}', Stip='{}', By='{}'", applicationId, stipCode, underwriterId);
+                            log.info("[STIP WAIVED] AppId='{}', Stip='{}', By='{}'", applicationId, stipCode,
+                                    underwriterId);
                         }
                     });
         }
@@ -221,7 +225,8 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
                 doc.getCustomerId(),
                 doc.getPrimaryApplicant().firstName() + " " + doc.getPrimaryApplicant().lastName(),
                 doc.getVehicle().vin(),
-                doc.getSnapshot() != null ? doc.getSnapshot().approvedAmount() : doc.getDealStructure().requestedLoanAmount(),
+                doc.getSnapshot() != null ? doc.getSnapshot().approvedAmount()
+                        : doc.getDealStructure().requestedLoanAmount(),
                 doc.getSnapshot() != null ? doc.getSnapshot().contractApr() : null,
                 doc.getDealStructure().tenorMonths(),
                 Instant.now());
@@ -236,6 +241,22 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
         eventPublisher.publish(event);
     }
 
+    @Override
+    public void recordContractGenerated(String applicationId, String contractId, String contractDocumentId) {
+        LoanApplicationDocument doc = repository.findById(applicationId)
+                .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
+
+        doc.setContractId(contractId);
+        doc.setContractDocumentId(contractDocumentId);
+        doc.setStatus(ApplicationStatus.CONTRACT_GENERATED);
+        doc.setUpdatedAt(Instant.now());
+
+        log.info("[CONTRACT ATTACHED] AppId='{}', ContractId='{}', DocId='{}' -> Transited to CONTRACT_GENERATED",
+                applicationId, contractId, contractDocumentId);
+
+        repository.save(doc);
+    }
+
     private ApplicationResponse toResponse(LoanApplicationDocument doc) {
         return new ApplicationResponse(
                 doc.getId(),
@@ -246,6 +267,8 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
                 doc.getDealStructure(),
                 doc.getSnapshot(),
                 doc.getStipulations(),
+                doc.getContractId(),
+                doc.getContractDocumentId(),
                 doc.getCreatedAt(),
                 doc.getUpdatedAt());
     }
