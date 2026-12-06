@@ -38,8 +38,7 @@ public class DocumentMessagingConfig {
     }
 
     @Bean
-    public Binding documentApplicationDeclinedBinding(Queue documentApplicationDeclinedQueue,
-            TopicExchange autolosExchange) {
+    public Binding documentApplicationDeclinedBinding(Queue documentApplicationDeclinedQueue, TopicExchange autolosExchange) {
         return BindingBuilder.bind(documentApplicationDeclinedQueue)
                 .to(autolosExchange)
                 .with(MessagingConstants.ROUTING_KEY_APPLICATION_DECLINED);
