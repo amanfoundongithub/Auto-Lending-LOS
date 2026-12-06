@@ -6,6 +6,7 @@ import com.autolos.contracts.credit.CreditBureauPullRequest;
 import com.autolos.contracts.credit.CreditBureauReportResponse;
 import com.autolos.contracts.dto.ApplicantDto;
 import com.autolos.contracts.dto.CounterOfferDetails;
+import com.autolos.contracts.dto.DealerReserveDetails;
 import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.enums.CreditTier;
 import com.autolos.contracts.events.ApplicationSubmittedPayload;
@@ -150,7 +151,7 @@ public class UnderwritingEngine {
             }
         }
 
-        // 5. Household Income, Debt, and Ratio Aggregations
+        // 5. Total Financed & Financial Ratios
         BigDecimal totalFinanced = app.dealStructure().requestedLoanAmount()
                 .add(negativeEquity)
                 .add(app.dealStructure().gapInsuranceAmount() != null ? app.dealStructure().gapInsuranceAmount() : BigDecimal.ZERO)
@@ -165,30 +166,85 @@ public class UnderwritingEngine {
                 .multiply(BigDecimal.valueOf(100))
                 .setScale(2, RoundingMode.HALF_UP);
 
-        BigDecimal monthlyRate = BigDecimal.valueOf(0.0799 / 12);
         int tenor = app.dealStructure().tenorMonths();
-        BigDecimal estimatedPayment = totalFinanced.multiply(monthlyRate)
-                .divide(BigDecimal.ONE.subtract(BigDecimal.valueOf(Math.pow(1 + monthlyRate.doubleValue(), -tenor))), 2, RoundingMode.HALF_UP);
 
+        // 6. Buy Rate, Fair Lending Markup Caps & Contract APR
+        BigDecimal buyRate = switch (tier) {
+            case SUPER_PRIME -> BigDecimal.valueOf(5.49);
+            case PRIME -> BigDecimal.valueOf(6.99);
+            case NEAR_PRIME -> BigDecimal.valueOf(9.49);
+            default -> BigDecimal.valueOf(13.99);
+        };
+
+        // Regulatory & Fair Lending Markup Ceilings based on term length
+        BigDecimal maxAllowedMarkup = switch (tenor) {
+            case 12, 24, 36, 48, 60 -> BigDecimal.valueOf(2.00); // 200 bps for <= 60 mo
+            case 72 -> BigDecimal.valueOf(1.50);                 // 150 bps for 72 mo
+            default -> BigDecimal.valueOf(1.00);                 // 100 bps for >= 84 mo
+        };
+
+        BigDecimal requestedMarkup = app.dealStructure().dealerMarkupRate() != null
+                ? app.dealStructure().dealerMarkupRate()
+                : BigDecimal.ZERO;
+
+        BigDecimal effectiveMarkup = requestedMarkup.min(maxAllowedMarkup);
+        BigDecimal contractApr = buyRate.add(effectiveMarkup);
+
+        // 7. Amortized Payments & Dealer Participation Math
+        BigDecimal contractMonthlyRate = contractApr.divide(BigDecimal.valueOf(1200), 8, RoundingMode.HALF_UP);
+        BigDecimal buyMonthlyRate = buyRate.divide(BigDecimal.valueOf(1200), 8, RoundingMode.HALF_UP);
+
+        BigDecimal contractMonthlyPayment = calculateMonthlyPayment(totalFinanced, contractMonthlyRate, tenor);
+        BigDecimal buyRateMonthlyPayment = calculateMonthlyPayment(totalFinanced, buyMonthlyRate, tenor);
+
+        BigDecimal monthlySpread = contractMonthlyPayment.subtract(buyRateMonthlyPayment);
+        BigDecimal totalInterestSpread = monthlySpread.multiply(BigDecimal.valueOf(tenor)).setScale(2, RoundingMode.HALF_UP);
+
+        // 75/25 Dealer Participation Split
+        BigDecimal dealerSplitPercent = BigDecimal.valueOf(75.00);
+        BigDecimal dealerReserveAmount = totalInterestSpread
+                .multiply(BigDecimal.valueOf(0.75))
+                .setScale(2, RoundingMode.HALF_UP);
+
+        BigDecimal lenderRetainedAmount = totalInterestSpread
+                .subtract(dealerReserveAmount)
+                .setScale(2, RoundingMode.HALF_UP);
+
+        DealerReserveDetails dealerReserve = new DealerReserveDetails(
+                requestedMarkup,
+                effectiveMarkup,
+                buyRate,
+                contractApr,
+                contractMonthlyPayment,
+                buyRateMonthlyPayment,
+                monthlySpread,
+                totalInterestSpread,
+                dealerSplitPercent,
+                dealerReserveAmount,
+                lenderRetainedAmount,
+                90 // 90 days standard early payoff recourse
+        );
+
+        // 8. Capacity Ratios (DTI / PTI based on Contract Payment)
         BigDecimal grossHouseholdIncome = app.primaryApplicant().monthlyGrossIncome()
                 .add(hasCoApplicant && coApp.monthlyGrossIncome() != null ? coApp.monthlyGrossIncome() : BigDecimal.ZERO);
 
         BigDecimal householdHousingExpense = app.primaryApplicant().monthlyHousingExpense()
                 .add(hasCoApplicant && coApp.monthlyHousingExpense() != null ? coApp.monthlyHousingExpense() : BigDecimal.ZERO);
 
-        BigDecimal totalMonthlyDebt = householdHousingExpense.add(primaryBureauDebt).add(coBureauDebt).add(estimatedPayment);
+        BigDecimal totalMonthlyDebt = householdHousingExpense.add(primaryBureauDebt).add(coBureauDebt).add(contractMonthlyPayment);
 
         BigDecimal dti = totalMonthlyDebt
                 .divide(grossHouseholdIncome, 4, RoundingMode.HALF_UP)
                 .multiply(BigDecimal.valueOf(100))
                 .setScale(2, RoundingMode.HALF_UP);
 
-        BigDecimal pti = estimatedPayment
+        BigDecimal pti = contractMonthlyPayment
                 .divide(grossHouseholdIncome, 4, RoundingMode.HALF_UP)
                 .multiply(BigDecimal.valueOf(100))
                 .setScale(2, RoundingMode.HALF_UP);
 
-        // 6. Policy Caps & Knockouts
+        // 9. Policy Caps & Knockouts
         BigDecimal maxLtvPolicy = switch (tier) {
             case SUPER_PRIME, PRIME -> BigDecimal.valueOf(110.00);
             case NEAR_PRIME -> BigDecimal.valueOf(105.00);
@@ -210,17 +266,7 @@ public class UnderwritingEngine {
             adverseReasons.add("CREDIT_SCORE_BELOW_MINIMUM: Effective score " + effectiveScore + " below 600 threshold");
         }
 
-        BigDecimal buyRate = switch (tier) {
-            case SUPER_PRIME -> BigDecimal.valueOf(5.49);
-            case PRIME -> BigDecimal.valueOf(6.99);
-            case NEAR_PRIME -> BigDecimal.valueOf(9.49);
-            default -> BigDecimal.valueOf(13.99);
-        };
-        BigDecimal contractApr = buyRate.add(app.dealStructure().dealerMarkupRate() != null
-                ? app.dealStructure().dealerMarkupRate()
-                : BigDecimal.ZERO);
-
-        // 7. Render Decision
+        // 10. Render Decision
         boolean eligibleForCounterOffer = adverseReasons.isEmpty()
                 && ltvExceeded
                 && !hardLtvExceeded
@@ -297,8 +343,21 @@ public class UnderwritingEngine {
                 stips,
                 adverseReasons,
                 counterOffer,
+                dealerReserve,
                 Instant.now()
         );
+    }
+
+    private BigDecimal calculateMonthlyPayment(BigDecimal principal, BigDecimal monthlyRate, int months) {
+        if (principal == null || principal.compareTo(BigDecimal.ZERO) == 0 || months <= 0) {
+            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        }
+        if (monthlyRate.compareTo(BigDecimal.ZERO) == 0) {
+            return principal.divide(BigDecimal.valueOf(months), 2, RoundingMode.HALF_UP);
+        }
+        double r = monthlyRate.doubleValue();
+        double denom = 1.0 - Math.pow(1.0 + r, -months);
+        return principal.multiply(BigDecimal.valueOf(r / denom)).setScale(2, RoundingMode.HALF_UP);
     }
 
     private CreditTier determineCreditTier(int score) {
