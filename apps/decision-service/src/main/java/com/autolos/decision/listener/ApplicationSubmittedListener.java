@@ -1,5 +1,7 @@
 package com.autolos.decision.listener;
 
+import com.autolos.contracts.enums.ApplicationStatus;
+import com.autolos.contracts.events.ApplicationDeclinedPayload;
 import com.autolos.contracts.events.ApplicationSubmittedPayload;
 import com.autolos.contracts.events.DecisionRenderedPayload;
 import com.autolos.contracts.events.DomainEvent;
@@ -7,6 +9,9 @@ import com.autolos.decision.service.UnderwritingEngine;
 import com.autolos.logging.CorrelationIdFilter;
 import com.autolos.messaging.EventPublisher;
 import com.autolos.messaging.MessagingConstants;
+
+import java.time.Instant;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -54,6 +59,29 @@ public class ApplicationSubmittedListener {
                     decision);
 
             eventPublisher.publish(decisionEvent);
+
+            if (decision.decisionStatus() == ApplicationStatus.DECIDED_DECLINED) {
+                ApplicationDeclinedPayload declinedPayload = new ApplicationDeclinedPayload(
+                        event.payload().applicationId(),
+                        event.payload().dealerId(),
+                        event.payload().customerId(),
+                        event.payload().primaryApplicant(),
+                        event.payload().coApplicant(),
+                        decision.primaryCreditScore() != null ? decision.primaryCreditScore() : decision.creditScore(),
+                        decision.coApplicantCreditScore(),
+                        "Experian Automotive Services, Inc.",
+                        decision.adverseActionReasons(),
+                        Instant.now());
+
+                DomainEvent<ApplicationDeclinedPayload> declinedEvent = DomainEvent.of(
+                        "APPLICATION_DECLINED",
+                        decision.applicationId(),
+                        correlationId,
+                        declinedPayload);
+                eventPublisher.publish(declinedEvent);
+                log.info("[APPLICATION_DECLINED EMITTED] AppId='{}', ReasonsCount='{}'",
+                        decision.applicationId(), decision.adverseActionReasons().size());
+            }
 
         } catch (Exception ex) {
             log.error("Failed to process submitted application", ex);
