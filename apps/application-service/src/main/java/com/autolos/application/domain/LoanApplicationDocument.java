@@ -53,6 +53,9 @@ public class LoanApplicationDocument {
     private List<StipulationItem> stipulations = new ArrayList<>();
     private String contractId;
     private String contractDocumentId;
+    private SignatureRecord signatureRecord;
+    private String loanId;
+    private Instant fundedAt;
 
     public LoanApplicationDocument() {
     }
