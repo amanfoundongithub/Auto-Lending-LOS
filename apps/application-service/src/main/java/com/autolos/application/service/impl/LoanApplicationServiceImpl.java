@@ -1,6 +1,7 @@
 package com.autolos.application.service.impl;
 
 import com.autolos.application.domain.LoanApplicationDocument;
+import com.autolos.application.domain.SignatureRecord;
 import com.autolos.application.domain.StipulationItem;
 import com.autolos.application.domain.UnderwritingSnapshot;
 import com.autolos.application.models.ApplicationResponse;
@@ -12,6 +13,7 @@ import com.autolos.contracts.events.ApplicationReadyForContractPayload;
 import com.autolos.contracts.events.ApplicationSubmittedPayload;
 import com.autolos.contracts.events.DecisionRenderedPayload;
 import com.autolos.contracts.events.DomainEvent;
+import com.autolos.contracts.events.FundingRequestedPayload;
 import com.autolos.logging.CorrelationIdFilter;
 import com.autolos.messaging.EventPublisher;
 import java.time.Instant;
@@ -255,6 +257,82 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
                 applicationId, contractId, contractDocumentId);
 
         repository.save(doc);
+    }
+
+    @Override
+    public ApplicationResponse signContract(String applicationId, String signerName, String ipAddress) {
+        LoanApplicationDocument doc = repository.findById(applicationId)
+                .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
+
+        if (doc.getStatus() != ApplicationStatus.CONTRACT_GENERATED) {
+            throw new IllegalStateException(
+                    "Only CONTRACT_GENERATED applications can be signed. Current: " + doc.getStatus());
+        }
+
+        doc.setSignatureRecord(new SignatureRecord(
+                signerName,
+                ipAddress != null ? ipAddress : "127.0.0.1",
+                "CLICK_TO_SIGN_DOCUSIGN_SIM",
+                Instant.now()));
+        doc.setStatus(ApplicationStatus.CONTRACT_SIGNED);
+        doc.setUpdatedAt(Instant.now());
+
+        log.info("[CONTRACT SIGNED] AppId='{}', Signer='{}'", applicationId, signerName);
+        return toResponse(repository.save(doc));
+    }
+
+    @Override
+    public ApplicationResponse requestFunding(String applicationId) {
+        LoanApplicationDocument doc = repository.findById(applicationId)
+                .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
+
+        if (doc.getStatus() != ApplicationStatus.CONTRACT_SIGNED) {
+            throw new IllegalStateException(
+                    "Only CONTRACT_SIGNED applications can be requested for funding. Current: " + doc.getStatus());
+        }
+
+        doc.setStatus(ApplicationStatus.FUNDING_PENDING);
+        doc.setUpdatedAt(Instant.now());
+        LoanApplicationDocument saved = repository.save(doc);
+
+        FundingRequestedPayload payload = new FundingRequestedPayload(
+                saved.getId(),
+                saved.getDealerId(),
+                saved.getCustomerId(),
+                saved.getVehicle().vin(),
+                saved.getSnapshot().approvedAmount(),
+                saved.getDealStructure().requestedLoanAmount(),
+                saved.getDealStructure().gapInsuranceAmount(),
+                saved.getDealStructure().warrantyAmount(),
+                saved.getSnapshot().contractApr(),
+                saved.getDealStructure().tenorMonths(),
+                saved.getContractId(),
+                Instant.now());
+
+        String correlationId = MDC.get(CorrelationIdFilter.MDC_KEY);
+        DomainEvent<FundingRequestedPayload> event = DomainEvent.of(
+                "FUNDING_REQUESTED",
+                saved.getId(),
+                correlationId,
+                payload);
+
+        eventPublisher.publish(event);
+        log.info("[FUNDING REQUESTED] AppId='{}' -> Transited to FUNDING_PENDING", applicationId);
+        return toResponse(saved);
+    }
+
+    @Override
+    public void recordLoanFunded(String applicationId, String loanId, Instant fundedAt) {
+        LoanApplicationDocument doc = repository.findById(applicationId)
+                .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
+
+        doc.setLoanId(loanId);
+        doc.setFundedAt(fundedAt);
+        doc.setStatus(ApplicationStatus.FUNDED);
+        doc.setUpdatedAt(Instant.now());
+
+        repository.save(doc);
+        log.info("[LOAN SEALED] AppId='{}', LoanId='{}' -> Status is FUNDED", applicationId, loanId);
     }
 
     private ApplicationResponse toResponse(LoanApplicationDocument doc) {
