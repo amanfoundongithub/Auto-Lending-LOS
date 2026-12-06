@@ -1,5 +1,6 @@
 package com.autolos.application.domain;
 
+import com.autolos.contracts.dto.CounterOfferDetails;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -16,5 +17,6 @@ public record UnderwritingSnapshot(
         BigDecimal ptiRatio,
         List<String> requiredStipulations,
         List<String> adverseActionReasons,
+        CounterOfferDetails counterOffer,
         Instant decidedAt
 ) {}
