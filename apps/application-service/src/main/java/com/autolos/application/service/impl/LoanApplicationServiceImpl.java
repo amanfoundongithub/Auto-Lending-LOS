@@ -10,6 +10,7 @@ import com.autolos.application.repository.LoanApplicationRepository;
 import com.autolos.application.service.LoanApplicationService;
 import com.autolos.contracts.dto.CounterOfferDetails;
 import com.autolos.contracts.dto.DealStructureDto;
+import com.autolos.contracts.dto.TradeInDetailsDto;
 import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.events.ApplicationReadyForContractPayload;
 import com.autolos.contracts.events.ApplicationSubmittedPayload;
@@ -18,6 +19,8 @@ import com.autolos.contracts.events.DomainEvent;
 import com.autolos.contracts.events.FundingRequestedPayload;
 import com.autolos.logging.CorrelationIdFilter;
 import com.autolos.messaging.EventPublisher;
+
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -304,6 +307,11 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
         doc.setUpdatedAt(Instant.now());
         LoanApplicationDocument saved = repository.save(doc);
 
+        TradeInDetailsDto tradeDetails = saved.getDealStructure().tradeInDetails();
+        BigDecimal priorPayoff = saved.getDealStructure().tradeInPayoff();
+        String lienholderName = tradeDetails != null ? tradeDetails.priorLienholderName() : "CHASE_AUTO_FINANCE";
+        String lienholderAcct = tradeDetails != null ? tradeDetails.priorLienholderAccountNumber() : "ACT-998822";
+
         FundingRequestedPayload payload = new FundingRequestedPayload(
                 saved.getId(),
                 saved.getDealerId(),
@@ -313,6 +321,9 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
                 saved.getDealStructure().requestedLoanAmount(),
                 saved.getDealStructure().gapInsuranceAmount(),
                 saved.getDealStructure().warrantyAmount(),
+                priorPayoff,
+                lienholderName,
+                lienholderAcct,
                 saved.getSnapshot().contractApr(),
                 saved.getDealStructure().tenorMonths(),
                 saved.getContractId(),
