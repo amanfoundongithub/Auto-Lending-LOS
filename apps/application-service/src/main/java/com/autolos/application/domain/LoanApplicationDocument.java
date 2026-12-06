@@ -213,4 +213,28 @@ public class LoanApplicationDocument {
         this.contractDocumentId = contractDocumentId;
     }
 
+    public SignatureRecord getSignatureRecord() {
+        return signatureRecord;
+    }
+
+    public void setSignatureRecord(SignatureRecord signatureRecord) {
+        this.signatureRecord = signatureRecord;
+    }
+
+    public String getLoanId() {
+        return loanId;
+    }
+
+    public void setLoanId(String loanId) {
+        this.loanId = loanId;
+    }
+
+    public Instant getFundedAt() {
+        return fundedAt;
+    }
+
+    public void setFundedAt(Instant fundedAt) {
+        this.fundedAt = fundedAt;
+    }
+
 }
