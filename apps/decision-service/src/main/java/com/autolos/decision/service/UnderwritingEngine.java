@@ -84,8 +84,45 @@ public class UnderwritingEngine {
             adverseReasons.add("BANKRUPTCY_DISQUALIFICATION: Applicant has active/recent bankruptcy");
         }
 
-        // 3. Compute Financial Ratios
+        // 3. Trade-In & Negative Equity Calculations
+        BigDecimal tradeAllowance = app.dealStructure().tradeInAllowance() != null
+                ? app.dealStructure().tradeInAllowance()
+                : BigDecimal.ZERO;
+        BigDecimal tradePayoff = app.dealStructure().tradeInPayoff() != null
+                ? app.dealStructure().tradeInPayoff()
+                : BigDecimal.ZERO;
+
+        // Negative Equity occurs when payoff exceeds trade allowance
+        BigDecimal netTradeEquity = tradeAllowance.subtract(tradePayoff);
+        BigDecimal negativeEquity = netTradeEquity.compareTo(BigDecimal.ZERO) < 0
+                ? netTradeEquity.abs()
+                : BigDecimal.ZERO;
+
+        BigDecimal maxAllowableNegativeEquity = switch (tier) {
+            case SUPER_PRIME, PRIME -> BigDecimal.valueOf(6000.00);
+            case NEAR_PRIME -> BigDecimal.valueOf(3500.00);
+            default -> BigDecimal.valueOf(1500.00);
+        };
+
+        if (negativeEquity.compareTo(maxAllowableNegativeEquity) > 0) {
+            adverseReasons.add("EXCESSIVE_NEGATIVE_EQUITY: Negative equity $" + negativeEquity
+                    + " exceeds tier ceiling of $" + maxAllowableNegativeEquity);
+        }
+
+        // Stagger mandatory stipulations for negative equity rollover
+        if (negativeEquity.compareTo(BigDecimal.ZERO) > 0) {
+            stips.add("PRIOR_LIENHOLDER_PAYOFF_LETTER");
+
+            BigDecimal gapAmount = app.dealStructure().gapInsuranceAmount();
+            if (gapAmount == null || gapAmount.compareTo(BigDecimal.ZERO) == 0) {
+                stips.add("MANDATORY_GAP_INSURANCE_ELECTION");
+            }
+        }
+
+        // 4. Compute Total Financed & Financial Ratios
+        // Total Financed = Requested Principal + Negative Equity + GAP + Warranty
         BigDecimal totalFinanced = app.dealStructure().requestedLoanAmount()
+                .add(negativeEquity)
                 .add(app.dealStructure().gapInsuranceAmount() != null ? app.dealStructure().gapInsuranceAmount() : BigDecimal.ZERO)
                 .add(app.dealStructure().warrantyAmount() != null ? app.dealStructure().warrantyAmount() : BigDecimal.ZERO);
 
@@ -120,7 +157,7 @@ public class UnderwritingEngine {
                 .multiply(BigDecimal.valueOf(100))
                 .setScale(2, RoundingMode.HALF_UP);
 
-        // 4. Policy Caps & Knockouts
+        // 5. Policy Caps & Knockouts
         BigDecimal maxLtvPolicy = switch (tier) {
             case SUPER_PRIME, PRIME -> BigDecimal.valueOf(110.00);
             case NEAR_PRIME -> BigDecimal.valueOf(105.00);
@@ -149,11 +186,11 @@ public class UnderwritingEngine {
             case NEAR_PRIME -> BigDecimal.valueOf(9.49);
             default -> BigDecimal.valueOf(13.99);
         };
-        BigDecimal contractApr = buyRate.add(app.dealStructure().dealerMarkupRate() != null 
-                ? app.dealStructure().dealerMarkupRate() 
+        BigDecimal contractApr = buyRate.add(app.dealStructure().dealerMarkupRate() != null
+                ? app.dealStructure().dealerMarkupRate()
                 : BigDecimal.ZERO);
 
-        // 5. Evaluate Counter-Offer vs Clean Approval vs Decline
+        // 6. Evaluate Counter-Offer vs Clean Approval vs Decline
         boolean eligibleForCounterOffer = adverseReasons.isEmpty()
                 && ltvExceeded
                 && !hardLtvExceeded
@@ -169,14 +206,13 @@ public class UnderwritingEngine {
         if (eligibleForCounterOffer) {
             status = ApplicationStatus.DECIDED_COUNTER_OFFER;
 
-            // Maximum allowable funded amount = collateralBase * maxLtvPolicy
             BigDecimal maxAllowedAdvance = collateralBase
                     .multiply(maxLtvPolicy)
                     .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
 
             BigDecimal requiredExcess = totalFinanced.subtract(maxAllowedAdvance);
-            BigDecimal currentDown = app.dealStructure().downPayment() != null 
-                    ? app.dealStructure().downPayment() 
+            BigDecimal currentDown = app.dealStructure().downPayment() != null
+                    ? app.dealStructure().downPayment()
                     : BigDecimal.ZERO;
             BigDecimal requiredTotalDown = currentDown.add(requiredExcess);
 
@@ -190,16 +226,18 @@ public class UnderwritingEngine {
                     maxLtvPolicy,
                     ltv,
                     tenor,
-                    "LTV of " + ltv + "% exceeds policy ceiling of " + maxLtvPolicy + "%. Increase down payment by $" + requiredExcess + " to qualify.",
+                    "LTV of " + ltv + "% exceeds policy ceiling of " + maxLtvPolicy + "%. Increase down payment by $" + requiredExcess + " to offset negative equity.",
                     Instant.now().plus(7, ChronoUnit.DAYS)
             );
 
             approvedAmount = maxAllowedAdvance;
-            stips.add("PROOF_OF_FULL_COVERAGE_INSURANCE");
+            if (!stips.contains("PROOF_OF_FULL_COVERAGE_INSURANCE")) {
+                stips.add("PROOF_OF_FULL_COVERAGE_INSURANCE");
+            }
             stips.add("PROOF_OF_DOWN_PAYMENT_FUNDS");
 
-            log.info("[DECISION COUNTER-OFFER] AppId='{}', CurrentLTV='{}%', AllowedLTV='{}%', Excess='${}'",
-                    app.applicationId(), ltv, maxLtvPolicy, requiredExcess);
+            log.info("[DECISION COUNTER-OFFER] AppId='{}', LTV='{}%', NegEquity='${}', ExcessDownNeeded='${}'",
+                    app.applicationId(), ltv, negativeEquity, requiredExcess);
 
         } else if (!adverseReasons.isEmpty()) {
             status = ApplicationStatus.DECIDED_DECLINED;
@@ -209,7 +247,9 @@ public class UnderwritingEngine {
         } else {
             status = ApplicationStatus.DECIDED_APPROVED;
             approvedAmount = totalFinanced;
-            stips.add("PROOF_OF_FULL_COVERAGE_INSURANCE");
+            if (!stips.contains("PROOF_OF_FULL_COVERAGE_INSURANCE")) {
+                stips.add("PROOF_OF_FULL_COVERAGE_INSURANCE");
+            }
             if (tier == CreditTier.NEAR_PRIME || tier == CreditTier.SUBPRIME) {
                 stips.add("PROOF_OF_INCOME_RECENT_PAYSTUB");
             }
@@ -220,7 +260,7 @@ public class UnderwritingEngine {
                 status,
                 tier,
                 creditScore,
-                approvedAmount, 
+                approvedAmount,
                 buyRate,
                 contractApr,
                 ltv,
