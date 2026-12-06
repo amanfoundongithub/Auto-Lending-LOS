@@ -22,4 +22,6 @@ public final class MessagingConstants {
     public static final String QUEUE_APPLICATION_DOCUMENT_UPLOADED = "autolos.application.document-uploaded";
     public static final String QUEUE_DOCUMENT_READY_FOR_CONTRACT = "autolos.document.ready-for-contract";
     public static final String QUEUE_APPLICATION_CONTRACT_GENERATED = "autolos.application.contract-generated";
+    public static final String QUEUE_FUNDING_EXECUTION = "autolos.funding.execution";
+    public static final String QUEUE_APPLICATION_LOAN_FUNDED = "autolos.application.loan-funded";
 }
