@@ -51,6 +51,8 @@ public class LoanApplicationDocument {
     private Instant updatedAt;
 
     private List<StipulationItem> stipulations = new ArrayList<>();
+    private String contractId;
+    private String contractDocumentId;
 
     public LoanApplicationDocument() {
     }
@@ -191,4 +193,21 @@ public class LoanApplicationDocument {
         return stipulations.stream().allMatch(
                 s -> s.getStatus() == StipulationStatus.VERIFIED || s.getStatus() == StipulationStatus.WAIVED);
     }
+
+    public String getContractId() {
+        return contractId;
+    }
+
+    public void setContractId(String contractId) {
+        this.contractId = contractId;
+    }
+
+    public String getContractDocumentId() {
+        return contractDocumentId;
+    }
+
+    public void setContractDocumentId(String contractDocumentId) {
+        this.contractDocumentId = contractDocumentId;
+    }
+
 }
