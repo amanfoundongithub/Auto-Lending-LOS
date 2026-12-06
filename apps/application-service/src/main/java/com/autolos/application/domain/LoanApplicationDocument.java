@@ -59,6 +59,8 @@ public class LoanApplicationDocument {
     private String loanId;
     private Instant fundedAt;
     private CounterOfferDetails activeCounterOffer;
+    private String adverseActionNoticeId;
+    private Instant adverseActionGeneratedAt;
 
     public LoanApplicationDocument() {
     }
@@ -265,6 +267,22 @@ public class LoanApplicationDocument {
             return primarySignatureRecord != null;
         }
         return primarySignatureRecord != null && coApplicantSignatureRecord != null;
+    }
+
+    public String getAdverseActionNoticeId() {
+        return adverseActionNoticeId;
+    }
+
+    public void setAdverseActionNoticeId(String adverseActionNoticeId) {
+        this.adverseActionNoticeId = adverseActionNoticeId;
+    }
+
+    public Instant getAdverseActionGeneratedAt() {
+        return adverseActionGeneratedAt;
+    }
+
+    public void setAdverseActionGeneratedAt(Instant adverseActionGeneratedAt) {
+        this.adverseActionGeneratedAt = adverseActionGeneratedAt;
     }
 
 }
