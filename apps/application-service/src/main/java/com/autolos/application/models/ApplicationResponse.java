@@ -17,6 +17,8 @@ public record ApplicationResponse(
     DealStructureDto dealStructure, 
     UnderwritingSnapshot snapshot,
     List<StipulationItem> stipulations,
+    String contractId,
+    String contractDocumentId,
     Instant createdAt, 
     Instant updatedAt
 ) {}
