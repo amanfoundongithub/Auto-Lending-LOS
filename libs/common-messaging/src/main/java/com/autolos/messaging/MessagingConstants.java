@@ -15,6 +15,8 @@ public final class MessagingConstants {
     public static final String ROUTING_KEY_CONTRACT_GENERATED = "autolos.event.contract_generated";
     public static final String ROUTING_KEY_FUNDING_REQUESTED = "autolos.event.funding_requested";
     public static final String ROUTING_KEY_LOAN_FUNDED = "autolos.event.loan_funded";
+    public static final String ROUTING_KEY_APPLICATION_DECLINED = "autolos.event.application_declined";
+    public static final String ROUTING_KEY_ADVERSE_ACTION_GENERATED = "autolos.event.adverse_action_generated";
 
     // Dedicated service queues
     public static final String QUEUE_DECISION_APPLICATION_SUBMITTED = "autolos.decision.application-submitted";
@@ -24,4 +26,6 @@ public final class MessagingConstants {
     public static final String QUEUE_APPLICATION_CONTRACT_GENERATED = "autolos.application.contract-generated";
     public static final String QUEUE_FUNDING_EXECUTION = "autolos.funding.execution";
     public static final String QUEUE_APPLICATION_LOAN_FUNDED = "autolos.application.loan-funded";
+    public static final String QUEUE_DOCUMENT_APPLICATION_DECLINED = "autolos.document.application-declined";
+    public static final String QUEUE_APPLICATION_ADVERSE_ACTION_GENERATED = "autolos.application.adverse-action-generated";
 }
