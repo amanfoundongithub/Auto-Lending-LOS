@@ -4,14 +4,18 @@ import com.autolos.contracts.collateral.VehicleValuationRequest;
 import com.autolos.contracts.collateral.VehicleValuationResponse;
 import com.autolos.contracts.credit.CreditBureauPullRequest;
 import com.autolos.contracts.credit.CreditBureauReportResponse;
+import com.autolos.contracts.dto.CounterOfferDetails;
 import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.enums.CreditTier;
 import com.autolos.contracts.events.ApplicationSubmittedPayload;
 import com.autolos.contracts.events.DecisionRenderedPayload;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -51,6 +55,7 @@ public class UnderwritingEngine {
                 .retrieve()
                 .body(VehicleValuationResponse.class);
 
+        boolean collateralEligible = valuation == null || valuation.eligibleForFinancing();
         if (valuation != null && !valuation.eligibleForFinancing()) {
             adverseReasons.addAll(valuation.knockoutReasons());
         }
@@ -70,20 +75,20 @@ public class UnderwritingEngine {
                 .body(CreditBureauReportResponse.class);
 
         int creditScore = (creditReport != null) ? creditReport.creditScore() : 580;
-        CreditTier tier = (creditReport != null) 
-                ? CreditTier.valueOf(creditReport.creditTier()) 
+        CreditTier tier = (creditReport != null)
+                ? CreditTier.valueOf(creditReport.creditTier())
                 : CreditTier.SUBPRIME;
 
-        if (creditReport != null && creditReport.hasBankruptcy()) {
+        boolean hasBankruptcy = creditReport != null && creditReport.hasBankruptcy();
+        if (hasBankruptcy) {
             adverseReasons.add("BANKRUPTCY_DISQUALIFICATION: Applicant has active/recent bankruptcy");
         }
 
-        // 3. Compute Real Ratios
+        // 3. Compute Financial Ratios
         BigDecimal totalFinanced = app.dealStructure().requestedLoanAmount()
-                .add(app.dealStructure().gapInsuranceAmount())
-                .add(app.dealStructure().warrantyAmount());
+                .add(app.dealStructure().gapInsuranceAmount() != null ? app.dealStructure().gapInsuranceAmount() : BigDecimal.ZERO)
+                .add(app.dealStructure().warrantyAmount() != null ? app.dealStructure().warrantyAmount() : BigDecimal.ZERO);
 
-        // Use Appraised Wholesale Value for LTV if available
         BigDecimal collateralBase = (valuation != null && valuation.wholesaleValue().compareTo(BigDecimal.ZERO) > 0)
                 ? valuation.wholesaleValue()
                 : app.vehicle().purchasePrice();
@@ -93,7 +98,7 @@ public class UnderwritingEngine {
                 .multiply(BigDecimal.valueOf(100))
                 .setScale(2, RoundingMode.HALF_UP);
 
-        // Compute Monthly Auto Payment (approximate amortization)
+        // Approximate Monthly Amortization
         BigDecimal monthlyRate = BigDecimal.valueOf(0.0799 / 12);
         int tenor = app.dealStructure().tenorMonths();
         BigDecimal estimatedPayment = totalFinanced.multiply(monthlyRate)
@@ -115,35 +120,95 @@ public class UnderwritingEngine {
                 .multiply(BigDecimal.valueOf(100))
                 .setScale(2, RoundingMode.HALF_UP);
 
-        // 4. Knockout Checks
-        if (ltv.compareTo(BigDecimal.valueOf(125.0)) > 0) {
-            adverseReasons.add("EXCESSIVE_LTV: LTV " + ltv + "% exceeds maximum limit of 125%");
+        // 4. Policy Caps & Knockouts
+        BigDecimal maxLtvPolicy = switch (tier) {
+            case SUPER_PRIME, PRIME -> BigDecimal.valueOf(110.00);
+            case NEAR_PRIME -> BigDecimal.valueOf(105.00);
+            default -> BigDecimal.valueOf(100.00);
+        };
+
+        boolean ltvExceeded = ltv.compareTo(maxLtvPolicy) > 0;
+        boolean hardLtvExceeded = ltv.compareTo(BigDecimal.valueOf(135.00)) > 0;
+        boolean dtiExceeded = dti.compareTo(BigDecimal.valueOf(50.00)) > 0;
+        boolean creditScoreTooLow = creditScore < 600;
+
+        if (hardLtvExceeded) {
+            adverseReasons.add("EXCESSIVE_LTV: LTV " + ltv + "% exceeds absolute maximum ceiling of 135%");
         }
-        if (dti.compareTo(BigDecimal.valueOf(50.0)) > 0) {
+        if (dtiExceeded) {
             adverseReasons.add("EXCESSIVE_DTI: Debt-to-Income " + dti + "% exceeds maximum limit of 50%");
         }
-        if (creditScore < 600) {
+        if (creditScoreTooLow) {
             adverseReasons.add("CREDIT_SCORE_BELOW_MINIMUM: Score " + creditScore + " below 600 threshold");
         }
 
-        // 5. Build Decision
-        ApplicationStatus status;
-        BigDecimal buyRate;
-        BigDecimal contractApr;
+        // Rates
+        BigDecimal buyRate = switch (tier) {
+            case SUPER_PRIME -> BigDecimal.valueOf(5.49);
+            case PRIME -> BigDecimal.valueOf(6.99);
+            case NEAR_PRIME -> BigDecimal.valueOf(9.49);
+            default -> BigDecimal.valueOf(13.99);
+        };
+        BigDecimal contractApr = buyRate.add(app.dealStructure().dealerMarkupRate() != null 
+                ? app.dealStructure().dealerMarkupRate() 
+                : BigDecimal.ZERO);
 
-        if (!adverseReasons.isEmpty()) {
+        // 5. Evaluate Counter-Offer vs Clean Approval vs Decline
+        boolean eligibleForCounterOffer = adverseReasons.isEmpty()
+                && ltvExceeded
+                && !hardLtvExceeded
+                && !hasBankruptcy
+                && collateralEligible
+                && creditScore >= 620
+                && !dtiExceeded;
+
+        ApplicationStatus status;
+        BigDecimal approvedAmount;
+        CounterOfferDetails counterOffer = null;
+
+        if (eligibleForCounterOffer) {
+            status = ApplicationStatus.DECIDED_COUNTER_OFFER;
+
+            // Maximum allowable funded amount = collateralBase * maxLtvPolicy
+            BigDecimal maxAllowedAdvance = collateralBase
+                    .multiply(maxLtvPolicy)
+                    .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+
+            BigDecimal requiredExcess = totalFinanced.subtract(maxAllowedAdvance);
+            BigDecimal currentDown = app.dealStructure().downPayment() != null 
+                    ? app.dealStructure().downPayment() 
+                    : BigDecimal.ZERO;
+            BigDecimal requiredTotalDown = currentDown.add(requiredExcess);
+
+            counterOffer = new CounterOfferDetails(
+                    "CTR-OFR-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(),
+                    app.dealStructure().requestedLoanAmount(),
+                    maxAllowedAdvance,
+                    currentDown,
+                    requiredTotalDown,
+                    requiredExcess,
+                    maxLtvPolicy,
+                    ltv,
+                    tenor,
+                    "LTV of " + ltv + "% exceeds policy ceiling of " + maxLtvPolicy + "%. Increase down payment by $" + requiredExcess + " to qualify.",
+                    Instant.now().plus(7, ChronoUnit.DAYS)
+            );
+
+            approvedAmount = maxAllowedAdvance;
+            stips.add("PROOF_OF_FULL_COVERAGE_INSURANCE");
+            stips.add("PROOF_OF_DOWN_PAYMENT_FUNDS");
+
+            log.info("[DECISION COUNTER-OFFER] AppId='{}', CurrentLTV='{}%', AllowedLTV='{}%', Excess='${}'",
+                    app.applicationId(), ltv, maxLtvPolicy, requiredExcess);
+
+        } else if (!adverseReasons.isEmpty()) {
             status = ApplicationStatus.DECIDED_DECLINED;
+            approvedAmount = BigDecimal.ZERO;
             buyRate = BigDecimal.ZERO;
             contractApr = BigDecimal.ZERO;
         } else {
             status = ApplicationStatus.DECIDED_APPROVED;
-            buyRate = switch (tier) {
-                case SUPER_PRIME -> BigDecimal.valueOf(5.49);
-                case PRIME -> BigDecimal.valueOf(6.99);
-                case NEAR_PRIME -> BigDecimal.valueOf(9.49);
-                default -> BigDecimal.valueOf(13.99);
-            };
-            contractApr = buyRate.add(app.dealStructure().dealerMarkupRate());
+            approvedAmount = totalFinanced;
             stips.add("PROOF_OF_FULL_COVERAGE_INSURANCE");
             if (tier == CreditTier.NEAR_PRIME || tier == CreditTier.SUBPRIME) {
                 stips.add("PROOF_OF_INCOME_RECENT_PAYSTUB");
@@ -152,19 +217,19 @@ public class UnderwritingEngine {
 
         return new DecisionRenderedPayload(
                 app.applicationId(),
-                app.dealerId(),
-                app.customerId(),
                 status,
                 tier,
                 creditScore,
-                status == ApplicationStatus.DECIDED_APPROVED ? totalFinanced : BigDecimal.ZERO,
+                approvedAmount, 
                 buyRate,
                 contractApr,
                 ltv,
                 dti,
                 pti,
                 stips,
-                adverseReasons
+                adverseReasons,
+                counterOffer,
+                Instant.now()
         );
     }
 }
