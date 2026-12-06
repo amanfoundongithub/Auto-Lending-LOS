@@ -20,4 +20,6 @@ public interface LoanApplicationService {
     ApplicationResponse verifyStipulation(String applicationId, String stipCode, String underwriterId);
 
     ApplicationResponse waiveStipulation(String applicationId, String stipCode, String underwriterId);
+
+    void recordContractGenerated(String applicationId, String contractId, String contractDocumentId);
 }
