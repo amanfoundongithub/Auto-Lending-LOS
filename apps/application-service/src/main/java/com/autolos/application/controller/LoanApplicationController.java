@@ -2,7 +2,10 @@ package com.autolos.application.controller;
 
 import com.autolos.application.models.ApplicationResponse;
 import com.autolos.application.models.CreateApplicationRequest;
+import com.autolos.application.models.SignContractRequest;
 import com.autolos.application.service.LoanApplicationService;
+
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -40,6 +43,24 @@ public class LoanApplicationController {
 			@PathVariable String stipCode,
 			@RequestParam(defaultValue = "UW-ADMIN") String underwriterId) {
 		return ResponseEntity.ok(service.verifyStipulation(id, stipCode, underwriterId));
+	}
+
+	@PostMapping("/{id}/sign")
+	public ResponseEntity<ApplicationResponse> signContract(
+			@PathVariable String id,
+			@RequestBody(required = false) SignContractRequest request,
+			HttpServletRequest httpRequest) {
+
+		String signer = (request != null && request.signerName() != null) ? request.signerName() : "Aman Raj";
+		String ip = (request != null && request.ipAddress() != null) ? request.ipAddress()
+				: httpRequest.getRemoteAddr();
+
+		return ResponseEntity.ok(service.signContract(id, signer, ip));
+	}
+
+	@PostMapping("/{id}/request-funding")
+	public ResponseEntity<ApplicationResponse> requestFunding(@PathVariable String id) {
+		return ResponseEntity.ok(service.requestFunding(id));
 	}
 
 }
