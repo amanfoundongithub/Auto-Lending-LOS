@@ -13,6 +13,8 @@ public final class MessagingConstants {
     public static final String ROUTING_KEY_DOCUMENT_UPLOADED = "autolos.event.document_uploaded";
     public static final String ROUTING_KEY_APPLICATION_READY_FOR_CONTRACT = "autolos.event.application_ready_for_contract";
     public static final String ROUTING_KEY_CONTRACT_GENERATED = "autolos.event.contract_generated";
+    public static final String ROUTING_KEY_FUNDING_REQUESTED = "autolos.event.funding_requested";
+    public static final String ROUTING_KEY_LOAN_FUNDED = "autolos.event.loan_funded";
 
     // Dedicated service queues
     public static final String QUEUE_DECISION_APPLICATION_SUBMITTED = "autolos.decision.application-submitted";
