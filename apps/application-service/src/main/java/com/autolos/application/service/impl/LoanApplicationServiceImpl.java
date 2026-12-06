@@ -124,11 +124,19 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
                 payload.ptiRatio(),
                 payload.requiredStipulations(),
                 payload.adverseActionReasons(),
+                payload.counterOffer(),
                 Instant.now());
 
         doc.setSnapshot(snapshot);
 
-        if (payload.decisionStatus() == ApplicationStatus.DECIDED_APPROVED) {
+        if (payload.decisionStatus() == ApplicationStatus.DECIDED_COUNTER_OFFER) {
+            doc.setStatus(ApplicationStatus.DECIDED_COUNTER_OFFER);
+            doc.setActiveCounterOffer(payload.counterOffer());
+            log.info("[COUNTER OFFER ISSUED] AppId='{}', CounterLoan='${}', AdditionalDown='${}'",
+                    applicationId, payload.counterOffer().counterLoanAmount(),
+                    payload.counterOffer().additionalDownPaymentRequired());
+        } else if (payload.decisionStatus() == ApplicationStatus.DECIDED_APPROVED) {
+            // normal approval logic
             if (payload.requiredStipulations() != null && !payload.requiredStipulations().isEmpty()) {
                 List<StipulationItem> items = payload.requiredStipulations().stream()
                         .map(StipulationItem::new)
@@ -143,7 +151,6 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
         } else {
             doc.setStatus(payload.decisionStatus());
         }
-
         doc.setUpdatedAt(Instant.now());
         repository.save(doc);
     }
@@ -345,6 +352,7 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
                 doc.getDealStructure(),
                 doc.getSnapshot(),
                 doc.getStipulations(),
+                doc.getActiveCounterOffer(),
                 doc.getContractId(),
                 doc.getContractDocumentId(),
                 doc.getSignatureRecord(),
