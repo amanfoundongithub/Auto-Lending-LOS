@@ -67,4 +67,16 @@ public class ApplicationMessagingConfig {
                 .with(MessagingConstants.ROUTING_KEY_LOAN_FUNDED);
     }
 
+    @Bean
+    Queue applicationAdverseActionGeneratedQueue() {
+        return new Queue(MessagingConstants.QUEUE_APPLICATION_ADVERSE_ACTION_GENERATED, true);
+    }
+
+    @Bean
+    Binding adverseActionGeneratedBinding(Queue applicationAdverseActionGeneratedQueue, TopicExchange autoLosTopicExchange) {
+        return BindingBuilder.bind(applicationAdverseActionGeneratedQueue)
+                .to(autoLosTopicExchange)
+                .with(MessagingConstants.ROUTING_KEY_ADVERSE_ACTION_GENERATED);
+    }
+
 }
