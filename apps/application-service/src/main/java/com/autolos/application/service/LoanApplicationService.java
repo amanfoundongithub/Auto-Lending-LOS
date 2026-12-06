@@ -3,7 +3,6 @@ package com.autolos.application.service;
 import com.autolos.application.models.ApplicationResponse;
 import com.autolos.application.models.CreateApplicationRequest;
 import com.autolos.contracts.events.DecisionRenderedPayload;
-
 import java.time.Instant;
 import java.util.Optional;
 
@@ -32,5 +31,8 @@ public interface LoanApplicationService {
     void recordLoanFunded(String applicationId, String loanId, Instant fundedAt);
 
     ApplicationResponse acceptCounterOffer(String applicationId, String acceptedBy);
-ApplicationResponse rejectCounterOffer(String applicationId, String reason);
+
+    ApplicationResponse rejectCounterOffer(String applicationId, String reason);
+
+    ApplicationResponse reRateApplication(String applicationId);
 }
