@@ -1,6 +1,7 @@
 package com.autolos.contracts.events;
 
 import com.autolos.contracts.dto.CounterOfferDetails;
+import com.autolos.contracts.dto.DealerReserveDetails;
 import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.enums.CreditTier;
 import java.math.BigDecimal;
@@ -23,4 +24,5 @@ public record DecisionRenderedPayload(
         List<String> requiredStipulations,
         List<String> adverseActionReasons,
         CounterOfferDetails counterOffer,
+        DealerReserveDetails dealerReserve,
         Instant decidedAt) {}
