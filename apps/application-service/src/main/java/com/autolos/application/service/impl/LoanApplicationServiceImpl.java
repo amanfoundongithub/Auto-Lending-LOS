@@ -9,6 +9,7 @@ import com.autolos.application.models.CreateApplicationRequest;
 import com.autolos.application.repository.LoanApplicationRepository;
 import com.autolos.application.service.LoanApplicationService;
 import com.autolos.contracts.dto.CounterOfferDetails;
+import com.autolos.contracts.dto.DealerReserveDetails;
 import com.autolos.contracts.dto.DealStructureDto;
 import com.autolos.contracts.dto.TradeInDetailsDto;
 import com.autolos.contracts.enums.ApplicationStatus;
@@ -31,6 +32,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClient;
 
 @Service
 public class LoanApplicationServiceImpl implements LoanApplicationService {
@@ -39,10 +41,26 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
 
     private final EventPublisher eventPublisher;
     private final LoanApplicationRepository repository;
+    private final RestClient decisionClient;
 
-    public LoanApplicationServiceImpl(EventPublisher eventPublisher, LoanApplicationRepository repository) {
+    public record RateRefreshRequest(
+            String creditTier,
+            int tenorMonths,
+            BigDecimal totalFinanced,
+            BigDecimal dealerMarkupRate) {}
+
+    public record RateRefreshResponse(
+            BigDecimal buyRate,
+            BigDecimal contractApr,
+            DealerReserveDetails dealerReserve) {}
+
+    public LoanApplicationServiceImpl(
+            EventPublisher eventPublisher,
+            LoanApplicationRepository repository,
+            RestClient decisionClient) {
         this.eventPublisher = eventPublisher;
         this.repository = repository;
+        this.decisionClient = decisionClient;
     }
 
     @Override
@@ -146,7 +164,6 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
                     applicationId, payload.counterOffer().counterLoanAmount(),
                     payload.counterOffer().additionalDownPaymentRequired());
         } else if (payload.decisionStatus() == ApplicationStatus.DECIDED_APPROVED) {
-            // normal approval logic
             if (payload.requiredStipulations() != null && !payload.requiredStipulations().isEmpty()) {
                 List<StipulationItem> items = payload.requiredStipulations().stream()
                         .map(StipulationItem::new)
@@ -277,110 +294,107 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
     }
 
     @Override
-public ApplicationResponse signContract(String applicationId, String signerRole, String signerName, String ipAddress) {
-    LoanApplicationDocument doc = repository.findById(applicationId)
-            .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
+    public ApplicationResponse signContract(String applicationId, String signerRole, String signerName, String ipAddress) {
+        LoanApplicationDocument doc = repository.findById(applicationId)
+                .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
 
-    if (doc.getStatus() != ApplicationStatus.CONTRACT_GENERATED && doc.getStatus() != ApplicationStatus.PARTIALLY_SIGNED) {
-        throw new IllegalStateException("Only CONTRACT_GENERATED or PARTIALLY_SIGNED applications can be signed. Current: " + doc.getStatus());
-    }
-
-    String role = (signerRole != null && !signerRole.isBlank()) ? signerRole.toUpperCase() : "PRIMARY";
-    String effectiveIp = (ipAddress != null && !ipAddress.isBlank()) ? ipAddress : "127.0.0.1";
-
-    SignatureRecord sig = new SignatureRecord(
-            role,
-            signerName,
-            effectiveIp,
-            "CLICK_TO_SIGN_DOCUSIGN_SIM",
-            Instant.now()
-    );
-
-    if ("CO_APPLICANT".equals(role)) {
-        if (!doc.hasCoApplicant()) {
-            throw new IllegalArgumentException("Cannot sign as CO_APPLICANT on an individual application");
+        if (doc.getStatus() != ApplicationStatus.CONTRACT_GENERATED && doc.getStatus() != ApplicationStatus.PARTIALLY_SIGNED) {
+            throw new IllegalStateException("Only CONTRACT_GENERATED or PARTIALLY_SIGNED applications can be signed. Current: " + doc.getStatus());
         }
-        doc.setCoApplicantSignatureRecord(sig);
-        log.info("[CO-APPLICANT SIGNED] AppId='{}', Signer='{}'", applicationId, signerName);
-    } else {
-        doc.setPrimarySignatureRecord(sig);
-        log.info("[PRIMARY SIGNED] AppId='{}', Signer='{}'", applicationId, signerName);
-    }
 
-    if (doc.isFullySigned()) {
-        doc.setStatus(ApplicationStatus.CONTRACT_SIGNED);
-        log.info("[ALL PARTIES SIGNED] AppId='{}' -> Status is CONTRACT_SIGNED", applicationId);
-    } else {
-        doc.setStatus(ApplicationStatus.PARTIALLY_SIGNED);
-        log.info("[PARTIAL SIGNATURE] AppId='{}' -> Status is PARTIALLY_SIGNED", applicationId);
-    }
+        String role = (signerRole != null && !signerRole.isBlank()) ? signerRole.toUpperCase() : "PRIMARY";
+        String effectiveIp = (ipAddress != null && !ipAddress.isBlank()) ? ipAddress : "127.0.0.1";
 
-    doc.setUpdatedAt(Instant.now());
-    return toResponse(repository.save(doc));
-}
+        SignatureRecord sig = new SignatureRecord(
+                role,
+                signerName,
+                effectiveIp,
+                "CLICK_TO_SIGN_DOCUSIGN_SIM",
+                Instant.now()
+        );
+
+        if ("CO_APPLICANT".equals(role)) {
+            if (!doc.hasCoApplicant()) {
+                throw new IllegalArgumentException("Cannot sign as CO_APPLICANT on an individual application");
+            }
+            doc.setCoApplicantSignatureRecord(sig);
+            log.info("[CO-APPLICANT SIGNED] AppId='{}', Signer='{}'", applicationId, signerName);
+        } else {
+            doc.setPrimarySignatureRecord(sig);
+            log.info("[PRIMARY SIGNED] AppId='{}', Signer='{}'", applicationId, signerName);
+        }
+
+        if (doc.isFullySigned()) {
+            doc.setStatus(ApplicationStatus.CONTRACT_SIGNED);
+            log.info("[ALL PARTIES SIGNED] AppId='{}' -> Status is CONTRACT_SIGNED", applicationId);
+        } else {
+            doc.setStatus(ApplicationStatus.PARTIALLY_SIGNED);
+            log.info("[PARTIAL SIGNATURE] AppId='{}' -> Status is PARTIALLY_SIGNED", applicationId);
+        }
+
+        doc.setUpdatedAt(Instant.now());
+        return toResponse(repository.save(doc));
+    }
 
     @Override
-public ApplicationResponse requestFunding(String applicationId) {
-    LoanApplicationDocument doc = repository.findById(applicationId)
-            .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
+    public ApplicationResponse requestFunding(String applicationId) {
+        LoanApplicationDocument doc = repository.findById(applicationId)
+                .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
 
-    if (doc.getStatus() != ApplicationStatus.CONTRACT_SIGNED) {
-        throw new IllegalStateException("Application must be in CONTRACT_SIGNED state to request funding. Current: " + doc.getStatus());
+        if (doc.getStatus() != ApplicationStatus.CONTRACT_SIGNED) {
+            throw new IllegalStateException("Application must be in CONTRACT_SIGNED state to request funding. Current: " + doc.getStatus());
+        }
+
+        doc.setStatus(ApplicationStatus.FUNDING_PENDING);
+        doc.setUpdatedAt(Instant.now());
+        LoanApplicationDocument saved = repository.save(doc);
+
+        TradeInDetailsDto tradeDetails = saved.getDealStructure().tradeInDetails();
+        BigDecimal priorPayoff = saved.getDealStructure().tradeInPayoff();
+        String lienholderName = tradeDetails != null ? tradeDetails.priorLienholderName() : null;
+        String lienholderAcct = tradeDetails != null ? tradeDetails.priorLienholderAccountNumber() : null;
+
+        BigDecimal dealerReserveAmount = BigDecimal.ZERO;
+        Integer recourseDays = 90;
+        if (saved.getSnapshot() != null && saved.getSnapshot().dealerReserve() != null) {
+            dealerReserveAmount = saved.getSnapshot().dealerReserve().dealerReserveAmount();
+            recourseDays = saved.getSnapshot().dealerReserve().recourseDays();
+        }
+
+        FundingRequestedPayload payload = new FundingRequestedPayload(
+                saved.getId(),
+                saved.getDealerId(),
+                saved.getCustomerId(),
+                saved.getVehicle().vin(),
+                saved.getSnapshot().approvedAmount(),
+                saved.getDealStructure().requestedLoanAmount(),
+                saved.getDealStructure().gapInsuranceAmount(),
+                saved.getDealStructure().warrantyAmount(),
+                priorPayoff,
+                lienholderName,
+                lienholderAcct,
+                dealerReserveAmount,
+                recourseDays,
+                saved.getSnapshot().contractApr(),
+                saved.getDealStructure().tenorMonths(),
+                saved.getContractId(),
+                Instant.now()
+        );
+
+        String correlationId = MDC.get(CorrelationIdFilter.MDC_KEY);
+        DomainEvent<FundingRequestedPayload> event = DomainEvent.of(
+                "FUNDING_REQUESTED",
+                saved.getId(),
+                correlationId,
+                payload
+        );
+
+        eventPublisher.publish(event);
+        log.info("[FUNDING REQUESTED] AppId='{}' -> Transited to FUNDING_PENDING, Reserve='${}'", 
+                saved.getId(), dealerReserveAmount);
+
+        return toResponse(saved);
     }
-
-    doc.setStatus(ApplicationStatus.FUNDING_PENDING);
-    doc.setUpdatedAt(Instant.now());
-    LoanApplicationDocument saved = repository.save(doc);
-
-    // 1. Extract Trade-in / Prior Lienholder Details
-    TradeInDetailsDto tradeDetails = saved.getDealStructure().tradeInDetails();
-    BigDecimal priorPayoff = saved.getDealStructure().tradeInPayoff();
-    String lienholderName = tradeDetails != null ? tradeDetails.priorLienholderName() : null;
-    String lienholderAcct = tradeDetails != null ? tradeDetails.priorLienholderAccountNumber() : null;
-
-    // 2. Extract Dealer Reserve & Recourse Terms from Underwriting Snapshot
-    BigDecimal dealerReserveAmount = BigDecimal.ZERO;
-    Integer recourseDays = 90;
-    if (saved.getSnapshot() != null && saved.getSnapshot().dealerReserve() != null) {
-        dealerReserveAmount = saved.getSnapshot().dealerReserve().dealerReserveAmount();
-        recourseDays = saved.getSnapshot().dealerReserve().recourseDays();
-    }
-
-    // 3. Assemble FundingRequestedPayload
-    FundingRequestedPayload payload = new FundingRequestedPayload(
-            saved.getId(),
-            saved.getDealerId(),
-            saved.getCustomerId(),
-            saved.getVehicle().vin(),
-            saved.getSnapshot().approvedAmount(),
-            saved.getDealStructure().requestedLoanAmount(),
-            saved.getDealStructure().gapInsuranceAmount(),
-            saved.getDealStructure().warrantyAmount(),
-            priorPayoff,
-            lienholderName,
-            lienholderAcct,
-            dealerReserveAmount,
-            recourseDays,
-            saved.getSnapshot().contractApr(),
-            saved.getDealStructure().tenorMonths(),
-            saved.getContractId(),
-            Instant.now()
-    );
-
-    String correlationId = MDC.get(CorrelationIdFilter.MDC_KEY);
-    DomainEvent<FundingRequestedPayload> event = DomainEvent.of(
-            "FUNDING_REQUESTED",
-            saved.getId(),
-            correlationId,
-            payload
-    );
-
-    eventPublisher.publish(event);
-    log.info("[FUNDING REQUESTED] AppId='{}' -> Transited to FUNDING_PENDING, Reserve='${}'", 
-            saved.getId(), dealerReserveAmount);
-
-    return toResponse(saved);
-}
 
     @Override
     public void recordLoanFunded(String applicationId, String loanId, Instant fundedAt) {
@@ -411,7 +425,6 @@ public ApplicationResponse requestFunding(String applicationId) {
             throw new IllegalStateException("No active counter offer found for application: " + applicationId);
         }
 
-        // 1. Restructure the active DealStructure with counter terms
         DealStructureDto original = doc.getDealStructure();
         DealStructureDto restructured = new DealStructureDto(
                 counter.counterLoanAmount(),
@@ -425,7 +438,6 @@ public ApplicationResponse requestFunding(String applicationId) {
 
         doc.setDealStructure(restructured);
 
-        // 2. Add any counter stipulations (e.g. proof of down payment)
         List<StipulationItem> stips = doc.getStipulations() != null ? new ArrayList<>(doc.getStipulations())
                 : new ArrayList<>();
         if (doc.getSnapshot() != null && doc.getSnapshot().requiredStipulations() != null) {
@@ -438,8 +450,6 @@ public ApplicationResponse requestFunding(String applicationId) {
         }
         doc.setStipulations(stips);
 
-        // 3. Move status to STIPULATIONS_PENDING (or STIPULATIONS_CLEARED if no stips
-        // exist)
         if (doc.areAllStipulationsCleared()) {
             doc.setStatus(ApplicationStatus.STIPULATIONS_CLEARED);
             publishReadyForContract(doc);
@@ -471,6 +481,79 @@ public ApplicationResponse requestFunding(String applicationId) {
                 reason);
 
         return toResponse(repository.save(doc));
+    }
+
+    @Override
+    public ApplicationResponse reRateApplication(String applicationId) {
+        LoanApplicationDocument doc = repository.findById(applicationId)
+                .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
+
+        if (doc.getStatus() != ApplicationStatus.RATE_EXPIRED) {
+            throw new IllegalStateException("Only RATE_EXPIRED applications can be re-rated. Current: " + doc.getStatus());
+        }
+
+        if (doc.getSnapshot() == null || doc.getSnapshot().creditTier() == null) {
+            throw new IllegalStateException("Cannot re-rate application without prior decision snapshot: " + applicationId);
+        }
+
+        BigDecimal totalFinanced = doc.getSnapshot().approvedAmount() != null
+                ? doc.getSnapshot().approvedAmount()
+                : doc.getDealStructure().requestedLoanAmount();
+
+        RateRefreshRequest refreshReq = new RateRefreshRequest(
+                doc.getSnapshot().creditTier(),
+                doc.getDealStructure().tenorMonths(),
+                totalFinanced,
+                doc.getDealStructure().dealerMarkupRate()
+        );
+
+        RateRefreshResponse freshRates = decisionClient.post()
+                .uri("/api/v1/decisions/rate-refresh")
+                .body(refreshReq)
+                .retrieve()
+                .body(RateRefreshResponse.class);
+
+        if (freshRates == null) {
+            throw new IllegalStateException("Received empty response from decision-service rate-refresh");
+        }
+
+        UnderwritingSnapshot oldSnap = doc.getSnapshot();
+        UnderwritingSnapshot updatedSnapshot = new UnderwritingSnapshot(
+                oldSnap.decisionStatus(),
+                oldSnap.creditTier(),
+                oldSnap.creditScore(),
+                oldSnap.primaryCreditScore(),
+                oldSnap.coApplicantCreditScore(),
+                oldSnap.approvedAmount(),
+                freshRates.buyRate(),
+                freshRates.contractApr(),
+                oldSnap.ltvRatio(),
+                oldSnap.dtiRatio(),
+                oldSnap.ptiRatio(),
+                oldSnap.requiredStipulations(),
+                oldSnap.adverseActionReasons(),
+                oldSnap.counterOffer(),
+                freshRates.dealerReserve(),
+                Instant.now()
+        );
+
+        doc.setSnapshot(updatedSnapshot);
+        doc.setRateLockExpiresAt(Instant.now().plus(14, ChronoUnit.DAYS));
+
+        if (doc.areAllStipulationsCleared()) {
+            doc.setStatus(ApplicationStatus.STIPULATIONS_CLEARED);
+            publishReadyForContract(doc);
+        } else {
+            doc.setStatus(ApplicationStatus.STIPULATIONS_PENDING);
+        }
+
+        doc.setUpdatedAt(Instant.now());
+        LoanApplicationDocument saved = repository.save(doc);
+
+        log.info("[RATE RE-LOCKED] AppId='{}' -> New BuyRate='{}%', ContractApr='{}%', NewLockExpiry='{}'",
+                applicationId, freshRates.buyRate(), freshRates.contractApr(), saved.getRateLockExpiresAt());
+
+        return toResponse(saved);
     }
 
     private ApplicationResponse toResponse(LoanApplicationDocument doc) {
