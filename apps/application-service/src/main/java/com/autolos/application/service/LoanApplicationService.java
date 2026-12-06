@@ -30,4 +30,7 @@ public interface LoanApplicationService {
     ApplicationResponse requestFunding(String applicationId);
 
     void recordLoanFunded(String applicationId, String loanId, Instant fundedAt);
+
+    ApplicationResponse acceptCounterOffer(String applicationId, String acceptedBy);
+ApplicationResponse rejectCounterOffer(String applicationId, String reason);
 }
