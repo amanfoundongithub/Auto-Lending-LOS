@@ -55,4 +55,16 @@ public class ApplicationMessagingConfig {
                 .with(MessagingConstants.ROUTING_KEY_CONTRACT_GENERATED);
     }
 
+    @Bean
+    Queue applicationLoanFundedQueue() {
+        return new Queue(MessagingConstants.QUEUE_APPLICATION_LOAN_FUNDED, true);
+    }
+
+    @Bean
+    Binding loanFundedBinding(Queue applicationLoanFundedQueue, TopicExchange autoLosTopicExchange) {
+        return BindingBuilder.bind(applicationLoanFundedQueue)
+                .to(autoLosTopicExchange)
+                .with(MessagingConstants.ROUTING_KEY_LOAN_FUNDED);
+    }
+
 }
