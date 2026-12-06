@@ -12,6 +12,8 @@ public record DecisionRenderedPayload(
         ApplicationStatus decisionStatus,
         CreditTier creditTier,
         Integer creditScore,
+        Integer primaryCreditScore,
+        Integer coApplicantCreditScore,
         BigDecimal approvedAmount,
         BigDecimal buyRate,
         BigDecimal contractApr,
