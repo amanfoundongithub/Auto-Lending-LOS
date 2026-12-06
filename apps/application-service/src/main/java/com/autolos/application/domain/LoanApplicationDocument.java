@@ -54,7 +54,8 @@ public class LoanApplicationDocument {
     private List<StipulationItem> stipulations = new ArrayList<>();
     private String contractId;
     private String contractDocumentId;
-    private SignatureRecord signatureRecord;
+    private SignatureRecord primarySignatureRecord;
+    private SignatureRecord coApplicantSignatureRecord;
     private String loanId;
     private Instant fundedAt;
     private CounterOfferDetails activeCounterOffer;
@@ -215,14 +216,6 @@ public class LoanApplicationDocument {
         this.contractDocumentId = contractDocumentId;
     }
 
-    public SignatureRecord getSignatureRecord() {
-        return signatureRecord;
-    }
-
-    public void setSignatureRecord(SignatureRecord signatureRecord) {
-        this.signatureRecord = signatureRecord;
-    }
-
     public String getLoanId() {
         return loanId;
     }
@@ -245,6 +238,33 @@ public class LoanApplicationDocument {
 
     public void setActiveCounterOffer(CounterOfferDetails activeCounterOffer) {
         this.activeCounterOffer = activeCounterOffer;
+    }
+
+    public SignatureRecord getPrimarySignatureRecord() {
+        return primarySignatureRecord;
+    }
+
+    public void setPrimarySignatureRecord(SignatureRecord primarySignatureRecord) {
+        this.primarySignatureRecord = primarySignatureRecord;
+    }
+
+    public SignatureRecord getCoApplicantSignatureRecord() {
+        return coApplicantSignatureRecord;
+    }
+
+    public void setCoApplicantSignatureRecord(SignatureRecord coApplicantSignatureRecord) {
+        this.coApplicantSignatureRecord = coApplicantSignatureRecord;
+    }
+
+    public boolean hasCoApplicant() {
+        return coApplicant != null && coApplicant.taxId() != null && !coApplicant.taxId().isBlank();
+    }
+
+    public boolean isFullySigned() {
+        if (!hasCoApplicant()) {
+            return primarySignatureRecord != null;
+        }
+        return primarySignatureRecord != null && coApplicantSignatureRecord != null;
     }
 
 }
