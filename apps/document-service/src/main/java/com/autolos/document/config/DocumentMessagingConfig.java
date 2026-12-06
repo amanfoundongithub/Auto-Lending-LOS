@@ -7,6 +7,7 @@ import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.TopicExchange;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.amqp.core.QueueBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import com.autolos.messaging.impl.RabbitEventPublisher;
@@ -29,6 +30,19 @@ public class DocumentMessagingConfig {
     @Bean
     EventPublisher eventPublisher(RabbitTemplate rabbitTemplate) {
         return new RabbitEventPublisher(rabbitTemplate, MessagingConstants.AUTO_LOS_TOPIC_EXCHANGE);
+    }
+
+    @Bean
+    public Queue documentApplicationDeclinedQueue() {
+        return QueueBuilder.durable(MessagingConstants.QUEUE_DOCUMENT_APPLICATION_DECLINED).build();
+    }
+
+    @Bean
+    public Binding documentApplicationDeclinedBinding(Queue documentApplicationDeclinedQueue,
+            TopicExchange autolosExchange) {
+        return BindingBuilder.bind(documentApplicationDeclinedQueue)
+                .to(autolosExchange)
+                .with(MessagingConstants.ROUTING_KEY_APPLICATION_DECLINED);
     }
 
 }
