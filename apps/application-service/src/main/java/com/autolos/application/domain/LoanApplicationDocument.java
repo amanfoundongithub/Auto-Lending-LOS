@@ -1,6 +1,7 @@
 package com.autolos.application.domain;
 
 import com.autolos.contracts.dto.ApplicantDto;
+import com.autolos.contracts.dto.CounterOfferDetails;
 import com.autolos.contracts.dto.DealStructureDto;
 import com.autolos.contracts.dto.VehicleDto;
 import com.autolos.contracts.enums.ApplicationStatus;
@@ -56,6 +57,7 @@ public class LoanApplicationDocument {
     private SignatureRecord signatureRecord;
     private String loanId;
     private Instant fundedAt;
+    private CounterOfferDetails activeCounterOffer;
 
     public LoanApplicationDocument() {
     }
@@ -235,6 +237,14 @@ public class LoanApplicationDocument {
 
     public void setFundedAt(Instant fundedAt) {
         this.fundedAt = fundedAt;
+    }
+
+    public CounterOfferDetails getActiveCounterOffer() {
+        return activeCounterOffer;
+    }
+
+    public void setActiveCounterOffer(CounterOfferDetails activeCounterOffer) {
+        this.activeCounterOffer = activeCounterOffer;
     }
 
 }
