@@ -51,11 +51,12 @@ public class LoanApplicationController {
 			@RequestBody(required = false) SignContractRequest request,
 			HttpServletRequest httpRequest) {
 
+		String role = (request != null && request.signerRole() != null) ? request.signerRole() : "PRIMARY";
 		String signer = (request != null && request.signerName() != null) ? request.signerName() : "Aman Raj";
 		String ip = (request != null && request.ipAddress() != null) ? request.ipAddress()
 				: httpRequest.getRemoteAddr();
 
-		return ResponseEntity.ok(service.signContract(id, signer, ip));
+		return ResponseEntity.ok(service.signContract(id, role, signer, ip));
 	}
 
 	@PostMapping("/{id}/request-funding")
