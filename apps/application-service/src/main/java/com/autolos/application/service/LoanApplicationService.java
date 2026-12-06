@@ -25,7 +25,7 @@ public interface LoanApplicationService {
 
     void recordContractGenerated(String applicationId, String contractId, String contractDocumentId);
 
-    ApplicationResponse signContract(String applicationId, String signerName, String ipAddress);
+    ApplicationResponse signContract(String applicationId, String signerRole, String signerName, String ipAddress);
 
     ApplicationResponse requestFunding(String applicationId);
 
