@@ -9,6 +9,8 @@ public record UnderwritingSnapshot(
         String decisionStatus,
         String creditTier,
         Integer creditScore,
+        Integer primaryCreditScore,
+        Integer coApplicantCreditScore,
         BigDecimal approvedAmount,
         BigDecimal buyRate,
         BigDecimal contractApr,
