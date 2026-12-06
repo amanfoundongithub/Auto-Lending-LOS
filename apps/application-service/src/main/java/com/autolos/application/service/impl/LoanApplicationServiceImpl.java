@@ -269,6 +269,9 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
                 doc.getStipulations(),
                 doc.getContractId(),
                 doc.getContractDocumentId(),
+                doc.getSignatureRecord(),
+                doc.getLoanId(),
+                doc.getFundedAt(),
                 doc.getCreatedAt(),
                 doc.getUpdatedAt());
     }
