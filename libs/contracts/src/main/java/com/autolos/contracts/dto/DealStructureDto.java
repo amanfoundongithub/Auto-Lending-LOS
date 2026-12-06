@@ -22,6 +22,8 @@ public record DealStructureDto(
 
 	@PositiveOrZero 
 	BigDecimal tradeInPayoff, 
+
+	TradeInDetailsDto tradeInDetails,
 	
 	@NotNull 
 	@Min(12) 
@@ -37,4 +39,16 @@ public record DealStructureDto(
 	@PositiveOrZero 
 	BigDecimal dealerMarkupRate
 	
-) {}
+) {
+	public DealStructureDto(
+            BigDecimal requestedLoanAmount,
+            BigDecimal downPayment,
+            BigDecimal tradeInAllowance,
+            BigDecimal tradeInPayoff,
+            int tenorMonths,
+            BigDecimal gapInsuranceAmount,
+            BigDecimal warrantyAmount,
+            BigDecimal dealerMarkupRate) {
+        this(requestedLoanAmount, downPayment, tradeInAllowance, tradeInPayoff, null, tenorMonths, gapInsuranceAmount, warrantyAmount, dealerMarkupRate);
+    }
+}
