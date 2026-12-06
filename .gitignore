@@ -26,3 +26,6 @@ logs/
 .env.local
 *.pem
 *.key
+
+# Data directory
+data/
