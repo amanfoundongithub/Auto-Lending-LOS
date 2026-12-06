@@ -63,4 +63,27 @@ public class LoanApplicationController {
 		return ResponseEntity.ok(service.requestFunding(id));
 	}
 
+	public record AcceptCounterRequest(String acceptedBy) {
+	}
+
+	public record RejectCounterRequest(String reason) {
+	}
+
+	@PostMapping("/{id}/counter-offer/accept")
+	public ResponseEntity<ApplicationResponse> acceptCounterOffer(
+			@PathVariable String id,
+			@RequestBody(required = false) AcceptCounterRequest request) {
+		String acceptedBy = (request != null && request.acceptedBy() != null) ? request.acceptedBy() : "DEALER-USER";
+		return ResponseEntity.ok(service.acceptCounterOffer(id, acceptedBy));
+	}
+
+	@PostMapping("/{id}/counter-offer/reject")
+	public ResponseEntity<ApplicationResponse> rejectCounterOffer(
+			@PathVariable String id,
+			@RequestBody(required = false) RejectCounterRequest request) {
+		String reason = (request != null && request.reason() != null) ? request.reason()
+				: "Customer declined additional down payment";
+		return ResponseEntity.ok(service.rejectCounterOffer(id, reason));
+	}
+
 }
