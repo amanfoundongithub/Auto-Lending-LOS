@@ -132,6 +132,7 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
                 payload.requiredStipulations(),
                 payload.adverseActionReasons(),
                 payload.counterOffer(),
+                payload.dealerReserve(),
                 Instant.now());
 
         doc.setSnapshot(snapshot);
@@ -317,52 +318,67 @@ public ApplicationResponse signContract(String applicationId, String signerRole,
 }
 
     @Override
-    public ApplicationResponse requestFunding(String applicationId) {
-        LoanApplicationDocument doc = repository.findById(applicationId)
-                .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
+public ApplicationResponse requestFunding(String applicationId) {
+    LoanApplicationDocument doc = repository.findById(applicationId)
+            .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
 
-        if (doc.getStatus() != ApplicationStatus.CONTRACT_SIGNED) {
-            throw new IllegalStateException(
-                    "Only CONTRACT_SIGNED applications can be requested for funding. Current: " + doc.getStatus());
-        }
-
-        doc.setStatus(ApplicationStatus.FUNDING_PENDING);
-        doc.setUpdatedAt(Instant.now());
-        LoanApplicationDocument saved = repository.save(doc);
-
-        TradeInDetailsDto tradeDetails = saved.getDealStructure().tradeInDetails();
-        BigDecimal priorPayoff = saved.getDealStructure().tradeInPayoff();
-        String lienholderName = tradeDetails != null ? tradeDetails.priorLienholderName() : "CHASE_AUTO_FINANCE";
-        String lienholderAcct = tradeDetails != null ? tradeDetails.priorLienholderAccountNumber() : "ACT-998822";
-
-        FundingRequestedPayload payload = new FundingRequestedPayload(
-                saved.getId(),
-                saved.getDealerId(),
-                saved.getCustomerId(),
-                saved.getVehicle().vin(),
-                saved.getSnapshot().approvedAmount(),
-                saved.getDealStructure().requestedLoanAmount(),
-                saved.getDealStructure().gapInsuranceAmount(),
-                saved.getDealStructure().warrantyAmount(),
-                priorPayoff,
-                lienholderName,
-                lienholderAcct,
-                saved.getSnapshot().contractApr(),
-                saved.getDealStructure().tenorMonths(),
-                saved.getContractId(),
-                Instant.now());
-
-        String correlationId = MDC.get(CorrelationIdFilter.MDC_KEY);
-        DomainEvent<FundingRequestedPayload> event = DomainEvent.of(
-                "FUNDING_REQUESTED",
-                saved.getId(),
-                correlationId,
-                payload);
-
-        eventPublisher.publish(event);
-        log.info("[FUNDING REQUESTED] AppId='{}' -> Transited to FUNDING_PENDING", applicationId);
-        return toResponse(saved);
+    if (doc.getStatus() != ApplicationStatus.CONTRACT_SIGNED) {
+        throw new IllegalStateException("Application must be in CONTRACT_SIGNED state to request funding. Current: " + doc.getStatus());
     }
+
+    doc.setStatus(ApplicationStatus.FUNDING_PENDING);
+    doc.setUpdatedAt(Instant.now());
+    LoanApplicationDocument saved = repository.save(doc);
+
+    // 1. Extract Trade-in / Prior Lienholder Details
+    TradeInDetailsDto tradeDetails = saved.getDealStructure().tradeInDetails();
+    BigDecimal priorPayoff = saved.getDealStructure().tradeInPayoff();
+    String lienholderName = tradeDetails != null ? tradeDetails.priorLienholderName() : null;
+    String lienholderAcct = tradeDetails != null ? tradeDetails.priorLienholderAccountNumber() : null;
+
+    // 2. Extract Dealer Reserve & Recourse Terms from Underwriting Snapshot
+    BigDecimal dealerReserveAmount = BigDecimal.ZERO;
+    Integer recourseDays = 90;
+    if (saved.getSnapshot() != null && saved.getSnapshot().dealerReserve() != null) {
+        dealerReserveAmount = saved.getSnapshot().dealerReserve().dealerReserveAmount();
+        recourseDays = saved.getSnapshot().dealerReserve().recourseDays();
+    }
+
+    // 3. Assemble FundingRequestedPayload
+    FundingRequestedPayload payload = new FundingRequestedPayload(
+            saved.getId(),
+            saved.getDealerId(),
+            saved.getCustomerId(),
+            saved.getVehicle().vin(),
+            saved.getSnapshot().approvedAmount(),
+            saved.getDealStructure().requestedLoanAmount(),
+            saved.getDealStructure().gapInsuranceAmount(),
+            saved.getDealStructure().warrantyAmount(),
+            priorPayoff,
+            lienholderName,
+            lienholderAcct,
+            dealerReserveAmount,
+            recourseDays,
+            saved.getSnapshot().contractApr(),
+            saved.getDealStructure().tenorMonths(),
+            saved.getContractId(),
+            Instant.now()
+    );
+
+    String correlationId = MDC.get(CorrelationIdFilter.MDC_KEY);
+    DomainEvent<FundingRequestedPayload> event = DomainEvent.of(
+            "FUNDING_REQUESTED",
+            saved.getId(),
+            correlationId,
+            payload
+    );
+
+    eventPublisher.publish(event);
+    log.info("[FUNDING REQUESTED] AppId='{}' -> Transited to FUNDING_PENDING, Reserve='${}'", 
+            saved.getId(), dealerReserveAmount);
+
+    return toResponse(saved);
+}
 
     @Override
     public void recordLoanFunded(String applicationId, String loanId, Instant fundedAt) {
