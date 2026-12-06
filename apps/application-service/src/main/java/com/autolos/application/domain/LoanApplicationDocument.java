@@ -61,6 +61,8 @@ public class LoanApplicationDocument {
     private CounterOfferDetails activeCounterOffer;
     private String adverseActionNoticeId;
     private Instant adverseActionGeneratedAt;
+    private Instant rateLockExpiresAt;
+    private Instant applicationExpiresAt;
 
     public LoanApplicationDocument() {
     }
@@ -283,6 +285,22 @@ public class LoanApplicationDocument {
 
     public void setAdverseActionGeneratedAt(Instant adverseActionGeneratedAt) {
         this.adverseActionGeneratedAt = adverseActionGeneratedAt;
+    }
+
+    public Instant getRateLockExpiresAt() {
+        return rateLockExpiresAt;
+    }
+
+    public void setRateLockExpiresAt(Instant rateLockExpiresAt) {
+        this.rateLockExpiresAt = rateLockExpiresAt;
+    }
+
+    public Instant getApplicationExpiresAt() {
+        return applicationExpiresAt;
+    }
+
+    public void setApplicationExpiresAt(Instant applicationExpiresAt) {
+        this.applicationExpiresAt = applicationExpiresAt;
     }
 
 }
