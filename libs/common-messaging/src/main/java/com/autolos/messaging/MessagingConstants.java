@@ -17,6 +17,7 @@ public final class MessagingConstants {
     public static final String ROUTING_KEY_LOAN_FUNDED = "autolos.event.loan_funded";
     public static final String ROUTING_KEY_APPLICATION_DECLINED = "autolos.event.application_declined";
     public static final String ROUTING_KEY_ADVERSE_ACTION_GENERATED = "autolos.event.adverse_action_generated";
+    public static final String ROUTING_KEY_APPLICATION_EXPIRED = "autolos.event.application_expired";
 
     // Dedicated service queues
     public static final String QUEUE_DECISION_APPLICATION_SUBMITTED = "autolos.decision.application-submitted";
