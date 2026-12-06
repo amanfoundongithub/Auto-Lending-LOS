@@ -3,6 +3,8 @@ package com.autolos.application.service;
 import com.autolos.application.models.ApplicationResponse;
 import com.autolos.application.models.CreateApplicationRequest;
 import com.autolos.contracts.events.DecisionRenderedPayload;
+
+import java.time.Instant;
 import java.util.Optional;
 
 public interface LoanApplicationService {
@@ -22,4 +24,10 @@ public interface LoanApplicationService {
     ApplicationResponse waiveStipulation(String applicationId, String stipCode, String underwriterId);
 
     void recordContractGenerated(String applicationId, String contractId, String contractDocumentId);
+
+    ApplicationResponse signContract(String applicationId, String signerName, String ipAddress);
+
+    ApplicationResponse requestFunding(String applicationId);
+
+    void recordLoanFunded(String applicationId, String loanId, Instant fundedAt);
 }
