@@ -22,6 +22,7 @@ import com.autolos.messaging.EventPublisher;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -63,7 +64,7 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
                 null,
                 Instant.now(),
                 Instant.now());
-
+        doc.setApplicationExpiresAt(Instant.now().plus(30, ChronoUnit.DAYS));
         LoanApplicationDocument saved = repository.save(doc);
         return toResponse(saved);
     }
@@ -136,6 +137,7 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
                 Instant.now());
 
         doc.setSnapshot(snapshot);
+        doc.setRateLockExpiresAt(Instant.now().plus(14, ChronoUnit.DAYS));
 
         if (payload.decisionStatus() == ApplicationStatus.DECIDED_COUNTER_OFFER) {
             doc.setStatus(ApplicationStatus.DECIDED_COUNTER_OFFER);
