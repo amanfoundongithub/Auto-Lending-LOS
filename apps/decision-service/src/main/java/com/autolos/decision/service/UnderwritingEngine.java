@@ -169,61 +169,15 @@ public class UnderwritingEngine {
         int tenor = app.dealStructure().tenorMonths();
 
         // 6. Buy Rate, Fair Lending Markup Caps & Contract APR
-        BigDecimal buyRate = switch (tier) {
-            case SUPER_PRIME -> BigDecimal.valueOf(5.49);
-            case PRIME -> BigDecimal.valueOf(6.99);
-            case NEAR_PRIME -> BigDecimal.valueOf(9.49);
-            default -> BigDecimal.valueOf(13.99);
-        };
-
-        // Regulatory & Fair Lending Markup Ceilings based on term length
-        BigDecimal maxAllowedMarkup = switch (tenor) {
-            case 12, 24, 36, 48, 60 -> BigDecimal.valueOf(2.00); // 200 bps for <= 60 mo
-            case 72 -> BigDecimal.valueOf(1.50);                 // 150 bps for 72 mo
-            default -> BigDecimal.valueOf(1.00);                 // 100 bps for >= 84 mo
-        };
-
+        BigDecimal buyRate = determineBuyRate(tier);
         BigDecimal requestedMarkup = app.dealStructure().dealerMarkupRate() != null
                 ? app.dealStructure().dealerMarkupRate()
                 : BigDecimal.ZERO;
 
-        BigDecimal effectiveMarkup = requestedMarkup.min(maxAllowedMarkup);
-        BigDecimal contractApr = buyRate.add(effectiveMarkup);
-
-        // 7. Amortized Payments & Dealer Participation Math
-        BigDecimal contractMonthlyRate = contractApr.divide(BigDecimal.valueOf(1200), 8, RoundingMode.HALF_UP);
-        BigDecimal buyMonthlyRate = buyRate.divide(BigDecimal.valueOf(1200), 8, RoundingMode.HALF_UP);
-
-        BigDecimal contractMonthlyPayment = calculateMonthlyPayment(totalFinanced, contractMonthlyRate, tenor);
-        BigDecimal buyRateMonthlyPayment = calculateMonthlyPayment(totalFinanced, buyMonthlyRate, tenor);
-
-        BigDecimal monthlySpread = contractMonthlyPayment.subtract(buyRateMonthlyPayment);
-        BigDecimal totalInterestSpread = monthlySpread.multiply(BigDecimal.valueOf(tenor)).setScale(2, RoundingMode.HALF_UP);
-
-        // 75/25 Dealer Participation Split
-        BigDecimal dealerSplitPercent = BigDecimal.valueOf(75.00);
-        BigDecimal dealerReserveAmount = totalInterestSpread
-                .multiply(BigDecimal.valueOf(0.75))
-                .setScale(2, RoundingMode.HALF_UP);
-
-        BigDecimal lenderRetainedAmount = totalInterestSpread
-                .subtract(dealerReserveAmount)
-                .setScale(2, RoundingMode.HALF_UP);
-
-        DealerReserveDetails dealerReserve = new DealerReserveDetails(
-                requestedMarkup,
-                effectiveMarkup,
-                buyRate,
-                contractApr,
-                contractMonthlyPayment,
-                buyRateMonthlyPayment,
-                monthlySpread,
-                totalInterestSpread,
-                dealerSplitPercent,
-                dealerReserveAmount,
-                lenderRetainedAmount,
-                90 // 90 days standard early payoff recourse
-        );
+        // 7. Compute Dealer Reserve and Amortized Schedule
+        DealerReserveDetails dealerReserve = calculateDealerReserve(tier, tenor, totalFinanced, requestedMarkup);
+        BigDecimal contractApr = dealerReserve.contractApr();
+        BigDecimal contractMonthlyPayment = dealerReserve.contractMonthlyPayment();
 
         // 8. Capacity Ratios (DTI / PTI based on Contract Payment)
         BigDecimal grossHouseholdIncome = app.primaryApplicant().monthlyGrossIncome()
@@ -348,7 +302,63 @@ public class UnderwritingEngine {
         );
     }
 
-    private BigDecimal calculateMonthlyPayment(BigDecimal principal, BigDecimal monthlyRate, int months) {
+    public BigDecimal determineBuyRate(CreditTier tier) {
+        return switch (tier) {
+            case SUPER_PRIME -> BigDecimal.valueOf(5.49);
+            case PRIME -> BigDecimal.valueOf(6.99);
+            case NEAR_PRIME -> BigDecimal.valueOf(9.49);
+            default -> BigDecimal.valueOf(13.99);
+        };
+    }
+
+    public DealerReserveDetails calculateDealerReserve(CreditTier tier, int tenor, BigDecimal principal, BigDecimal requestedMarkup) {
+        BigDecimal buyRate = determineBuyRate(tier);
+
+        // Fair lending statutory caps based on tenor
+        BigDecimal maxAllowedMarkup = switch (tenor) {
+            case 12, 24, 36, 48, 60 -> BigDecimal.valueOf(2.00);
+            case 72 -> BigDecimal.valueOf(1.50);
+            default -> BigDecimal.valueOf(1.00);
+        };
+
+        BigDecimal markupToApply = requestedMarkup != null ? requestedMarkup : BigDecimal.ZERO;
+        BigDecimal effectiveMarkup = markupToApply.min(maxAllowedMarkup);
+        BigDecimal contractApr = buyRate.add(effectiveMarkup);
+
+        BigDecimal contractMonthlyRate = contractApr.divide(BigDecimal.valueOf(1200), 8, RoundingMode.HALF_UP);
+        BigDecimal buyMonthlyRate = buyRate.divide(BigDecimal.valueOf(1200), 8, RoundingMode.HALF_UP);
+
+        BigDecimal contractPayment = calculateMonthlyPayment(principal, contractMonthlyRate, tenor);
+        BigDecimal buyPayment = calculateMonthlyPayment(principal, buyMonthlyRate, tenor);
+
+        BigDecimal monthlySpread = contractPayment.subtract(buyPayment);
+        BigDecimal totalInterestSpread = monthlySpread.multiply(BigDecimal.valueOf(tenor)).setScale(2, RoundingMode.HALF_UP);
+
+        BigDecimal dealerReserveAmount = totalInterestSpread
+                .multiply(BigDecimal.valueOf(0.75))
+                .setScale(2, RoundingMode.HALF_UP);
+
+        BigDecimal lenderRetainedAmount = totalInterestSpread
+                .subtract(dealerReserveAmount)
+                .setScale(2, RoundingMode.HALF_UP);
+
+        return new DealerReserveDetails(
+                markupToApply,
+                effectiveMarkup,
+                buyRate,
+                contractApr,
+                contractPayment,
+                buyPayment,
+                monthlySpread,
+                totalInterestSpread,
+                BigDecimal.valueOf(75.00),
+                dealerReserveAmount,
+                lenderRetainedAmount,
+                90 // 90 days early payoff recourse
+        );
+    }
+
+    public BigDecimal calculateMonthlyPayment(BigDecimal principal, BigDecimal monthlyRate, int months) {
         if (principal == null || principal.compareTo(BigDecimal.ZERO) == 0 || months <= 0) {
             return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         }
