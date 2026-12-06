@@ -121,6 +121,8 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
                 payload.decisionStatus() != null ? payload.decisionStatus().name() : null,
                 payload.creditTier() != null ? payload.creditTier().name() : null,
                 payload.creditScore(),
+                payload.primaryCreditScore(),
+                payload.coApplicantCreditScore(),
                 payload.approvedAmount(),
                 payload.buyRate(),
                 payload.contractApr(),
@@ -272,26 +274,47 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
     }
 
     @Override
-    public ApplicationResponse signContract(String applicationId, String signerName, String ipAddress) {
-        LoanApplicationDocument doc = repository.findById(applicationId)
-                .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
+public ApplicationResponse signContract(String applicationId, String signerRole, String signerName, String ipAddress) {
+    LoanApplicationDocument doc = repository.findById(applicationId)
+            .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
 
-        if (doc.getStatus() != ApplicationStatus.CONTRACT_GENERATED) {
-            throw new IllegalStateException(
-                    "Only CONTRACT_GENERATED applications can be signed. Current: " + doc.getStatus());
-        }
-
-        doc.setSignatureRecord(new SignatureRecord(
-                signerName,
-                ipAddress != null ? ipAddress : "127.0.0.1",
-                "CLICK_TO_SIGN_DOCUSIGN_SIM",
-                Instant.now()));
-        doc.setStatus(ApplicationStatus.CONTRACT_SIGNED);
-        doc.setUpdatedAt(Instant.now());
-
-        log.info("[CONTRACT SIGNED] AppId='{}', Signer='{}'", applicationId, signerName);
-        return toResponse(repository.save(doc));
+    if (doc.getStatus() != ApplicationStatus.CONTRACT_GENERATED && doc.getStatus() != ApplicationStatus.PARTIALLY_SIGNED) {
+        throw new IllegalStateException("Only CONTRACT_GENERATED or PARTIALLY_SIGNED applications can be signed. Current: " + doc.getStatus());
     }
+
+    String role = (signerRole != null && !signerRole.isBlank()) ? signerRole.toUpperCase() : "PRIMARY";
+    String effectiveIp = (ipAddress != null && !ipAddress.isBlank()) ? ipAddress : "127.0.0.1";
+
+    SignatureRecord sig = new SignatureRecord(
+            role,
+            signerName,
+            effectiveIp,
+            "CLICK_TO_SIGN_DOCUSIGN_SIM",
+            Instant.now()
+    );
+
+    if ("CO_APPLICANT".equals(role)) {
+        if (!doc.hasCoApplicant()) {
+            throw new IllegalArgumentException("Cannot sign as CO_APPLICANT on an individual application");
+        }
+        doc.setCoApplicantSignatureRecord(sig);
+        log.info("[CO-APPLICANT SIGNED] AppId='{}', Signer='{}'", applicationId, signerName);
+    } else {
+        doc.setPrimarySignatureRecord(sig);
+        log.info("[PRIMARY SIGNED] AppId='{}', Signer='{}'", applicationId, signerName);
+    }
+
+    if (doc.isFullySigned()) {
+        doc.setStatus(ApplicationStatus.CONTRACT_SIGNED);
+        log.info("[ALL PARTIES SIGNED] AppId='{}' -> Status is CONTRACT_SIGNED", applicationId);
+    } else {
+        doc.setStatus(ApplicationStatus.PARTIALLY_SIGNED);
+        log.info("[PARTIAL SIGNATURE] AppId='{}' -> Status is PARTIALLY_SIGNED", applicationId);
+    }
+
+    doc.setUpdatedAt(Instant.now());
+    return toResponse(repository.save(doc));
+}
 
     @Override
     public ApplicationResponse requestFunding(String applicationId) {
@@ -438,6 +461,8 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
                 doc.getDealerId(),
                 doc.getCustomerId(),
                 doc.getStatus(),
+                doc.getPrimaryApplicant(),
+                doc.getCoApplicant(),
                 doc.getVehicle(),
                 doc.getDealStructure(),
                 doc.getSnapshot(),
@@ -445,7 +470,8 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
                 doc.getActiveCounterOffer(),
                 doc.getContractId(),
                 doc.getContractDocumentId(),
-                doc.getSignatureRecord(),
+                doc.getPrimarySignatureRecord(),
+                doc.getCoApplicantSignatureRecord(),
                 doc.getLoanId(),
                 doc.getFundedAt(),
                 doc.getCreatedAt(),
