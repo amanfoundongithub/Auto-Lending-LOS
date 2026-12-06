@@ -7,6 +7,7 @@ import com.autolos.logging.CorrelationIdFilter;
 import com.autolos.messaging.EventPublisher;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -33,19 +34,36 @@ public class DisbursementService {
 
         List<LoanFundedPayload.DisbursementSplit> splits = new ArrayList<>();
 
-        // 1. Dealer Net Vehicle Proceeds
-        BigDecimal dealerProceeds = payload.requestedLoanAmount() != null
+        // 1. Dealer Wholesale Vehicle Proceeds (Inventory Cost Payout)
+        BigDecimal vehicleProceeds = payload.requestedLoanAmount() != null
                 ? payload.requestedLoanAmount()
                 : payload.amountFinanced();
 
         splits.add(new LoanFundedPayload.DisbursementSplit(
-                "DEALER_PROCEEDS",
+                "DEALER_VEHICLE_PROCEEDS",
                 payload.dealerId(),
-                dealerProceeds,
+                vehicleProceeds,
                 "ACH-DLR-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase()
         ));
 
-        // 2. Direct Prior Lienholder Settlement (Satisfies existing vehicle lien to clear title)
+        // 2. Dealer Finance Reserve Bonus (F&I Interest Rate Markup Participation)
+        if (payload.dealerReserveAmount() != null && payload.dealerReserveAmount().compareTo(BigDecimal.ZERO) > 0) {
+            String reserveRef = "ACH-RSV-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+            splits.add(new LoanFundedPayload.DisbursementSplit(
+                    "DEALER_FINANCE_RESERVE",
+                    payload.dealerId(),
+                    payload.dealerReserveAmount(),
+                    reserveRef
+            ));
+
+            int recourseDays = payload.reserveRecourseDays() != null ? payload.reserveRecourseDays() : 90;
+            Instant recourseExpiry = Instant.now().plus(recourseDays, ChronoUnit.DAYS);
+
+            log.info("[DEALER RESERVE DISBURSEMENT] Dealer='{}', ReserveAmount='${}', RecourseDays={}, RecourseExpires='{}', Ref='{}'",
+                    payload.dealerId(), payload.dealerReserveAmount(), recourseDays, recourseExpiry, reserveRef);
+        }
+
+        // 3. Direct Prior Lienholder Settlement (Satisfies existing vehicle lien to clear title)
         if (payload.priorLienholderPayoffAmount() != null 
                 && payload.priorLienholderPayoffAmount().compareTo(BigDecimal.ZERO) > 0) {
             String priorLienholder = (payload.priorLienholderName() != null && !payload.priorLienholderName().isBlank())
@@ -63,7 +81,7 @@ public class DisbursementService {
                     priorLienholder, payload.priorLienholderAccountNumber(), payload.priorLienholderPayoffAmount(), payoffRef);
         }
 
-        // 3. GAP Insurance Administrator Premium
+        // 4. GAP Insurance Administrator Premium
         if (payload.gapInsuranceAmount() != null && payload.gapInsuranceAmount().compareTo(BigDecimal.ZERO) > 0) {
             splits.add(new LoanFundedPayload.DisbursementSplit(
                     "GAP_ADMINISTRATOR",
@@ -73,7 +91,7 @@ public class DisbursementService {
             ));
         }
 
-        // 4. Extended Warranty / VSC Administrator Premium
+        // 5. Extended Warranty / VSC Administrator Premium
         if (payload.warrantyAmount() != null && payload.warrantyAmount().compareTo(BigDecimal.ZERO) > 0) {
             splits.add(new LoanFundedPayload.DisbursementSplit(
                     "WARRANTY_ADMINISTRATOR",
