@@ -4,6 +4,7 @@ import com.autolos.contracts.collateral.VehicleValuationRequest;
 import com.autolos.contracts.collateral.VehicleValuationResponse;
 import com.autolos.contracts.credit.CreditBureauPullRequest;
 import com.autolos.contracts.credit.CreditBureauReportResponse;
+import com.autolos.contracts.dto.ApplicantDto;
 import com.autolos.contracts.dto.CounterOfferDetails;
 import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.enums.CreditTier;
@@ -60,31 +61,65 @@ public class UnderwritingEngine {
             adverseReasons.addAll(valuation.knockoutReasons());
         }
 
-        // 2. Fetch Credit Bureau Report
-        CreditBureauPullRequest credReq = new CreditBureauPullRequest(
+        // 2. Fetch Primary Credit Report
+        CreditBureauPullRequest primaryCredReq = new CreditBureauPullRequest(
                 app.primaryApplicant().taxId(),
                 app.primaryApplicant().firstName(),
                 app.primaryApplicant().lastName(),
                 app.primaryApplicant().dateOfBirth().toString()
         );
 
-        CreditBureauReportResponse creditReport = creditClient.post()
+        CreditBureauReportResponse primaryCredit = creditClient.post()
                 .uri("/api/v1/credit/bureau-pull")
-                .body(credReq)
+                .body(primaryCredReq)
                 .retrieve()
                 .body(CreditBureauReportResponse.class);
 
-        int creditScore = (creditReport != null) ? creditReport.creditScore() : 580;
-        CreditTier tier = (creditReport != null)
-                ? CreditTier.valueOf(creditReport.creditTier())
-                : CreditTier.SUBPRIME;
+        int primaryScore = (primaryCredit != null) ? primaryCredit.creditScore() : 580;
+        BigDecimal primaryBureauDebt = (primaryCredit != null) ? primaryCredit.totalMonthlyDebtObligations() : BigDecimal.ZERO;
+        boolean primaryBankruptcy = primaryCredit != null && primaryCredit.hasBankruptcy();
 
-        boolean hasBankruptcy = creditReport != null && creditReport.hasBankruptcy();
-        if (hasBankruptcy) {
-            adverseReasons.add("BANKRUPTCY_DISQUALIFICATION: Applicant has active/recent bankruptcy");
+        if (primaryBankruptcy) {
+            adverseReasons.add("BANKRUPTCY_DISQUALIFICATION: Primary applicant has active/recent bankruptcy");
         }
 
-        // 3. Trade-In & Negative Equity Calculations
+        // 3. Fetch Optional Co-Applicant Credit Report & Blend
+        ApplicantDto coApp = app.coApplicant();
+        Integer coScore = null;
+        BigDecimal coBureauDebt = BigDecimal.ZERO;
+        boolean hasCoApplicant = (coApp != null && coApp.taxId() != null && !coApp.taxId().isBlank());
+
+        if (hasCoApplicant) {
+            CreditBureauPullRequest coCredReq = new CreditBureauPullRequest(
+                    coApp.taxId(),
+                    coApp.firstName(),
+                    coApp.lastName(),
+                    coApp.dateOfBirth().toString()
+            );
+
+            CreditBureauReportResponse coCredit = creditClient.post()
+                    .uri("/api/v1/credit/bureau-pull")
+                    .body(coCredReq)
+                    .retrieve()
+                    .body(CreditBureauReportResponse.class);
+
+            if (coCredit != null) {
+                coScore = coCredit.creditScore();
+                coBureauDebt = coCredit.totalMonthlyDebtObligations() != null ? coCredit.totalMonthlyDebtObligations() : BigDecimal.ZERO;
+                if (coCredit.hasBankruptcy()) {
+                    adverseReasons.add("BANKRUPTCY_DISQUALIFICATION: Co-applicant has active/recent bankruptcy");
+                }
+            }
+        }
+
+        // Blended Score Strategy: If co-applicant is present, rate is priced off the average score
+        int effectiveScore = hasCoApplicant && coScore != null
+                ? (int) Math.round((primaryScore + coScore) / 2.0)
+                : primaryScore;
+
+        CreditTier tier = determineCreditTier(effectiveScore);
+
+        // 4. Trade-In & Negative Equity Calculations
         BigDecimal tradeAllowance = app.dealStructure().tradeInAllowance() != null
                 ? app.dealStructure().tradeInAllowance()
                 : BigDecimal.ZERO;
@@ -92,7 +127,6 @@ public class UnderwritingEngine {
                 ? app.dealStructure().tradeInPayoff()
                 : BigDecimal.ZERO;
 
-        // Negative Equity occurs when payoff exceeds trade allowance
         BigDecimal netTradeEquity = tradeAllowance.subtract(tradePayoff);
         BigDecimal negativeEquity = netTradeEquity.compareTo(BigDecimal.ZERO) < 0
                 ? netTradeEquity.abs()
@@ -109,18 +143,14 @@ public class UnderwritingEngine {
                     + " exceeds tier ceiling of $" + maxAllowableNegativeEquity);
         }
 
-        // Stagger mandatory stipulations for negative equity rollover
         if (negativeEquity.compareTo(BigDecimal.ZERO) > 0) {
             stips.add("PRIOR_LIENHOLDER_PAYOFF_LETTER");
-
-            BigDecimal gapAmount = app.dealStructure().gapInsuranceAmount();
-            if (gapAmount == null || gapAmount.compareTo(BigDecimal.ZERO) == 0) {
+            if (app.dealStructure().gapInsuranceAmount() == null || app.dealStructure().gapInsuranceAmount().compareTo(BigDecimal.ZERO) == 0) {
                 stips.add("MANDATORY_GAP_INSURANCE_ELECTION");
             }
         }
 
-        // 4. Compute Total Financed & Financial Ratios
-        // Total Financed = Requested Principal + Negative Equity + GAP + Warranty
+        // 5. Household Income, Debt, and Ratio Aggregations
         BigDecimal totalFinanced = app.dealStructure().requestedLoanAmount()
                 .add(negativeEquity)
                 .add(app.dealStructure().gapInsuranceAmount() != null ? app.dealStructure().gapInsuranceAmount() : BigDecimal.ZERO)
@@ -135,29 +165,30 @@ public class UnderwritingEngine {
                 .multiply(BigDecimal.valueOf(100))
                 .setScale(2, RoundingMode.HALF_UP);
 
-        // Approximate Monthly Amortization
         BigDecimal monthlyRate = BigDecimal.valueOf(0.0799 / 12);
         int tenor = app.dealStructure().tenorMonths();
         BigDecimal estimatedPayment = totalFinanced.multiply(monthlyRate)
                 .divide(BigDecimal.ONE.subtract(BigDecimal.valueOf(Math.pow(1 + monthlyRate.doubleValue(), -tenor))), 2, RoundingMode.HALF_UP);
 
-        BigDecimal grossMonthlyIncome = app.primaryApplicant().monthlyGrossIncome();
-        BigDecimal housingExpense = app.primaryApplicant().monthlyHousingExpense();
-        BigDecimal bureauDebt = (creditReport != null) ? creditReport.totalMonthlyDebtObligations() : BigDecimal.ZERO;
+        BigDecimal grossHouseholdIncome = app.primaryApplicant().monthlyGrossIncome()
+                .add(hasCoApplicant && coApp.monthlyGrossIncome() != null ? coApp.monthlyGrossIncome() : BigDecimal.ZERO);
 
-        BigDecimal totalMonthlyDebt = housingExpense.add(bureauDebt).add(estimatedPayment);
+        BigDecimal householdHousingExpense = app.primaryApplicant().monthlyHousingExpense()
+                .add(hasCoApplicant && coApp.monthlyHousingExpense() != null ? coApp.monthlyHousingExpense() : BigDecimal.ZERO);
+
+        BigDecimal totalMonthlyDebt = householdHousingExpense.add(primaryBureauDebt).add(coBureauDebt).add(estimatedPayment);
 
         BigDecimal dti = totalMonthlyDebt
-                .divide(grossMonthlyIncome, 4, RoundingMode.HALF_UP)
+                .divide(grossHouseholdIncome, 4, RoundingMode.HALF_UP)
                 .multiply(BigDecimal.valueOf(100))
                 .setScale(2, RoundingMode.HALF_UP);
 
         BigDecimal pti = estimatedPayment
-                .divide(grossMonthlyIncome, 4, RoundingMode.HALF_UP)
+                .divide(grossHouseholdIncome, 4, RoundingMode.HALF_UP)
                 .multiply(BigDecimal.valueOf(100))
                 .setScale(2, RoundingMode.HALF_UP);
 
-        // 5. Policy Caps & Knockouts
+        // 6. Policy Caps & Knockouts
         BigDecimal maxLtvPolicy = switch (tier) {
             case SUPER_PRIME, PRIME -> BigDecimal.valueOf(110.00);
             case NEAR_PRIME -> BigDecimal.valueOf(105.00);
@@ -167,7 +198,7 @@ public class UnderwritingEngine {
         boolean ltvExceeded = ltv.compareTo(maxLtvPolicy) > 0;
         boolean hardLtvExceeded = ltv.compareTo(BigDecimal.valueOf(135.00)) > 0;
         boolean dtiExceeded = dti.compareTo(BigDecimal.valueOf(50.00)) > 0;
-        boolean creditScoreTooLow = creditScore < 600;
+        boolean creditScoreTooLow = effectiveScore < 600;
 
         if (hardLtvExceeded) {
             adverseReasons.add("EXCESSIVE_LTV: LTV " + ltv + "% exceeds absolute maximum ceiling of 135%");
@@ -176,10 +207,9 @@ public class UnderwritingEngine {
             adverseReasons.add("EXCESSIVE_DTI: Debt-to-Income " + dti + "% exceeds maximum limit of 50%");
         }
         if (creditScoreTooLow) {
-            adverseReasons.add("CREDIT_SCORE_BELOW_MINIMUM: Score " + creditScore + " below 600 threshold");
+            adverseReasons.add("CREDIT_SCORE_BELOW_MINIMUM: Effective score " + effectiveScore + " below 600 threshold");
         }
 
-        // Rates
         BigDecimal buyRate = switch (tier) {
             case SUPER_PRIME -> BigDecimal.valueOf(5.49);
             case PRIME -> BigDecimal.valueOf(6.99);
@@ -190,13 +220,12 @@ public class UnderwritingEngine {
                 ? app.dealStructure().dealerMarkupRate()
                 : BigDecimal.ZERO);
 
-        // 6. Evaluate Counter-Offer vs Clean Approval vs Decline
+        // 7. Render Decision
         boolean eligibleForCounterOffer = adverseReasons.isEmpty()
                 && ltvExceeded
                 && !hardLtvExceeded
-                && !hasBankruptcy
                 && collateralEligible
-                && creditScore >= 620
+                && effectiveScore >= 620
                 && !dtiExceeded;
 
         ApplicationStatus status;
@@ -226,7 +255,7 @@ public class UnderwritingEngine {
                     maxLtvPolicy,
                     ltv,
                     tenor,
-                    "LTV of " + ltv + "% exceeds policy ceiling of " + maxLtvPolicy + "%. Increase down payment by $" + requiredExcess + " to offset negative equity.",
+                    "LTV of " + ltv + "% exceeds policy ceiling of " + maxLtvPolicy + "%. Increase down payment by $" + requiredExcess + " to offset debt.",
                     Instant.now().plus(7, ChronoUnit.DAYS)
             );
 
@@ -235,9 +264,6 @@ public class UnderwritingEngine {
                 stips.add("PROOF_OF_FULL_COVERAGE_INSURANCE");
             }
             stips.add("PROOF_OF_DOWN_PAYMENT_FUNDS");
-
-            log.info("[DECISION COUNTER-OFFER] AppId='{}', LTV='{}%', NegEquity='${}', ExcessDownNeeded='${}'",
-                    app.applicationId(), ltv, negativeEquity, requiredExcess);
 
         } else if (!adverseReasons.isEmpty()) {
             status = ApplicationStatus.DECIDED_DECLINED;
@@ -259,7 +285,9 @@ public class UnderwritingEngine {
                 app.applicationId(),
                 status,
                 tier,
-                creditScore,
+                effectiveScore,
+                primaryScore,
+                coScore,
                 approvedAmount,
                 buyRate,
                 contractApr,
@@ -271,5 +299,12 @@ public class UnderwritingEngine {
                 counterOffer,
                 Instant.now()
         );
+    }
+
+    private CreditTier determineCreditTier(int score) {
+        if (score >= 740) return CreditTier.SUPER_PRIME;
+        if (score >= 680) return CreditTier.PRIME;
+        if (score >= 620) return CreditTier.NEAR_PRIME;
+        return CreditTier.SUBPRIME;
     }
 }
