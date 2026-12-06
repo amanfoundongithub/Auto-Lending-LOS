@@ -1,5 +1,6 @@
 package com.autolos.application.models;
 
+import com.autolos.application.domain.SignatureRecord;
 import com.autolos.application.domain.StipulationItem;
 import com.autolos.application.domain.UnderwritingSnapshot;
 import com.autolos.contracts.dto.DealStructureDto;
@@ -19,6 +20,9 @@ public record ApplicationResponse(
     List<StipulationItem> stipulations,
     String contractId,
     String contractDocumentId,
+    SignatureRecord signatureRecord,
+    String loanId,
+    Instant fundedAt,
     Instant createdAt, 
     Instant updatedAt
 ) {}
