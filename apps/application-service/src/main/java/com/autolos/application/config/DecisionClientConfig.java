@@ -8,7 +8,7 @@ import org.springframework.web.client.RestClient;
 @Configuration
 public class DecisionClientConfig {
 
-    @Value("${services.decision.url:http://localhost:8554}")
+    @Value("${services.decision.url:http://localhost:8553}")
     private String decisionServiceUrl;
 
     @Bean
