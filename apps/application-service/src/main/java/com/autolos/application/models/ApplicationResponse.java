@@ -6,6 +6,7 @@ import com.autolos.application.domain.UnderwritingSnapshot;
 import com.autolos.contracts.dto.ApplicantDto;
 import com.autolos.contracts.dto.CounterOfferDetails;
 import com.autolos.contracts.dto.DealStructureDto;
+import com.autolos.contracts.dto.IncomeVerificationResult;
 import com.autolos.contracts.dto.PolicyOverrideRecord;
 import com.autolos.contracts.dto.VehicleDto;
 import com.autolos.contracts.enums.ApplicationStatus;
@@ -33,6 +34,7 @@ public record ApplicationResponse(
     Instant rateLockExpiresAt,
     Instant applicationExpiresAt,
     List<PolicyOverrideRecord> underwriterOverrides,
+    IncomeVerificationResult incomeVerificationResult,
     String loanId,
     Instant fundedAt,
     Instant createdAt, 
