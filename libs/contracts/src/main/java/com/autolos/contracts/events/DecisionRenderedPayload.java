@@ -1,5 +1,6 @@
 package com.autolos.contracts.events;
 
+import com.autolos.contracts.dto.ComplianceCheckResult;
 import com.autolos.contracts.dto.CounterOfferDetails;
 import com.autolos.contracts.dto.DealerReserveDetails;
 import com.autolos.contracts.enums.ApplicationStatus;
@@ -25,4 +26,29 @@ public record DecisionRenderedPayload(
         List<String> adverseActionReasons,
         CounterOfferDetails counterOffer,
         DealerReserveDetails dealerReserve,
-        Instant decidedAt) {}
+        ComplianceCheckResult complianceCheckResult,
+        Instant decidedAt
+) {
+        public DecisionRenderedPayload(
+            String applicationId,
+            ApplicationStatus decisionStatus,
+            CreditTier creditTier,
+            Integer creditScore,
+            Integer primaryCreditScore,
+            Integer coApplicantCreditScore,
+            BigDecimal approvedAmount,
+            BigDecimal buyRate,
+            BigDecimal contractApr,
+            BigDecimal ltvRatio,
+            BigDecimal dtiRatio,
+            BigDecimal ptiRatio,
+            List<String> requiredStipulations,
+            List<String> adverseActionReasons,
+            CounterOfferDetails counterOffer,
+            DealerReserveDetails dealerReserve,
+            Instant decidedAt) {
+        this(applicationId, decisionStatus, creditTier, creditScore, primaryCreditScore, coApplicantCreditScore,
+                approvedAmount, buyRate, contractApr, ltvRatio, dtiRatio, ptiRatio,
+                requiredStipulations, adverseActionReasons, counterOffer, dealerReserve, null, decidedAt);
+    }
+}
