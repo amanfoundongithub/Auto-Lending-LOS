@@ -5,6 +5,7 @@ import com.autolos.contracts.collateral.VehicleValuationResponse;
 import com.autolos.contracts.credit.CreditBureauPullRequest;
 import com.autolos.contracts.credit.CreditBureauReportResponse;
 import com.autolos.contracts.dto.ApplicantDto;
+import com.autolos.contracts.dto.ComplianceCheckResult;
 import com.autolos.contracts.dto.CounterOfferDetails;
 import com.autolos.contracts.dto.DealerReserveDetails;
 import com.autolos.contracts.dto.ManualUnderwritingDecisionRequest;
@@ -31,16 +32,51 @@ public class UnderwritingEngine {
 
     private final RestClient collateralClient;
     private final RestClient creditClient;
+    private final ComplianceScreeningEngine complianceEngine;
 
-    public UnderwritingEngine(RestClient collateralClient, RestClient creditClient) {
+    public UnderwritingEngine(RestClient collateralClient, RestClient creditClient, ComplianceScreeningEngine complianceEngine) {
         this.collateralClient = collateralClient;
         this.creditClient = creditClient;
+        this.complianceEngine = complianceEngine;
     }
 
     public DecisionRenderedPayload evaluate(ApplicationSubmittedPayload app) {
         List<String> adverseReasons = new ArrayList<>();
         List<String> stips = new ArrayList<>();
         List<String> manualReviewReasons = new ArrayList<>();
+
+        // 0. Federal Compliance & Red Flags Pre-Screen
+    ComplianceCheckResult compliance = complianceEngine.screen(app.primaryApplicant(), app.coApplicant());
+    if (!compliance.passed()) {
+        adverseReasons.addAll(compliance.complianceDisqualifications());
+        
+        // Immediate Compliance Knockout (Do not advance to credit pricing)
+        return new DecisionRenderedPayload(
+                app.applicationId(),
+                ApplicationStatus.DECIDED_DECLINED,
+                CreditTier.SUBPRIME,
+                580,
+                580,
+                null,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                List.of(),
+                adverseReasons,
+                null,
+                null,
+                compliance,
+                Instant.now()
+        );
+    }
+
+    // Ingest any mandatory identity stipulations
+    if (compliance.requiredMitigatingStipulations() != null) {
+        stips.addAll(compliance.requiredMitigatingStipulations());
+    }
 
         // 1. Collateral Valuation
         VehicleValuationRequest valReq = new VehicleValuationRequest(
@@ -302,6 +338,7 @@ public class UnderwritingEngine {
                 adverseReasons,
                 counterOffer,
                 dealerReserve,
+                compliance,
                 Instant.now()
         );
     }
