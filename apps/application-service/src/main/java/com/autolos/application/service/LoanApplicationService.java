@@ -1,5 +1,6 @@
 package com.autolos.application.service;
 
+import com.autolos.application.domain.LoanApplicationDocument;
 import com.autolos.application.models.ApplicationResponse;
 import com.autolos.application.models.CreateApplicationRequest;
 import com.autolos.contracts.dto.ManualUnderwritingDecisionRequest;
@@ -44,4 +45,6 @@ public interface LoanApplicationService {
     ApplicationResponse applyUnderwriterDecision(String applicationId, ManualUnderwritingDecisionRequest request);
 
     ApplicationResponse verifyPaystubIncome(String applicationId, PaystubVerificationRequest request);
+
+    void generateTilaContractDocument(LoanApplicationDocument doc);
 }

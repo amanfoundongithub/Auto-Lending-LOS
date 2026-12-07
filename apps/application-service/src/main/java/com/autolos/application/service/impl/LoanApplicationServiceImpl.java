@@ -11,12 +11,14 @@ import com.autolos.application.service.IncomeVerificationCalculator;
 import com.autolos.application.service.LoanApplicationService;
 import com.autolos.contracts.dto.CapacityRecalculationRequest;
 import com.autolos.contracts.dto.CapacityRecalculationResponse;
+import com.autolos.contracts.dto.ContractGenerationResponse;
 import com.autolos.contracts.dto.CounterOfferDetails;
 import com.autolos.contracts.dto.DealerReserveDetails;
 import com.autolos.contracts.dto.IncomeVerificationResult;
 import com.autolos.contracts.dto.ManualUnderwritingDecisionRequest;
 import com.autolos.contracts.dto.PaystubVerificationRequest;
 import com.autolos.contracts.dto.PolicyOverrideRecord;
+import com.autolos.contracts.dto.TilaContractRequest;
 import com.autolos.contracts.dto.DealStructureDto;
 import com.autolos.contracts.dto.TradeInDetailsDto;
 import com.autolos.contracts.enums.ApplicationStatus;
@@ -31,6 +33,7 @@ import com.autolos.messaging.EventPublisher;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
@@ -39,6 +42,7 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
@@ -50,6 +54,7 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
     private final EventPublisher eventPublisher;
     private final LoanApplicationRepository repository;
     private final RestClient decisionClient;
+    private final RestClient docsClient;
     private final IncomeVerificationCalculator incomeCalculator;
 
     public record RateRefreshRequest(
@@ -68,11 +73,13 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
     public LoanApplicationServiceImpl(
             EventPublisher eventPublisher,
             LoanApplicationRepository repository,
-            RestClient decisionClient,
+        @Qualifier("decisionClient") RestClient decisionClient,
+        @Qualifier("docsClient") RestClient docsClient,
             IncomeVerificationCalculator incomeCalculator) {
         this.eventPublisher = eventPublisher;
         this.repository = repository;
         this.decisionClient = decisionClient;
+        this.docsClient = docsClient;
         this.incomeCalculator = incomeCalculator;
     }
 
@@ -828,6 +835,57 @@ public ApplicationResponse verifyPaystubIncome(String applicationId, PaystubVeri
 
     doc.setUpdatedAt(Instant.now());
     return toResponse(repository.save(doc));
+}
+
+// Method inside LoanApplicationServiceImpl:
+public void generateTilaContractDocument(LoanApplicationDocument doc) {
+    if (doc.getSnapshot() == null || doc.getSnapshot().dealerReserve() == null) {
+        return;
+    }
+
+    DealerReserveDetails reserve = doc.getSnapshot().dealerReserve();
+    UnderwritingSnapshot snap = doc.getSnapshot();
+
+    TilaContractRequest req = new TilaContractRequest(
+            doc.getId(),
+            "Premier Dealership Group",
+            "100 Auto Mall Parkway, Austin, TX",
+            doc.getPrimaryApplicant().firstName() + " " + doc.getPrimaryApplicant().lastName(),
+            doc.hasCoApplicant() ? doc.getCoApplicant().firstName() + " " + doc.getCoApplicant().lastName() : null,
+            "123 Main Street, Austin, TX",
+            doc.getVehicle().vin(),
+            doc.getVehicle().year() + " " + doc.getVehicle().make() + " " + doc.getVehicle().model() + " " + doc.getVehicle().trim(),
+            doc.getVehicle().mileage(),
+            reserve.contractApr(),
+            reserve.totalInterestSpread(), // Finance charge
+            snap.approvedAmount(),
+            reserve.contractMonthlyPayment().multiply(BigDecimal.valueOf(doc.getDealStructure().tenorMonths())),
+            doc.getDealStructure().tenorMonths(),
+            reserve.contractMonthlyPayment(),
+            LocalDate.now().plusMonths(1).withDayOfMonth(1),
+            doc.getVehicle().purchasePrice(),
+            doc.getDealStructure().downPayment() != null ? doc.getDealStructure().downPayment() : BigDecimal.ZERO,
+            doc.getDealStructure().tradeInAllowance() != null ? doc.getDealStructure().tradeInAllowance() : BigDecimal.ZERO,
+            doc.getDealStructure().gapInsuranceAmount(),
+            doc.getDealStructure().warrantyAmount(),
+            doc.getPrimarySignatureRecord() != null ? doc.getPrimarySignatureRecord().signedBy() : null,
+            doc.getPrimarySignatureRecord() != null ? doc.getPrimarySignatureRecord().signedAt().toString() : null,
+            doc.getPrimarySignatureRecord() != null ? doc.getPrimarySignatureRecord().ipAddress() : null,
+            doc.getCoApplicantSignatureRecord() != null ? doc.getCoApplicantSignatureRecord().signedBy() : null,
+            doc.getCoApplicantSignatureRecord() != null ? doc.getCoApplicantSignatureRecord().signedAt().toString() : null,
+            doc.getCoApplicantSignatureRecord() != null ? doc.getCoApplicantSignatureRecord().ipAddress() : null
+    );
+
+    ContractGenerationResponse resp = docsClient.post()
+            .uri("/api/v1/documents/contracts/generate")
+            .body(req)
+            .retrieve()
+            .body(ContractGenerationResponse.class);
+
+    if (resp != null) {
+        doc.setContractDocumentId(resp.documentId());
+        log.info("[CONTRACT PDF LINKED] AppId='{}', DocumentId='{}'", doc.getId(), resp.documentId());
+    }
 }
 
     private ApplicationResponse toResponse(LoanApplicationDocument doc) {
