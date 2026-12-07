@@ -2,8 +2,10 @@ package com.autolos.application.service;
 
 import com.autolos.application.models.ApplicationResponse;
 import com.autolos.application.models.CreateApplicationRequest;
+import com.autolos.contracts.dto.ManualUnderwritingDecisionRequest;
 import com.autolos.contracts.events.DecisionRenderedPayload;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 public interface LoanApplicationService {
@@ -35,4 +37,8 @@ public interface LoanApplicationService {
     ApplicationResponse rejectCounterOffer(String applicationId, String reason);
 
     ApplicationResponse reRateApplication(String applicationId);
+
+    List<ApplicationResponse> getManualReviewQueue();
+
+    ApplicationResponse applyUnderwriterDecision(String applicationId, ManualUnderwritingDecisionRequest request);
 }
