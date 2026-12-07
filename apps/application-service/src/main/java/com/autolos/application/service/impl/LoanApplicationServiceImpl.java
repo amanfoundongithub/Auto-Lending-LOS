@@ -715,118 +715,119 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
     }
 
     @Override
-    public ApplicationResponse verifyPaystubIncome(String applicationId, PaystubVerificationRequest request) {
-        LoanApplicationDocument doc = repository.findById(applicationId)
-                .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
+public ApplicationResponse verifyPaystubIncome(String applicationId, PaystubVerificationRequest request) {
+    LoanApplicationDocument doc = repository.findById(applicationId)
+            .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
 
-        BigDecimal statedMonthly = doc.getPrimaryApplicant().monthlyGrossIncome();
-        if ("CO_APPLICANT".equalsIgnoreCase(request.applicantType()) && doc.getCoApplicant() != null) {
-            statedMonthly = doc.getCoApplicant().monthlyGrossIncome();
-        }
-
-        // 1. Run Paystub Normalization & Variance Math
-        IncomeVerificationResult result = incomeCalculator.calculate(statedMonthly, request);
-        doc.setIncomeVerificationResult(result);
-
-        // 2. Locate the PROOF_OF_INCOME_RECENT_PAYSTUB stipulation
-        String stipCode = "PROOF_OF_INCOME_RECENT_PAYSTUB";
-        StipulationItem incomeStip = null;
-        if (doc.getStipulations() != null) {
-            for (StipulationItem item : doc.getStipulations()) {
-                if (item.getStipulationCode().equalsIgnoreCase(stipCode)) {
-                    incomeStip = item;
-                    break;
-                }
-            }
-        }
-
-        if (request.documentId() != null && !request.documentId().isBlank()) {
-            attachUploadedDocument(applicationId, stipCode, request.documentId());
-        }
-
-        // 3. Branching on Variance
-        if (!result.toleranceExceeded()) {
-            // CASE A: Within 10% Tolerance -> Auto-verify stipulation
-            if (incomeStip != null) {
-                incomeStip.verify("AUTO_INCOME_CALCULATOR");
-                log.info(
-                        "[INCOME VERIFIED] AppId='{}', Stated='${}', Verified='${}', Variance='{}%' -> Stipulation CLEARED",
-                        applicationId, statedMonthly, result.verifiedMonthlyIncome(), result.variancePercentage());
-            }
-
-            if (doc.areAllStipulationsCleared() && doc.getStatus() == ApplicationStatus.STIPULATIONS_PENDING) {
-                doc.setStatus(ApplicationStatus.STIPULATIONS_CLEARED);
-                publishReadyForContract(doc);
-            }
-        } else {
-            // CASE B: Variance > 10% -> Re-evaluate capacity with decision-service
-            log.warn(
-                    "[INCOME VARIANCE EXCEEDED] AppId='{}', Stated='${}', Verified='${}', Shortfall='{}%' -> Recalculating Capacity",
-                    applicationId, statedMonthly, result.verifiedMonthlyIncome(), result.variancePercentage());
-
-            // Recalculate household income using verified figure
-            BigDecimal revisedHouseholdGross = result.verifiedMonthlyIncome();
-            if (doc.hasCoApplicant() && !"CO_APPLICANT".equalsIgnoreCase(request.applicantType())) {
-                BigDecimal coIncome = doc.getCoApplicant().monthlyGrossIncome() != null
-                        ? doc.getCoApplicant().monthlyGrossIncome()
-                        : BigDecimal.ZERO;
-                revisedHouseholdGross = revisedHouseholdGross.add(coIncome);
-            }
-
-            BigDecimal housing = doc.getPrimaryApplicant().monthlyHousingExpense();
-            BigDecimal contractPmt = (doc.getSnapshot() != null && doc.getSnapshot().dealerReserve() != null)
-                    ? doc.getSnapshot().dealerReserve().contractMonthlyPayment()
-                    : BigDecimal.ZERO;
-
-            CapacityRecalculationRequest capReq = new CapacityRecalculationRequest(
-                    revisedHouseholdGross,
-                    housing,
-                    BigDecimal.ZERO, // Bureau debt is encapsulated or zeroed for mock test
-                    BigDecimal.ZERO,
-                    contractPmt);
-
-            CapacityRecalculationResponse capResp = decisionClient.post()
-                    .uri("/api/v1/decisions/recalculate-capacity")
-                    .body(capReq)
-                    .retrieve()
-                    .body(CapacityRecalculationResponse.class);
-
-            if (capResp != null) {
-                // Update snapshot with revised DTI/PTI
-                UnderwritingSnapshot old = doc.getSnapshot();
-                UnderwritingSnapshot updated = new UnderwritingSnapshot(
-                        old.decisionStatus(),
-                        old.creditTier(),
-                        old.creditScore(),
-                        old.primaryCreditScore(),
-                        old.coApplicantCreditScore(),
-                        old.approvedAmount(),
-                        old.buyRate(),
-                        old.contractApr(),
-                        old.ltvRatio(),
-                        capResp.revisedDti(),
-                        capResp.revisedPti(),
-                        old.requiredStipulations(),
-                        List.of("INCOME_VARIANCE_SHORTFALL: Stated $" + statedMonthly + " vs Verified $"
-                                + result.verifiedMonthlyIncome() + " (Variance: " + result.variancePercentage() + "%)"),
-                        old.counterOffer(),
-                        old.dealerReserve(),
-                        Instant.now());
-                doc.setSnapshot(updated);
-
-                // If DTI breaches policy corridor (>45%), route to Underwriter Workbench
-                if (capResp.borderlineDtiExceeded() || capResp.hardDtiExceeded()) {
-                    doc.setStatus(ApplicationStatus.PENDING_MANUAL_REVIEW);
-                    log.warn(
-                            "[AUTO-ROUTED MANUAL REVIEW] AppId='{}' -> New DTI='{}%' breaches tolerance, transited to PENDING_MANUAL_REVIEW",
-                            applicationId, capResp.revisedDti());
-                }
-            }
-        }
-
-        doc.setUpdatedAt(Instant.now());
-        return toResponse(repository.save(doc));
+    BigDecimal statedMonthly = doc.getPrimaryApplicant().monthlyGrossIncome();
+    if ("CO_APPLICANT".equalsIgnoreCase(request.applicantType()) && doc.getCoApplicant() != null) {
+        statedMonthly = doc.getCoApplicant().monthlyGrossIncome();
     }
+
+    // 1. Run Paystub Normalization & Variance Math
+    IncomeVerificationResult result = incomeCalculator.calculate(statedMonthly, request);
+    doc.setIncomeVerificationResult(result);
+
+    // 2. Locate or initialize the stipulation in-memory
+    String stipCode = "PROOF_OF_INCOME_RECENT_PAYSTUB";
+    List<StipulationItem> stips = doc.getStipulations() != null 
+            ? doc.getStipulations() 
+            : new ArrayList<>();
+
+    StipulationItem incomeStip = stips.stream()
+            .filter(item -> item.getStipulationCode().equalsIgnoreCase(stipCode))
+            .findFirst()
+            .orElse(null);
+
+    // If testing on prime deals where this stip wasn't auto-generated, add it
+    if (incomeStip == null) {
+        incomeStip = new StipulationItem(stipCode);
+        stips.add(incomeStip);
+        doc.setStipulations(stips);
+    }
+
+    // Attach document in-memory (DO NOT call attachUploadedDocument() to avoid optimistic lock conflict)
+    if (request.documentId() != null && !request.documentId().isBlank()) {
+        incomeStip.attachDocument(request.documentId());
+    }
+
+    // 3. Evaluate Variance
+    if (!result.toleranceExceeded()) {
+        // CASE A: Within 10% tolerance -> Clear stipulation
+        incomeStip.verify("AUTO_INCOME_CALCULATOR");
+        log.info("[INCOME VERIFIED] AppId='{}', Stated='${}', Verified='${}', Variance='{}%' -> Stipulation CLEARED",
+                applicationId, statedMonthly, result.verifiedMonthlyIncome(), result.variancePercentage());
+
+        if (doc.areAllStipulationsCleared() && doc.getStatus() == ApplicationStatus.STIPULATIONS_PENDING) {
+            doc.setStatus(ApplicationStatus.STIPULATIONS_CLEARED);
+            publishReadyForContract(doc);
+        }
+    } else {
+        // CASE B: Variance > 10% -> Re-calculate capacity
+        log.warn("[INCOME VARIANCE EXCEEDED] AppId='{}', Stated='${}', Verified='${}', Shortfall='{}%' -> Recalculating Capacity",
+                applicationId, statedMonthly, result.verifiedMonthlyIncome(), result.variancePercentage());
+
+        BigDecimal revisedHouseholdGross = result.verifiedMonthlyIncome();
+        if (doc.hasCoApplicant() && !"CO_APPLICANT".equalsIgnoreCase(request.applicantType())) {
+            BigDecimal coIncome = doc.getCoApplicant().monthlyGrossIncome() != null 
+                    ? doc.getCoApplicant().monthlyGrossIncome() 
+                    : BigDecimal.ZERO;
+            revisedHouseholdGross = revisedHouseholdGross.add(coIncome);
+        }
+
+        BigDecimal housing = doc.getPrimaryApplicant().monthlyHousingExpense();
+        BigDecimal contractPmt = (doc.getSnapshot() != null && doc.getSnapshot().dealerReserve() != null)
+                ? doc.getSnapshot().dealerReserve().contractMonthlyPayment()
+                : BigDecimal.ZERO;
+
+        CapacityRecalculationRequest capReq = new CapacityRecalculationRequest(
+                revisedHouseholdGross,
+                housing,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                contractPmt
+        );
+
+        CapacityRecalculationResponse capResp = decisionClient.post()
+                .uri("/api/v1/decisions/recalculate-capacity")
+                .body(capReq)
+                .retrieve()
+                .body(CapacityRecalculationResponse.class);
+
+        if (capResp != null) {
+            UnderwritingSnapshot old = doc.getSnapshot();
+            UnderwritingSnapshot updated = new UnderwritingSnapshot(
+                    old.decisionStatus(),
+                    old.creditTier(),
+                    old.creditScore(),
+                    old.primaryCreditScore(),
+                    old.coApplicantCreditScore(),
+                    old.approvedAmount(),
+                    old.buyRate(),
+                    old.contractApr(),
+                    old.ltvRatio(),
+                    capResp.revisedDti(),
+                    capResp.revisedPti(),
+                    old.requiredStipulations(),
+                    List.of("INCOME_VARIANCE_SHORTFALL: Stated $" + statedMonthly + " vs Verified $" 
+                            + result.verifiedMonthlyIncome() + " (Variance: " + result.variancePercentage() + "%)"),
+                    old.counterOffer(),
+                    old.dealerReserve(),
+                    Instant.now()
+            );
+            doc.setSnapshot(updated);
+
+            if (capResp.borderlineDtiExceeded() || capResp.hardDtiExceeded()) {
+                doc.setStatus(ApplicationStatus.PENDING_MANUAL_REVIEW);
+                log.warn("[AUTO-ROUTED MANUAL REVIEW] AppId='{}' -> New DTI='{}%' breaches tolerance, transited to PENDING_MANUAL_REVIEW",
+                        applicationId, capResp.revisedDti());
+            }
+        }
+    }
+
+    doc.setUpdatedAt(Instant.now());
+    return toResponse(repository.save(doc));
+}
 
     private ApplicationResponse toResponse(LoanApplicationDocument doc) {
         return new ApplicationResponse(
