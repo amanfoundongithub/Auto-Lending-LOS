@@ -3,6 +3,7 @@ package com.autolos.application.service;
 import com.autolos.application.models.ApplicationResponse;
 import com.autolos.application.models.CreateApplicationRequest;
 import com.autolos.contracts.dto.ManualUnderwritingDecisionRequest;
+import com.autolos.contracts.dto.PaystubVerificationRequest;
 import com.autolos.contracts.events.DecisionRenderedPayload;
 import java.time.Instant;
 import java.util.List;
@@ -41,4 +42,6 @@ public interface LoanApplicationService {
     List<ApplicationResponse> getManualReviewQueue();
 
     ApplicationResponse applyUnderwriterDecision(String applicationId, ManualUnderwritingDecisionRequest request);
+
+    ApplicationResponse verifyPaystubIncome(String applicationId, PaystubVerificationRequest request);
 }
