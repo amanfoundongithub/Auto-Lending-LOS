@@ -165,6 +165,7 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
                 payload.adverseActionReasons(),
                 payload.counterOffer(),
                 payload.dealerReserve(),
+                payload.complianceCheckResult(),
                 Instant.now());
 
         doc.setSnapshot(snapshot);
