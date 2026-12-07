@@ -11,10 +11,20 @@ public class DecisionClientConfig {
     @Value("${services.decision.url:http://localhost:8553}")
     private String decisionServiceUrl;
 
-    @Bean
+    @Value("${services.docs.url:http://localhost:8087}")
+    private String docsServiceUrl;
+
+    @Bean("decisionClient")
     public RestClient decisionClient() {
         return RestClient.builder()
                 .baseUrl(decisionServiceUrl)
+                .build();
+    }
+
+    @Bean("docsClient")
+    public RestClient docsClient() {
+        return RestClient.builder()
+                .baseUrl(docsServiceUrl)
                 .build();
     }
 }
