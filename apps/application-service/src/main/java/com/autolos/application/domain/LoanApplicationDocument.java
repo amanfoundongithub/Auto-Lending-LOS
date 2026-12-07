@@ -3,6 +3,7 @@ package com.autolos.application.domain;
 import com.autolos.contracts.dto.ApplicantDto;
 import com.autolos.contracts.dto.CounterOfferDetails;
 import com.autolos.contracts.dto.DealStructureDto;
+import com.autolos.contracts.dto.IncomeVerificationResult;
 import com.autolos.contracts.dto.PolicyOverrideRecord;
 import com.autolos.contracts.dto.VehicleDto;
 import com.autolos.contracts.enums.ApplicationStatus;
@@ -65,6 +66,7 @@ public class LoanApplicationDocument {
     private Instant rateLockExpiresAt;
     private Instant applicationExpiresAt;
     private List<PolicyOverrideRecord> underwriterOverrides = new ArrayList<>();
+    private IncomeVerificationResult incomeVerificationResult;
 
     public LoanApplicationDocument() {
     }
@@ -311,6 +313,14 @@ public class LoanApplicationDocument {
 
     public void setUnderwriterOverrides(List<PolicyOverrideRecord> underwriterOverrides) {
         this.underwriterOverrides = underwriterOverrides;
+    }
+
+    public IncomeVerificationResult getIncomeVerificationResult() {
+        return incomeVerificationResult;
+    }
+
+    public void setIncomeVerificationResult(IncomeVerificationResult incomeVerificationResult) {
+        this.incomeVerificationResult = incomeVerificationResult;
     }
 
 }
