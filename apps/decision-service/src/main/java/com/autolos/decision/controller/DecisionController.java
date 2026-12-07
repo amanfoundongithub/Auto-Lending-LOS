@@ -58,7 +58,8 @@ public class DecisionController {
                 tier,
                 req.tenorMonths(),
                 req.totalFinanced(),
-                req.dealerMarkupRate()
+                req.dealerMarkupRate(),
+                BigDecimal.ZERO
         );
 
         return ResponseEntity.ok(new RateRefreshResponse(
