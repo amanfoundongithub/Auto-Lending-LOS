@@ -4,9 +4,13 @@ import com.autolos.application.models.ApplicationResponse;
 import com.autolos.application.models.CreateApplicationRequest;
 import com.autolos.application.models.SignContractRequest;
 import com.autolos.application.service.LoanApplicationService;
+import com.autolos.contracts.dto.ManualUnderwritingDecisionRequest;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -64,9 +68,11 @@ public class LoanApplicationController {
         return ResponseEntity.ok(service.requestFunding(id));
     }
 
-    public record AcceptCounterRequest(String acceptedBy) {}
+    public record AcceptCounterRequest(String acceptedBy) {
+    }
 
-    public record RejectCounterRequest(String reason) {}
+    public record RejectCounterRequest(String reason) {
+    }
 
     @PostMapping("/{id}/counter-offer/accept")
     public ResponseEntity<ApplicationResponse> acceptCounterOffer(
@@ -89,4 +95,17 @@ public class LoanApplicationController {
     public ResponseEntity<ApplicationResponse> reRateApplication(@PathVariable String id) {
         return ResponseEntity.ok(service.reRateApplication(id));
     }
+
+    @GetMapping("/workbench/manual-queue")
+    public ResponseEntity<List<ApplicationResponse>> getManualReviewQueue() {
+        return ResponseEntity.ok(service.getManualReviewQueue());
+    }
+
+    @PostMapping("/{id}/workbench/decide")
+    public ResponseEntity<ApplicationResponse> decideManualReview(
+            @PathVariable String id,
+            @Valid @RequestBody ManualUnderwritingDecisionRequest request) {
+        return ResponseEntity.ok(service.applyUnderwriterDecision(id, request));
+    }
+    
 }
