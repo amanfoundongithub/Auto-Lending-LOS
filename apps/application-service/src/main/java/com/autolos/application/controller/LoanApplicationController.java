@@ -5,6 +5,7 @@ import com.autolos.application.models.CreateApplicationRequest;
 import com.autolos.application.models.SignContractRequest;
 import com.autolos.application.service.LoanApplicationService;
 import com.autolos.contracts.dto.ManualUnderwritingDecisionRequest;
+import com.autolos.contracts.dto.PaystubVerificationRequest;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -107,5 +108,12 @@ public class LoanApplicationController {
             @Valid @RequestBody ManualUnderwritingDecisionRequest request) {
         return ResponseEntity.ok(service.applyUnderwriterDecision(id, request));
     }
-    
+
+    @PostMapping("/{id}/stipulations/income-verification")
+    public ResponseEntity<ApplicationResponse> verifyIncomePaystub(
+            @PathVariable String id,
+            @Valid @RequestBody PaystubVerificationRequest request) {
+        return ResponseEntity.ok(service.verifyPaystubIncome(id, request));
+    }
+
 }
