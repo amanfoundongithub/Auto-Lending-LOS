@@ -3,7 +3,7 @@ package com.autolos.application.domain;
 import java.time.Instant;
 
 public class StipulationItem {
-    private String stipulationCode; // e.g. PROOF_OF_FULL_COVERAGE_INSURANCE
+    private String stipulationCode;
     private StipulationStatus status;
     private String documentId;
     private String verifiedBy;
