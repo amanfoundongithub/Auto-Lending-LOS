@@ -43,16 +43,6 @@ public class LoanApplicationDocument {
     private VehicleDto vehicle;
     private DealStructureDto dealStructure;
     private UnderwritingSnapshot snapshot;
-
-    @Version
-    private Long version;
-
-    @CreatedDate
-    private Instant createdAt;
-
-    @LastModifiedDate
-    private Instant updatedAt;
-
     private List<StipulationItem> stipulations = new ArrayList<>();
     private String contractId;
     private String contractDocumentId;
@@ -68,8 +58,16 @@ public class LoanApplicationDocument {
     private List<PolicyOverrideRecord> underwriterOverrides = new ArrayList<>();
     private IncomeVerificationResult incomeVerificationResult;
 
-    public LoanApplicationDocument() {
-    }
+    @Version
+    private Long version;
+
+    @CreatedDate
+    private Instant createdAt;
+
+    @LastModifiedDate
+    private Instant updatedAt;
+
+    public LoanApplicationDocument() {}
 
     public LoanApplicationDocument(
             String id,
@@ -200,14 +198,6 @@ public class LoanApplicationDocument {
         this.stipulations = stipulations;
     }
 
-    public boolean areAllStipulationsCleared() {
-        if (stipulations == null || stipulations.isEmpty()) {
-            return true;
-        }
-        return stipulations.stream().allMatch(
-                s -> s.getStatus() == StipulationStatus.VERIFIED || s.getStatus() == StipulationStatus.WAIVED);
-    }
-
     public String getContractId() {
         return contractId;
     }
@@ -264,17 +254,6 @@ public class LoanApplicationDocument {
         this.coApplicantSignatureRecord = coApplicantSignatureRecord;
     }
 
-    public boolean hasCoApplicant() {
-        return coApplicant != null && coApplicant.taxId() != null && !coApplicant.taxId().isBlank();
-    }
-
-    public boolean isFullySigned() {
-        if (!hasCoApplicant()) {
-            return primarySignatureRecord != null;
-        }
-        return primarySignatureRecord != null && coApplicantSignatureRecord != null;
-    }
-
     public String getAdverseActionNoticeId() {
         return adverseActionNoticeId;
     }
@@ -322,5 +301,25 @@ public class LoanApplicationDocument {
     public void setIncomeVerificationResult(IncomeVerificationResult incomeVerificationResult) {
         this.incomeVerificationResult = incomeVerificationResult;
     }
+
+    public boolean hasCoApplicant() {
+        return coApplicant != null && coApplicant.taxId() != null && !coApplicant.taxId().isBlank();
+    }
+
+    public boolean isFullySigned() {
+        if (!hasCoApplicant()) {
+            return primarySignatureRecord != null;
+        }
+        return primarySignatureRecord != null && coApplicantSignatureRecord != null;
+    }
+
+    public boolean areAllStipulationsCleared() {
+        if (stipulations == null || stipulations.isEmpty()) {
+            return true;
+        }
+        return stipulations.stream().allMatch(
+                s -> s.getStatus() == StipulationStatus.VERIFIED || s.getStatus() == StipulationStatus.WAIVED);
+    }
+    
 
 }
