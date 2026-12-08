@@ -1,0 +1,11 @@
+package com.autolos.contracts.enums;
+
+public enum TitleDefectType {
+    TAX_SHORTAGE,
+    ODOMETER_DISCREPANCY,
+    NAME_MISMATCH_ON_MSO,
+    MISSING_DEALER_REASSIGNMENT,
+    LIENHOLDER_CODE_INCORRECT,
+    SIGNATURE_DEFECT,
+    STATE_SPECIFIC_FORM_MISSING
+}
