@@ -5,8 +5,15 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.client.RestClient;
 
+/**
+ * Rest client configuration for connecting to decisioning and docs services for
+ * Auto-LOS application.
+ * 
+ * @author amanfoundongithub
+ * 
+ */
 @Configuration
-public class DecisionClientConfig {
+public class RestClientConfig {
 
     @Value("${services.decision.url:http://localhost:8553}")
     private String decisionServiceUrl;
@@ -15,14 +22,14 @@ public class DecisionClientConfig {
     private String docsServiceUrl;
 
     @Bean("decisionClient")
-    public RestClient decisionClient() {
+    RestClient decisionClient() {
         return RestClient.builder()
                 .baseUrl(decisionServiceUrl)
                 .build();
     }
 
     @Bean("docsClient")
-    public RestClient docsClient() {
+    RestClient docsClient() {
         return RestClient.builder()
                 .baseUrl(docsServiceUrl)
                 .build();
