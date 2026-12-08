@@ -11,12 +11,42 @@ import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/**
+ * Configuration for application messaging using eventPublisher bean. This
+ * config contains the defintions and declarations for bindings of all queues
+ * as well as their RabbitMQ binders.
+ * 
+ * @author amanfoundongithub
+ * @category Messaging Configuration
+ * 
+ * 
+ */
 @Configuration
 public class ApplicationMessagingConfig {
 
     @Bean
     Queue applicationDecisionQueue() {
         return new Queue(MessagingConstants.QUEUE_APPLICATION_DECISION_RENDERED, true);
+    }
+
+    @Bean
+    Queue applicationDocumentUploadedQueue() {
+        return new Queue(MessagingConstants.QUEUE_APPLICATION_DOCUMENT_UPLOADED, true);
+    }
+
+    @Bean
+    Queue applicationContractGeneratedQueue() {
+        return new Queue(MessagingConstants.QUEUE_APPLICATION_CONTRACT_GENERATED, true);
+    }
+
+    @Bean
+    Queue applicationLoanFundedQueue() {
+        return new Queue(MessagingConstants.QUEUE_APPLICATION_LOAN_FUNDED, true);
+    }
+
+    @Bean
+    Queue applicationAdverseActionGeneratedQueue() {
+        return new Queue(MessagingConstants.QUEUE_APPLICATION_ADVERSE_ACTION_GENERATED, true);
     }
 
     @Bean
@@ -27,25 +57,10 @@ public class ApplicationMessagingConfig {
     }
 
     @Bean
-    EventPublisher eventPublisher(RabbitTemplate rabbitTemplate) {
-        return new RabbitEventPublisher(rabbitTemplate, MessagingConstants.AUTO_LOS_TOPIC_EXCHANGE);
-    }
-
-    @Bean
-    Queue applicationDocumentUploadedQueue() {
-        return new Queue(MessagingConstants.QUEUE_APPLICATION_DOCUMENT_UPLOADED, true);
-    }
-
-    @Bean
     Binding documentUploadedBinding(Queue applicationDocumentUploadedQueue, TopicExchange autoLosTopicExchange) {
         return BindingBuilder.bind(applicationDocumentUploadedQueue)
                 .to(autoLosTopicExchange)
                 .with(MessagingConstants.ROUTING_KEY_DOCUMENT_UPLOADED);
-    }
-
-    @Bean
-    Queue applicationContractGeneratedQueue() {
-        return new Queue(MessagingConstants.QUEUE_APPLICATION_CONTRACT_GENERATED, true);
     }
 
     @Bean
@@ -56,20 +71,10 @@ public class ApplicationMessagingConfig {
     }
 
     @Bean
-    Queue applicationLoanFundedQueue() {
-        return new Queue(MessagingConstants.QUEUE_APPLICATION_LOAN_FUNDED, true);
-    }
-
-    @Bean
     Binding loanFundedBinding(Queue applicationLoanFundedQueue, TopicExchange autoLosTopicExchange) {
         return BindingBuilder.bind(applicationLoanFundedQueue)
                 .to(autoLosTopicExchange)
                 .with(MessagingConstants.ROUTING_KEY_LOAN_FUNDED);
-    }
-
-    @Bean
-    Queue applicationAdverseActionGeneratedQueue() {
-        return new Queue(MessagingConstants.QUEUE_APPLICATION_ADVERSE_ACTION_GENERATED, true);
     }
 
     @Bean
@@ -78,5 +83,11 @@ public class ApplicationMessagingConfig {
                 .to(autoLosTopicExchange)
                 .with(MessagingConstants.ROUTING_KEY_ADVERSE_ACTION_GENERATED);
     }
+
+    @Bean
+    EventPublisher eventPublisher(RabbitTemplate rabbitTemplate) {
+        return new RabbitEventPublisher(rabbitTemplate, MessagingConstants.AUTO_LOS_TOPIC_EXCHANGE);
+    }
+    
 
 }
