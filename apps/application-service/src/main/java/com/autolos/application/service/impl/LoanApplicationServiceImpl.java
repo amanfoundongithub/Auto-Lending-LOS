@@ -382,8 +382,9 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
         BigDecimal dealerReserveAmount = BigDecimal.ZERO;
         Integer recourseDays = 90;
         if (saved.getSnapshot() != null && saved.getSnapshot().dealerReserve() != null) {
-            dealerReserveAmount = saved.getSnapshot().dealerReserve().dealerReserveAmount();
-            recourseDays = saved.getSnapshot().dealerReserve().recourseDays();
+            DealerReserveDetails reserve = saved.getSnapshot().dealerReserve();
+            dealerReserveAmount = reserve.upfrontReserveDisbursement();
+            recourseDays = reserve.subjectToNinetyDayRecourse() ? 90 : 0;
         }
 
         FundingRequestedPayload payload = new FundingRequestedPayload(

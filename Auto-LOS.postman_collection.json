@@ -1,0 +1,165 @@
+{
+  "info": {
+    "name": "Auto-LOS API",
+    "description": "Direct service API examples. Use an isolated test database and synthetic data. Application workflow requests depend on state and asynchronous events; do not run the entire collection blindly.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "applicationBaseUrl", "value": "http://localhost:8083" },
+    { "key": "decisionBaseUrl", "value": "http://localhost:8084" },
+    { "key": "collateralBaseUrl", "value": "http://localhost:8085" },
+    { "key": "creditBaseUrl", "value": "http://localhost:8086" },
+    { "key": "documentBaseUrl", "value": "http://localhost:8087" },
+    { "key": "fundingBaseUrl", "value": "http://localhost:8088" },
+    { "key": "applicationId", "value": "" },
+    { "key": "customerId", "value": "" },
+    { "key": "loanId", "value": "" },
+    { "key": "stipCode", "value": "PROOF_OF_INCOME_RECENT_PAYSTUB" },
+    { "key": "storageKey", "value": "" },
+    { "key": "contractDocumentId", "value": "" },
+    { "key": "epoLoan90", "value": "" },
+    { "key": "epoLoan91", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Applications",
+      "description": "Create a draft first. Subsequent actions depend on the application's status and asynchronous decisions; inspect Get application before continuing.",
+      "item": [
+        {
+          "name": "Create draft",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Created', () => pm.response.to.have.status(201));",
+            "if (pm.response.code === 201) { const data = pm.response.json(); pm.collectionVariables.set('applicationId', data.applicationId); pm.collectionVariables.set('customerId', data.customerId); }"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{applicationBaseUrl}}/api/v1/applications",
+            "body": { "mode": "raw", "raw": "{\n  \"dealerId\": \"DEALER-PLATINUM\",\n  \"primaryApplicant\": { \"firstName\": \"Test\", \"lastName\": \"Customer\", \"dateOfBirth\": \"1990-01-01\", \"taxId\": \"111-22-0000\", \"email\": \"test@example.com\", \"phoneNumber\": \"555-0100\", \"monthlyGrossIncome\": 10000, \"monthlyHousingExpense\": 1000, \"employerName\": \"Example Inc\", \"employmentDurationMonths\": 48 },\n  \"vehicle\": { \"vin\": \"1HGCM82633A000001\", \"make\": \"Honda\", \"model\": \"Accord\", \"year\": 2026, \"trim\": \"EX\", \"mileage\": 100, \"condition\": \"NEW\", \"purchasePrice\": 30000 },\n  \"dealStructure\": { \"requestedLoanAmount\": 25000, \"downPayment\": 5000, \"tradeInAllowance\": 0, \"tradeInPayoff\": 0, \"tenorMonths\": 72, \"gapInsuranceAmount\": 0, \"warrantyAmount\": 0, \"dealerMarkupRate\": 2.00 }\n}" }
+          }
+        },
+        {
+          "name": "Get application",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "if (pm.response.code === 200) { const data = pm.response.json(); if (data.loanId) pm.collectionVariables.set('loanId', data.loanId); if (data.contractDocumentId) pm.collectionVariables.set('contractDocumentId', data.contractDocumentId); }"
+          ] } }],
+          "request": { "method": "GET", "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}" }
+        },
+        { "name": "Submit draft", "request": { "method": "POST", "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/submit" } },
+        { "name": "Manual review queue", "request": { "method": "GET", "url": "{{applicationBaseUrl}}/api/v1/applications/workbench/manual-queue" } },
+        {
+          "name": "Manual underwriting decision",
+          "request": { "method": "POST", "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/workbench/decide", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"underwriterId\": \"UW-TEST\",\n  \"underwriterRole\": \"SENIOR_UNDERWRITER\",\n  \"action\": \"APPROVE\",\n  \"reasonCode\": \"STRONG_COMPENSATING_FACTORS\",\n  \"justificationNotes\": \"Synthetic test decision\",\n  \"compensatingFactors\": [\"Stable income\"],\n  \"customStipulationsToAdd\": [],\n  \"adverseReasonsIfDeclined\": []\n}" } }
+        },
+        {
+          "name": "Verify income",
+          "request": { "method": "POST", "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/stipulations/income-verification", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"applicantType\": \"PRIMARY\",\n  \"employerName\": \"Example Inc\",\n  \"payFrequency\": \"MONTHLY\",\n  \"periodStartDate\": \"2026-01-01\",\n  \"periodEndDate\": \"2026-01-31\",\n  \"periodGrossAmount\": 10000,\n  \"ytdGrossAmount\": 10000,\n  \"documentId\": \"TEST-PAYSTUB\"\n}" } }
+        },
+        { "name": "Verify stipulation", "request": { "method": "POST", "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/stipulations/{{stipCode}}/verify?underwriterId=UW-TEST" } },
+        { "name": "Accept counter offer", "request": { "method": "POST", "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/counter-offer/accept", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"acceptedBy\": \"TEST-DEALER\" }" } } },
+        { "name": "Reject counter offer", "request": { "method": "POST", "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/counter-offer/reject", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"reason\": \"Synthetic test rejection\" }" } } },
+        { "name": "Re-rate application", "request": { "method": "POST", "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/re-rate" } },
+        { "name": "Sign contract", "request": { "method": "POST", "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/sign", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"signerRole\": \"PRIMARY\", \"signerName\": \"Test Customer\", \"ipAddress\": \"127.0.0.1\" }" } } },
+        { "name": "Request funding", "request": { "method": "POST", "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/request-funding" } }
+      ]
+    },
+    {
+      "name": "Decision",
+      "item": [
+        {
+          "name": "Rate refresh - platinum markup cap",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Platinum markup capped at 1.5%', () => { pm.response.to.have.status(200); const data = pm.response.json(); pm.expect(data.dealerReserve.markupRate).to.eql(1.5); pm.expect(data.dealerReserve.dealerSplitRatio).to.eql(0.8); pm.expect(data.contractApr).to.eql(8.24); });"
+          ] } }],
+          "request": { "method": "POST", "url": "{{decisionBaseUrl}}/api/v1/decisions/rate-refresh", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"dealerId\": \"DEALER-PLATINUM\", \"creditTier\": \"PRIME\", \"tenorMonths\": 72, \"totalFinanced\": 30000, \"dealerMarkupRate\": 2.00 }" } }
+        },
+        {
+          "name": "Rate refresh - restricted dealer",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Restricted dealer has no markup or reserve', () => { pm.response.to.have.status(200); const data = pm.response.json(); pm.expect(data.dealerReserve.markupRate).to.eql(0); pm.expect(data.dealerReserve.upfrontReserveDisbursement).to.eql(0); });"
+          ] } }],
+          "request": { "method": "POST", "url": "{{decisionBaseUrl}}/api/v1/decisions/rate-refresh", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"dealerId\": \"DEALER-RESTRICTED\", \"creditTier\": \"PRIME\", \"tenorMonths\": 72, \"totalFinanced\": 30000, \"dealerMarkupRate\": 2.00 }" } }
+        },
+        {
+          "name": "Evaluate application",
+          "request": {
+            "description": "Publishes DECISION_RENDERED. Use a valid submitted application; do not run alongside its normal asynchronous decision without understanding the duplicate event.",
+            "method": "POST", "url": "{{decisionBaseUrl}}/api/v1/decisions/evaluate", "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"applicationId\": \"{{applicationId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"dealerId\": \"DEALER-PLATINUM\",\n  \"primaryApplicant\": { \"firstName\": \"Test\", \"lastName\": \"Customer\", \"dateOfBirth\": \"1990-01-01\", \"taxId\": \"111-22-0000\", \"email\": \"test@example.com\", \"phoneNumber\": \"555-0100\", \"monthlyGrossIncome\": 10000, \"monthlyHousingExpense\": 1000, \"employerName\": \"Example Inc\", \"employmentDurationMonths\": 48 },\n  \"vehicle\": { \"vin\": \"1HGCM82633A000001\", \"make\": \"Honda\", \"model\": \"Accord\", \"year\": 2026, \"trim\": \"EX\", \"mileage\": 100, \"condition\": \"NEW\", \"purchasePrice\": 30000 },\n  \"dealStructure\": { \"requestedLoanAmount\": 25000, \"downPayment\": 5000, \"tradeInAllowance\": 0, \"tradeInPayoff\": 0, \"tenorMonths\": 72, \"gapInsuranceAmount\": 0, \"warrantyAmount\": 0, \"dealerMarkupRate\": 2.00 }\n}" }
+          }
+        },
+        { "name": "Recalculate capacity", "request": { "method": "POST", "url": "{{decisionBaseUrl}}/api/v1/decisions/recalculate-capacity", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"revisedGrossHouseholdIncome\": 10000, \"householdHousingExpense\": 1000, \"primaryBureauDebt\": 375, \"coBureauDebt\": 0, \"contractMonthlyPayment\": 500 }" } } }
+      ]
+    },
+    {
+      "name": "Credit and collateral",
+      "item": [
+        { "name": "Bureau pull", "request": { "method": "POST", "url": "{{creditBaseUrl}}/api/v1/credit/bureau-pull", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"applicantTaxId\": \"111-22-0000\", \"firstName\": \"Test\", \"lastName\": \"Customer\", \"dateOfBirth\": \"1990-01-01\" }" } } },
+        { "name": "Vehicle valuation", "request": { "method": "POST", "url": "{{collateralBaseUrl}}/api/v1/collateral/valuate", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"vin\": \"1HGCM82633A000001\", \"make\": \"Honda\", \"model\": \"Accord\", \"year\": 2026, \"mileage\": 100, \"condition\": \"NEW\", \"purchasePrice\": 30000 }" } } }
+      ]
+    },
+    {
+      "name": "Documents",
+      "item": [
+        {
+          "name": "Upload document",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "if (pm.response.code === 200) pm.collectionVariables.set('storageKey', pm.response.json().storageKey);"
+          ] } }],
+          "request": {
+            "description": "Select a local test file in Postman before sending. Upload publishes a DOCUMENT_UPLOADED event for the selected application.",
+            "method": "POST", "url": "{{documentBaseUrl}}/api/v1/documents/upload",
+            "body": { "mode": "formdata", "formdata": [{ "key": "file", "type": "file", "src": "" }, { "key": "applicationId", "value": "{{applicationId}}", "type": "text" }, { "key": "documentType", "value": "PROOF_OF_INCOME_RECENT_PAYSTUB", "type": "text" }] }
+          }
+        },
+        { "name": "Get uploaded document", "request": { "method": "GET", "url": "{{documentBaseUrl}}/api/v1/documents/{{storageKey}}" } },
+        {
+          "name": "Generate contract",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "if (pm.response.code === 200) pm.collectionVariables.set('contractDocumentId', pm.response.json().documentId);"
+          ] } }],
+          "request": { "method": "POST", "url": "{{documentBaseUrl}}/api/v1/documents/contracts/generate", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"applicationId\": \"{{applicationId}}\",\n  \"dealerName\": \"Test Dealer\",\n  \"dealerAddress\": \"100 Example Street\",\n  \"primaryBuyerName\": \"Test Customer\",\n  \"buyerAddress\": \"200 Example Street\",\n  \"vin\": \"1HGCM82633A000001\",\n  \"vehicleDescription\": \"2026 Honda Accord\",\n  \"mileage\": 100,\n  \"apr\": 8.24,\n  \"financeCharge\": 6000,\n  \"amountFinanced\": 25000,\n  \"totalOfPayments\": 31000,\n  \"tenorMonths\": 72,\n  \"monthlyPayment\": 430.56,\n  \"firstPaymentDate\": \"2027-01-01\",\n  \"cashPrice\": 30000,\n  \"downPayment\": 5000,\n  \"netTradeAllowance\": 0,\n  \"gapInsuranceAmount\": 0,\n  \"warrantyAmount\": 0\n}" } }
+        },
+        { "name": "Download contract", "request": { "method": "GET", "url": "{{documentBaseUrl}}/api/v1/documents/contracts/{{applicationId}}/{{contractDocumentId}}/download" } }
+      ]
+    },
+    {
+      "name": "Funding and EPO",
+      "description": "Seed creates test records; never use production data. Each seed request creates a fresh ID. The payoff assesses a clawback but does not execute a ledger debit.",
+      "item": [
+        {
+          "name": "Seed loan - day 90",
+          "event": [{ "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+            "pm.collectionVariables.set('epoLoan90', 'TEST-EPO-90-' + pm.variables.replaceIn('{{$guid}}'));"
+          ] } }],
+          "request": { "method": "POST", "url": "{{fundingBaseUrl}}/api/v1/funding/loans/seed", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"id\": \"{{epoLoan90}}\", \"applicationId\": \"{{epoLoan90}}-app\", \"dealerId\": \"DEALER-PLATINUM\", \"upfrontDealerReservePaid\": 500, \"fundedDate\": \"2026-01-01\", \"recourseActive\": true }" } }
+        },
+        {
+          "name": "Payoff on day 90",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Day 90 assesses full reserve', () => { pm.response.to.have.status(200); const data = pm.response.json(); pm.expect(data.daysActive).to.eql(90); pm.expect(data.recourseTriggered).to.eql(true); pm.expect(data.clawbackAmountDue).to.eql(500); pm.expect(data.ledgerTransactionId).to.eql(null); });"
+          ] } }],
+          "request": { "method": "POST", "url": "{{fundingBaseUrl}}/api/v1/funding/loans/{{epoLoan90}}/payoff", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"loanId\": \"{{epoLoan90}}\", \"payoffSource\": \"REFINANCE_EXTERNAL\", \"payoffDate\": \"2026-04-01\", \"payoffAmount\": 10000 }" } }
+        },
+        {
+          "name": "Seed loan - day 91",
+          "event": [{ "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+            "pm.collectionVariables.set('epoLoan91', 'TEST-EPO-91-' + pm.variables.replaceIn('{{$guid}}'));"
+          ] } }],
+          "request": { "method": "POST", "url": "{{fundingBaseUrl}}/api/v1/funding/loans/seed", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"id\": \"{{epoLoan91}}\", \"applicationId\": \"{{epoLoan91}}-app\", \"dealerId\": \"DEALER-PLATINUM\", \"upfrontDealerReservePaid\": 500, \"fundedDate\": \"2026-01-01\", \"recourseActive\": true }" } }
+        },
+        {
+          "name": "Payoff on day 91",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Day 91 does not assess clawback', () => { pm.response.to.have.status(200); const data = pm.response.json(); pm.expect(data.daysActive).to.eql(91); pm.expect(data.recourseTriggered).to.eql(false); pm.expect(data.clawbackAmountDue).to.eql(0); });"
+          ] } }],
+          "request": { "method": "POST", "url": "{{fundingBaseUrl}}/api/v1/funding/loans/{{epoLoan91}}/payoff", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"loanId\": \"{{epoLoan91}}\", \"payoffSource\": \"REFINANCE_EXTERNAL\", \"payoffDate\": \"2026-04-02\", \"payoffAmount\": 10000 }" } }
+        },
+        {
+          "name": "Payoff actual funded loan",
+          "request": { "description": "Get the application after funding to capture loanId, then set the real payoff date, source and amount before sending. This marks the loan satisfied.", "method": "POST", "url": "{{fundingBaseUrl}}/api/v1/funding/loans/{{loanId}}/payoff", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{ \"loanId\": \"{{loanId}}\", \"payoffSource\": \"CUSTOMER_CASH\", \"payoffDate\": \"2026-12-08\", \"payoffAmount\": 10000 }" } }
+        }
+      ]
+    }
+  ]
+}

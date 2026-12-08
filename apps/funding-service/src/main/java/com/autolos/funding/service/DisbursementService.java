@@ -3,10 +3,13 @@ package com.autolos.funding.service;
 import com.autolos.contracts.events.DomainEvent;
 import com.autolos.contracts.events.FundingRequestedPayload;
 import com.autolos.contracts.events.LoanFundedPayload;
+import com.autolos.funding.domain.FundedLoanDocument;
+import com.autolos.funding.repository.FundedLoanRepository;
 import com.autolos.logging.CorrelationIdFilter;
 import com.autolos.messaging.EventPublisher;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,13 +25,19 @@ public class DisbursementService {
     private static final Logger log = LoggerFactory.getLogger(DisbursementService.class);
 
     private final EventPublisher eventPublisher;
+    private final FundedLoanRepository fundedLoanRepository;
 
-    public DisbursementService(EventPublisher eventPublisher) {
+    public DisbursementService(EventPublisher eventPublisher, FundedLoanRepository fundedLoanRepository) {
         this.eventPublisher = eventPublisher;
+        this.fundedLoanRepository = fundedLoanRepository;
     }
 
     public void processDisbursement(FundingRequestedPayload payload) {
-        String loanId = "LN-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        FundedLoanDocument existingLoan = fundedLoanRepository.findByApplicationId(payload.applicationId())
+                .orElse(null);
+        String loanId = existingLoan != null
+                ? existingLoan.getId()
+                : "LN-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         log.info("[FUNDING PROCESS START] AppId='{}', LoanId='{}', TotalFinanced='${}'",
                 payload.applicationId(), loanId, payload.amountFinanced());
 
@@ -125,6 +134,28 @@ public class DisbursementService {
                 correlationId,
                 fundedPayload
         );
+
+        if (existingLoan == null) {
+            FundedLoanDocument fundedLoan = new FundedLoanDocument(
+                    loanId,
+                    payload.applicationId(),
+                    payload.dealerId(),
+                    payload.customerId(),
+                    payload.vin(),
+                    payload.amountFinanced(),
+                    payload.contractApr(),
+                    payload.tenorMonths(),
+                    null,
+                    payload.dealerReserveAmount(),
+                    LocalDate.now()
+            );
+            if (payload.reserveRecourseDays() != null) {
+                fundedLoan.setRecourseActive(payload.reserveRecourseDays() > 0
+                        && payload.dealerReserveAmount() != null
+                        && payload.dealerReserveAmount().compareTo(BigDecimal.ZERO) > 0);
+            }
+            fundedLoanRepository.save(fundedLoan);
+        }
 
         eventPublisher.publish(event);
         log.info("[LOAN_FUNDED EMITTED] LoanId='{}', AppId='{}' -> Ready for LMS/Ledger onboarding",

@@ -1,18 +1,22 @@
 package com.autolos.contracts.dto;
 
+import com.autolos.contracts.enums.DealerTier;
 import java.math.BigDecimal;
 
 public record DealerReserveDetails(
-        BigDecimal requestedMarkupRate,
-        BigDecimal allowedMarkupRate,
-        BigDecimal buyRate,
+        String dealerId,
+        DealerTier appliedTier,
+        BigDecimal baseBuyRate,
+        BigDecimal finalBuyRate,
+        BigDecimal markupRate,
         BigDecimal contractApr,
-        BigDecimal contractMonthlyPayment,
+        BigDecimal approvedAmount,
+        int tenorMonths,
         BigDecimal buyRateMonthlyPayment,
-        BigDecimal monthlySpread,
+        BigDecimal contractMonthlyPayment,
         BigDecimal totalInterestSpread,
-        BigDecimal dealerSplitPercentage,
-        BigDecimal dealerReserveAmount,
-        BigDecimal lenderRetainedAmount,
-        int recourseDays
-    ) {}
+        BigDecimal dealerSplitRatio,
+        BigDecimal upfrontReserveDisbursement,
+        BigDecimal lenderRetainedReserve,
+        boolean subjectToNinetyDayRecourse
+) {}

@@ -1,0 +1,2188 @@
+{
+  "info": {
+    "name": "Auto-LOS Decision and Workflow Scenarios",
+    "description": "Synthetic scenarios for direct service APIs. Run one folder at a time in an isolated test environment; wait for asynchronous decisions before continuing.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "applicationBaseUrl",
+      "value": "http://localhost:8083"
+    },
+    {
+      "key": "applicationId",
+      "value": ""
+    },
+    {
+      "key": "vehicleYear",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Approval - prime",
+      "description": "Run requests in order for this scenario only. Inspect decision expects STIPULATIONS_PENDING; wait and retry if asynchronous processing is incomplete. Creating another draft replaces the shared applicationId.",
+      "item": [
+        {
+          "name": "1. Create draft",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('applicationId');",
+                  "pm.collectionVariables.set('vehicleYear', String(new Date().getFullYear()));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Draft created', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('applicationId', pm.response.json().applicationId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dealerId\": \"DEALER-PLATINUM\",\n  \"primaryApplicant\": {\n    \"firstName\": \"Test\",\n    \"lastName\": \"Customer\",\n    \"dateOfBirth\": \"1990-01-01\",\n    \"taxId\": \"111-22-0000\",\n    \"email\": \"test@example.com\",\n    \"phoneNumber\": \"555-0100\",\n    \"monthlyGrossIncome\": 10000,\n    \"monthlyHousingExpense\": 1000,\n    \"employerName\": \"Example Inc\",\n    \"employmentDurationMonths\": 48\n  },\n  \"vehicle\": {\n    \"vin\": \"1HGCM82633A000001\",\n    \"make\": \"Honda\",\n    \"model\": \"Accord\",\n    \"year\": {{vehicleYear}},\n    \"trim\": \"EX\",\n    \"mileage\": 0,\n    \"condition\": \"NEW\",\n    \"purchasePrice\": 30000\n  },\n  \"dealStructure\": {\n    \"requestedLoanAmount\": 25000,\n    \"downPayment\": 5000,\n    \"tradeInAllowance\": 0,\n    \"tradeInPayoff\": 0,\n    \"tenorMonths\": 72,\n    \"gapInsuranceAmount\": 0,\n    \"warrantyAmount\": 0,\n    \"dealerMarkupRate\": 2\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "2. Submit draft",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status SUBMITTED', () => pm.expect(pm.response.json().status).to.eql('SUBMITTED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/submit"
+          }
+        },
+        {
+          "name": "3. Inspect decision",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test('Application status STIPULATIONS_PENDING', () => pm.expect(data.status).to.eql('STIPULATIONS_PENDING'));",
+                  "  pm.test('Decision DECIDED_APPROVED', () => pm.expect(data.snapshot && data.snapshot.decisionStatus).to.eql('DECIDED_APPROVED'));",
+                  "  pm.test('Simulated score 735', () => pm.expect(data.snapshot && data.snapshot.creditScore).to.eql(735));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "description": "Decision processing is asynchronous. If the application is still SUBMITTED or IN_REVIEW, wait and resend.",
+            "method": "GET",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}"
+          }
+        },
+        {
+          "name": "Verify PROOF_OF_FULL_COVERAGE_INSURANCE",
+          "request": {
+            "description": "Verify only after the decision has been applied. This implementation permits verification without uploading a document.",
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/stipulations/PROOF_OF_FULL_COVERAGE_INSURANCE/verify?underwriterId=UW-TEST"
+          }
+        },
+        {
+          "name": "Wait for contract generated",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status CONTRACT_GENERATED', () => pm.expect(pm.response.json().status).to.eql('CONTRACT_GENERATED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "description": "Events are asynchronous. If still in an earlier state, wait and resend this request.",
+            "method": "GET",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}"
+          }
+        },
+        {
+          "name": "Sign primary",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status CONTRACT_SIGNED', () => pm.expect(pm.response.json().status).to.eql('CONTRACT_SIGNED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/sign",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"signerRole\": \"PRIMARY\",\n  \"signerName\": \"Test Customer\",\n  \"ipAddress\": \"127.0.0.1\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Request funding",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status FUNDING_PENDING', () => pm.expect(pm.response.json().status).to.eql('FUNDING_PENDING'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/request-funding"
+          }
+        },
+        {
+          "name": "Wait for funded",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status FUNDED', () => pm.expect(pm.response.json().status).to.eql('FUNDED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "description": "Events are asynchronous. If still in an earlier state, wait and resend this request.",
+            "method": "GET",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Approval - near prime with income stipulation",
+      "description": "Run requests in order for this scenario only. Inspect decision expects STIPULATIONS_PENDING; wait and retry if asynchronous processing is incomplete. Creating another draft replaces the shared applicationId.",
+      "item": [
+        {
+          "name": "1. Create draft",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('applicationId');",
+                  "pm.collectionVariables.set('vehicleYear', String(new Date().getFullYear()));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Draft created', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('applicationId', pm.response.json().applicationId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dealerId\": \"DEALER-PLATINUM\",\n  \"primaryApplicant\": {\n    \"firstName\": \"Test\",\n    \"lastName\": \"Customer\",\n    \"dateOfBirth\": \"1990-01-01\",\n    \"taxId\": \"111-22-0024\",\n    \"email\": \"test@example.com\",\n    \"phoneNumber\": \"555-0100\",\n    \"monthlyGrossIncome\": 10000,\n    \"monthlyHousingExpense\": 1000,\n    \"employerName\": \"Example Inc\",\n    \"employmentDurationMonths\": 48\n  },\n  \"vehicle\": {\n    \"vin\": \"1HGCM82633A000001\",\n    \"make\": \"Honda\",\n    \"model\": \"Accord\",\n    \"year\": {{vehicleYear}},\n    \"trim\": \"EX\",\n    \"mileage\": 0,\n    \"condition\": \"NEW\",\n    \"purchasePrice\": 30000\n  },\n  \"dealStructure\": {\n    \"requestedLoanAmount\": 25000,\n    \"downPayment\": 5000,\n    \"tradeInAllowance\": 0,\n    \"tradeInPayoff\": 0,\n    \"tenorMonths\": 72,\n    \"gapInsuranceAmount\": 0,\n    \"warrantyAmount\": 0,\n    \"dealerMarkupRate\": 2\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "2. Submit draft",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status SUBMITTED', () => pm.expect(pm.response.json().status).to.eql('SUBMITTED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/submit"
+          }
+        },
+        {
+          "name": "3. Inspect decision",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test('Application status STIPULATIONS_PENDING', () => pm.expect(data.status).to.eql('STIPULATIONS_PENDING'));",
+                  "  pm.test('Decision DECIDED_APPROVED', () => pm.expect(data.snapshot && data.snapshot.decisionStatus).to.eql('DECIDED_APPROVED'));",
+                  "  pm.test('Simulated score 669', () => pm.expect(data.snapshot && data.snapshot.creditScore).to.eql(669));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "description": "Decision processing is asynchronous. If the application is still SUBMITTED or IN_REVIEW, wait and resend.",
+            "method": "GET",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}"
+          }
+        },
+        {
+          "name": "Verify PROOF_OF_INCOME_RECENT_PAYSTUB",
+          "request": {
+            "description": "Verify only after the decision has been applied. This implementation permits verification without uploading a document.",
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/stipulations/PROOF_OF_INCOME_RECENT_PAYSTUB/verify?underwriterId=UW-TEST"
+          }
+        },
+        {
+          "name": "Verify PROOF_OF_FULL_COVERAGE_INSURANCE",
+          "request": {
+            "description": "Verify only after the decision has been applied. This implementation permits verification without uploading a document.",
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/stipulations/PROOF_OF_FULL_COVERAGE_INSURANCE/verify?underwriterId=UW-TEST"
+          }
+        },
+        {
+          "name": "Wait for contract generated",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status CONTRACT_GENERATED', () => pm.expect(pm.response.json().status).to.eql('CONTRACT_GENERATED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "description": "Events are asynchronous. If still in an earlier state, wait and resend this request.",
+            "method": "GET",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}"
+          }
+        },
+        {
+          "name": "Sign primary",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status CONTRACT_SIGNED', () => pm.expect(pm.response.json().status).to.eql('CONTRACT_SIGNED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/sign",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"signerRole\": \"PRIMARY\",\n  \"signerName\": \"Test Customer\",\n  \"ipAddress\": \"127.0.0.1\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Request funding",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status FUNDING_PENDING', () => pm.expect(pm.response.json().status).to.eql('FUNDING_PENDING'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/request-funding"
+          }
+        },
+        {
+          "name": "Wait for funded",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status FUNDED', () => pm.expect(pm.response.json().status).to.eql('FUNDED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "description": "Events are asynchronous. If still in an earlier state, wait and resend this request.",
+            "method": "GET",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Approval - joint applicants",
+      "description": "Run requests in order for this scenario only. Inspect decision expects STIPULATIONS_PENDING; wait and retry if asynchronous processing is incomplete. Creating another draft replaces the shared applicationId.",
+      "item": [
+        {
+          "name": "1. Create draft",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('applicationId');",
+                  "pm.collectionVariables.set('vehicleYear', String(new Date().getFullYear()));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Draft created', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('applicationId', pm.response.json().applicationId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dealerId\": \"DEALER-PLATINUM\",\n  \"primaryApplicant\": {\n    \"firstName\": \"Test\",\n    \"lastName\": \"Customer\",\n    \"dateOfBirth\": \"1990-01-01\",\n    \"taxId\": \"111-22-0000\",\n    \"email\": \"test@example.com\",\n    \"phoneNumber\": \"555-0100\",\n    \"monthlyGrossIncome\": 10000,\n    \"monthlyHousingExpense\": 1000,\n    \"employerName\": \"Example Inc\",\n    \"employmentDurationMonths\": 48\n  },\n  \"coApplicant\": {\n    \"firstName\": \"Second\",\n    \"lastName\": \"Customer\",\n    \"dateOfBirth\": \"1990-01-01\",\n    \"taxId\": \"111-22-0070\",\n    \"email\": \"second@example.com\",\n    \"phoneNumber\": \"555-0100\",\n    \"monthlyGrossIncome\": 10000,\n    \"monthlyHousingExpense\": 1000,\n    \"employerName\": \"Example Inc\",\n    \"employmentDurationMonths\": 48\n  },\n  \"vehicle\": {\n    \"vin\": \"1HGCM82633A000001\",\n    \"make\": \"Honda\",\n    \"model\": \"Accord\",\n    \"year\": {{vehicleYear}},\n    \"trim\": \"EX\",\n    \"mileage\": 0,\n    \"condition\": \"NEW\",\n    \"purchasePrice\": 30000\n  },\n  \"dealStructure\": {\n    \"requestedLoanAmount\": 25000,\n    \"downPayment\": 5000,\n    \"tradeInAllowance\": 0,\n    \"tradeInPayoff\": 0,\n    \"tenorMonths\": 72,\n    \"gapInsuranceAmount\": 0,\n    \"warrantyAmount\": 0,\n    \"dealerMarkupRate\": 2\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "2. Submit draft",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status SUBMITTED', () => pm.expect(pm.response.json().status).to.eql('SUBMITTED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/submit"
+          }
+        },
+        {
+          "name": "3. Inspect decision",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test('Application status STIPULATIONS_PENDING', () => pm.expect(data.status).to.eql('STIPULATIONS_PENDING'));",
+                  "  pm.test('Decision DECIDED_APPROVED', () => pm.expect(data.snapshot && data.snapshot.decisionStatus).to.eql('DECIDED_APPROVED'));",
+                  "  pm.test('Simulated score 767', () => pm.expect(data.snapshot && data.snapshot.creditScore).to.eql(767));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "description": "Decision processing is asynchronous. If the application is still SUBMITTED or IN_REVIEW, wait and resend.",
+            "method": "GET",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}"
+          }
+        },
+        {
+          "name": "Verify PROOF_OF_FULL_COVERAGE_INSURANCE",
+          "request": {
+            "description": "Verify only after the decision has been applied. This implementation permits verification without uploading a document.",
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/stipulations/PROOF_OF_FULL_COVERAGE_INSURANCE/verify?underwriterId=UW-TEST"
+          }
+        },
+        {
+          "name": "Wait for contract generated",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status CONTRACT_GENERATED', () => pm.expect(pm.response.json().status).to.eql('CONTRACT_GENERATED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "description": "Events are asynchronous. If still in an earlier state, wait and resend this request.",
+            "method": "GET",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}"
+          }
+        },
+        {
+          "name": "Sign primary",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status PARTIALLY_SIGNED', () => pm.expect(pm.response.json().status).to.eql('PARTIALLY_SIGNED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/sign",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"signerRole\": \"PRIMARY\",\n  \"signerName\": \"Test Customer\",\n  \"ipAddress\": \"127.0.0.1\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Sign co-applicant",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status CONTRACT_SIGNED', () => pm.expect(pm.response.json().status).to.eql('CONTRACT_SIGNED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/sign",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"signerRole\": \"CO_APPLICANT\",\n  \"signerName\": \"Second Customer\",\n  \"ipAddress\": \"127.0.0.1\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Request funding",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status FUNDING_PENDING', () => pm.expect(pm.response.json().status).to.eql('FUNDING_PENDING'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/request-funding"
+          }
+        },
+        {
+          "name": "Wait for funded",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status FUNDED', () => pm.expect(pm.response.json().status).to.eql('FUNDED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "description": "Events are asynchronous. If still in an earlier state, wait and resend this request.",
+            "method": "GET",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 Decline - credit below minimum",
+      "description": "Run requests in order for this scenario only. Inspect decision expects DECIDED_DECLINED; wait and retry if asynchronous processing is incomplete. Creating another draft replaces the shared applicationId.",
+      "item": [
+        {
+          "name": "1. Create draft",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('applicationId');",
+                  "pm.collectionVariables.set('vehicleYear', String(new Date().getFullYear()));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Draft created', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('applicationId', pm.response.json().applicationId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dealerId\": \"DEALER-PLATINUM\",\n  \"primaryApplicant\": {\n    \"firstName\": \"Test\",\n    \"lastName\": \"Customer\",\n    \"dateOfBirth\": \"1990-01-01\",\n    \"taxId\": \"111-22-0050\",\n    \"email\": \"test@example.com\",\n    \"phoneNumber\": \"555-0100\",\n    \"monthlyGrossIncome\": 10000,\n    \"monthlyHousingExpense\": 1000,\n    \"employerName\": \"Example Inc\",\n    \"employmentDurationMonths\": 48\n  },\n  \"vehicle\": {\n    \"vin\": \"1HGCM82633A000001\",\n    \"make\": \"Honda\",\n    \"model\": \"Accord\",\n    \"year\": {{vehicleYear}},\n    \"trim\": \"EX\",\n    \"mileage\": 0,\n    \"condition\": \"NEW\",\n    \"purchasePrice\": 30000\n  },\n  \"dealStructure\": {\n    \"requestedLoanAmount\": 25000,\n    \"downPayment\": 5000,\n    \"tradeInAllowance\": 0,\n    \"tradeInPayoff\": 0,\n    \"tenorMonths\": 72,\n    \"gapInsuranceAmount\": 0,\n    \"warrantyAmount\": 0,\n    \"dealerMarkupRate\": 2\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "2. Submit draft",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status SUBMITTED', () => pm.expect(pm.response.json().status).to.eql('SUBMITTED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/submit"
+          }
+        },
+        {
+          "name": "3. Inspect decision",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test('Application status DECIDED_DECLINED', () => pm.expect(data.status).to.eql('DECIDED_DECLINED'));",
+                  "  pm.test('Decision DECIDED_DECLINED', () => pm.expect(data.snapshot && data.snapshot.decisionStatus).to.eql('DECIDED_DECLINED'));",
+                  "  pm.test('Simulated score 580', () => pm.expect(data.snapshot && data.snapshot.creditScore).to.eql(580));",
+                  "  pm.test('Decision reason CREDIT_SCORE_BELOW_MINIMUM', () => pm.expect((data.snapshot && data.snapshot.adverseActionReasons || []).some(x => x.startsWith('CREDIT_SCORE_BELOW_MINIMUM'))).to.eql(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "description": "Decision processing is asynchronous. If the application is still SUBMITTED or IN_REVIEW, wait and resend.",
+            "method": "GET",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 Decline - bankruptcy",
+      "description": "Run requests in order for this scenario only. Inspect decision expects DECIDED_DECLINED; wait and retry if asynchronous processing is incomplete. Creating another draft replaces the shared applicationId.",
+      "item": [
+        {
+          "name": "1. Create draft",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('applicationId');",
+                  "pm.collectionVariables.set('vehicleYear', String(new Date().getFullYear()));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Draft created', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('applicationId', pm.response.json().applicationId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dealerId\": \"DEALER-PLATINUM\",\n  \"primaryApplicant\": {\n    \"firstName\": \"Test\",\n    \"lastName\": \"Customer\",\n    \"dateOfBirth\": \"1990-01-01\",\n    \"taxId\": \"111-22-0042\",\n    \"email\": \"test@example.com\",\n    \"phoneNumber\": \"555-0100\",\n    \"monthlyGrossIncome\": 10000,\n    \"monthlyHousingExpense\": 1000,\n    \"employerName\": \"Example Inc\",\n    \"employmentDurationMonths\": 48\n  },\n  \"vehicle\": {\n    \"vin\": \"1HGCM82633A000001\",\n    \"make\": \"Honda\",\n    \"model\": \"Accord\",\n    \"year\": {{vehicleYear}},\n    \"trim\": \"EX\",\n    \"mileage\": 0,\n    \"condition\": \"NEW\",\n    \"purchasePrice\": 30000\n  },\n  \"dealStructure\": {\n    \"requestedLoanAmount\": 25000,\n    \"downPayment\": 5000,\n    \"tradeInAllowance\": 0,\n    \"tradeInPayoff\": 0,\n    \"tenorMonths\": 72,\n    \"gapInsuranceAmount\": 0,\n    \"warrantyAmount\": 0,\n    \"dealerMarkupRate\": 2\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "2. Submit draft",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status SUBMITTED', () => pm.expect(pm.response.json().status).to.eql('SUBMITTED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/submit"
+          }
+        },
+        {
+          "name": "3. Inspect decision",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test('Application status DECIDED_DECLINED', () => pm.expect(data.status).to.eql('DECIDED_DECLINED'));",
+                  "  pm.test('Decision DECIDED_DECLINED', () => pm.expect(data.snapshot && data.snapshot.decisionStatus).to.eql('DECIDED_DECLINED'));",
+                  "  pm.test('Simulated score 609', () => pm.expect(data.snapshot && data.snapshot.creditScore).to.eql(609));",
+                  "  pm.test('Decision reason BANKRUPTCY_DISQUALIFICATION', () => pm.expect((data.snapshot && data.snapshot.adverseActionReasons || []).some(x => x.startsWith('BANKRUPTCY_DISQUALIFICATION'))).to.eql(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "description": "Decision processing is asynchronous. If the application is still SUBMITTED or IN_REVIEW, wait and resend.",
+            "method": "GET",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 Decline - excessive DTI",
+      "description": "Run requests in order for this scenario only. Inspect decision expects DECIDED_DECLINED; wait and retry if asynchronous processing is incomplete. Creating another draft replaces the shared applicationId.",
+      "item": [
+        {
+          "name": "1. Create draft",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('applicationId');",
+                  "pm.collectionVariables.set('vehicleYear', String(new Date().getFullYear()));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Draft created', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('applicationId', pm.response.json().applicationId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dealerId\": \"DEALER-PLATINUM\",\n  \"primaryApplicant\": {\n    \"firstName\": \"Test\",\n    \"lastName\": \"Customer\",\n    \"dateOfBirth\": \"1990-01-01\",\n    \"taxId\": \"111-22-0000\",\n    \"email\": \"test@example.com\",\n    \"phoneNumber\": \"555-0100\",\n    \"monthlyGrossIncome\": 3000,\n    \"monthlyHousingExpense\": 1800,\n    \"employerName\": \"Example Inc\",\n    \"employmentDurationMonths\": 48\n  },\n  \"vehicle\": {\n    \"vin\": \"1HGCM82633A000001\",\n    \"make\": \"Honda\",\n    \"model\": \"Accord\",\n    \"year\": {{vehicleYear}},\n    \"trim\": \"EX\",\n    \"mileage\": 0,\n    \"condition\": \"NEW\",\n    \"purchasePrice\": 30000\n  },\n  \"dealStructure\": {\n    \"requestedLoanAmount\": 25000,\n    \"downPayment\": 5000,\n    \"tradeInAllowance\": 0,\n    \"tradeInPayoff\": 0,\n    \"tenorMonths\": 72,\n    \"gapInsuranceAmount\": 0,\n    \"warrantyAmount\": 0,\n    \"dealerMarkupRate\": 2\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "2. Submit draft",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status SUBMITTED', () => pm.expect(pm.response.json().status).to.eql('SUBMITTED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/submit"
+          }
+        },
+        {
+          "name": "3. Inspect decision",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test('Application status DECIDED_DECLINED', () => pm.expect(data.status).to.eql('DECIDED_DECLINED'));",
+                  "  pm.test('Decision DECIDED_DECLINED', () => pm.expect(data.snapshot && data.snapshot.decisionStatus).to.eql('DECIDED_DECLINED'));",
+                  "  pm.test('Simulated score 735', () => pm.expect(data.snapshot && data.snapshot.creditScore).to.eql(735));",
+                  "  pm.test('Decision reason EXCESSIVE_DTI', () => pm.expect((data.snapshot && data.snapshot.adverseActionReasons || []).some(x => x.startsWith('EXCESSIVE_DTI'))).to.eql(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "description": "Decision processing is asynchronous. If the application is still SUBMITTED or IN_REVIEW, wait and resend.",
+            "method": "GET",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 Decline - excessive LTV",
+      "description": "Run requests in order for this scenario only. Inspect decision expects DECIDED_DECLINED; wait and retry if asynchronous processing is incomplete. Creating another draft replaces the shared applicationId.",
+      "item": [
+        {
+          "name": "1. Create draft",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('applicationId');",
+                  "pm.collectionVariables.set('vehicleYear', String(new Date().getFullYear()));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Draft created', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('applicationId', pm.response.json().applicationId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dealerId\": \"DEALER-PLATINUM\",\n  \"primaryApplicant\": {\n    \"firstName\": \"Test\",\n    \"lastName\": \"Customer\",\n    \"dateOfBirth\": \"1990-01-01\",\n    \"taxId\": \"111-22-0000\",\n    \"email\": \"test@example.com\",\n    \"phoneNumber\": \"555-0100\",\n    \"monthlyGrossIncome\": 10000,\n    \"monthlyHousingExpense\": 1000,\n    \"employerName\": \"Example Inc\",\n    \"employmentDurationMonths\": 48\n  },\n  \"vehicle\": {\n    \"vin\": \"1HGCM82633A000001\",\n    \"make\": \"Honda\",\n    \"model\": \"Accord\",\n    \"year\": {{vehicleYear}},\n    \"trim\": \"EX\",\n    \"mileage\": 0,\n    \"condition\": \"NEW\",\n    \"purchasePrice\": 30000\n  },\n  \"dealStructure\": {\n    \"requestedLoanAmount\": 42000,\n    \"downPayment\": 0,\n    \"tradeInAllowance\": 0,\n    \"tradeInPayoff\": 0,\n    \"tenorMonths\": 72,\n    \"gapInsuranceAmount\": 0,\n    \"warrantyAmount\": 0,\n    \"dealerMarkupRate\": 2\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "2. Submit draft",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status SUBMITTED', () => pm.expect(pm.response.json().status).to.eql('SUBMITTED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/submit"
+          }
+        },
+        {
+          "name": "3. Inspect decision",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test('Application status DECIDED_DECLINED', () => pm.expect(data.status).to.eql('DECIDED_DECLINED'));",
+                  "  pm.test('Decision DECIDED_DECLINED', () => pm.expect(data.snapshot && data.snapshot.decisionStatus).to.eql('DECIDED_DECLINED'));",
+                  "  pm.test('Simulated score 735', () => pm.expect(data.snapshot && data.snapshot.creditScore).to.eql(735));",
+                  "  pm.test('Decision reason EXCESSIVE_LTV', () => pm.expect((data.snapshot && data.snapshot.adverseActionReasons || []).some(x => x.startsWith('EXCESSIVE_LTV'))).to.eql(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "description": "Decision processing is asynchronous. If the application is still SUBMITTED or IN_REVIEW, wait and resend.",
+            "method": "GET",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 Decline - excess negative equity",
+      "description": "Run requests in order for this scenario only. Inspect decision expects DECIDED_DECLINED; wait and retry if asynchronous processing is incomplete. Creating another draft replaces the shared applicationId.",
+      "item": [
+        {
+          "name": "1. Create draft",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('applicationId');",
+                  "pm.collectionVariables.set('vehicleYear', String(new Date().getFullYear()));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Draft created', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('applicationId', pm.response.json().applicationId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dealerId\": \"DEALER-PLATINUM\",\n  \"primaryApplicant\": {\n    \"firstName\": \"Test\",\n    \"lastName\": \"Customer\",\n    \"dateOfBirth\": \"1990-01-01\",\n    \"taxId\": \"111-22-0000\",\n    \"email\": \"test@example.com\",\n    \"phoneNumber\": \"555-0100\",\n    \"monthlyGrossIncome\": 10000,\n    \"monthlyHousingExpense\": 1000,\n    \"employerName\": \"Example Inc\",\n    \"employmentDurationMonths\": 48\n  },\n  \"vehicle\": {\n    \"vin\": \"1HGCM82633A000001\",\n    \"make\": \"Honda\",\n    \"model\": \"Accord\",\n    \"year\": {{vehicleYear}},\n    \"trim\": \"EX\",\n    \"mileage\": 0,\n    \"condition\": \"NEW\",\n    \"purchasePrice\": 30000\n  },\n  \"dealStructure\": {\n    \"requestedLoanAmount\": 25000,\n    \"downPayment\": 5000,\n    \"tradeInAllowance\": 0,\n    \"tradeInPayoff\": 7000,\n    \"tenorMonths\": 72,\n    \"gapInsuranceAmount\": 0,\n    \"warrantyAmount\": 0,\n    \"dealerMarkupRate\": 2\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "2. Submit draft",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status SUBMITTED', () => pm.expect(pm.response.json().status).to.eql('SUBMITTED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/submit"
+          }
+        },
+        {
+          "name": "3. Inspect decision",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test('Application status DECIDED_DECLINED', () => pm.expect(data.status).to.eql('DECIDED_DECLINED'));",
+                  "  pm.test('Decision DECIDED_DECLINED', () => pm.expect(data.snapshot && data.snapshot.decisionStatus).to.eql('DECIDED_DECLINED'));",
+                  "  pm.test('Simulated score 735', () => pm.expect(data.snapshot && data.snapshot.creditScore).to.eql(735));",
+                  "  pm.test('Decision reason EXCESSIVE_NEGATIVE_EQUITY', () => pm.expect((data.snapshot && data.snapshot.adverseActionReasons || []).some(x => x.startsWith('EXCESSIVE_NEGATIVE_EQUITY'))).to.eql(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "description": "Decision processing is asynchronous. If the application is still SUBMITTED or IN_REVIEW, wait and resend.",
+            "method": "GET",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 Decline - excessive vehicle mileage",
+      "description": "Run requests in order for this scenario only. Inspect decision expects DECIDED_DECLINED; wait and retry if asynchronous processing is incomplete. Creating another draft replaces the shared applicationId.",
+      "item": [
+        {
+          "name": "1. Create draft",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('applicationId');",
+                  "pm.collectionVariables.set('vehicleYear', String(new Date().getFullYear()));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Draft created', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('applicationId', pm.response.json().applicationId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dealerId\": \"DEALER-PLATINUM\",\n  \"primaryApplicant\": {\n    \"firstName\": \"Test\",\n    \"lastName\": \"Customer\",\n    \"dateOfBirth\": \"1990-01-01\",\n    \"taxId\": \"111-22-0000\",\n    \"email\": \"test@example.com\",\n    \"phoneNumber\": \"555-0100\",\n    \"monthlyGrossIncome\": 10000,\n    \"monthlyHousingExpense\": 1000,\n    \"employerName\": \"Example Inc\",\n    \"employmentDurationMonths\": 48\n  },\n  \"vehicle\": {\n    \"vin\": \"1HGCM82633A000001\",\n    \"make\": \"Honda\",\n    \"model\": \"Accord\",\n    \"year\": {{vehicleYear}},\n    \"trim\": \"EX\",\n    \"mileage\": 130000,\n    \"condition\": \"NEW\",\n    \"purchasePrice\": 30000\n  },\n  \"dealStructure\": {\n    \"requestedLoanAmount\": 25000,\n    \"downPayment\": 5000,\n    \"tradeInAllowance\": 0,\n    \"tradeInPayoff\": 0,\n    \"tenorMonths\": 72,\n    \"gapInsuranceAmount\": 0,\n    \"warrantyAmount\": 0,\n    \"dealerMarkupRate\": 2\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "2. Submit draft",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status SUBMITTED', () => pm.expect(pm.response.json().status).to.eql('SUBMITTED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/submit"
+          }
+        },
+        {
+          "name": "3. Inspect decision",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test('Application status DECIDED_DECLINED', () => pm.expect(data.status).to.eql('DECIDED_DECLINED'));",
+                  "  pm.test('Decision DECIDED_DECLINED', () => pm.expect(data.snapshot && data.snapshot.decisionStatus).to.eql('DECIDED_DECLINED'));",
+                  "  pm.test('Simulated score 735', () => pm.expect(data.snapshot && data.snapshot.creditScore).to.eql(735));",
+                  "  pm.test('Decision reason EXCESSIVE_MILEAGE', () => pm.expect((data.snapshot && data.snapshot.adverseActionReasons || []).some(x => x.startsWith('EXCESSIVE_MILEAGE'))).to.eql(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "description": "Decision processing is asynchronous. If the application is still SUBMITTED or IN_REVIEW, wait and resend.",
+            "method": "GET",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 Decline - compliance deceased tax ID",
+      "description": "Run requests in order for this scenario only. Inspect decision expects DECIDED_DECLINED; wait and retry if asynchronous processing is incomplete. Creating another draft replaces the shared applicationId.",
+      "item": [
+        {
+          "name": "1. Create draft",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('applicationId');",
+                  "pm.collectionVariables.set('vehicleYear', String(new Date().getFullYear()));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Draft created', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('applicationId', pm.response.json().applicationId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dealerId\": \"DEALER-PLATINUM\",\n  \"primaryApplicant\": {\n    \"firstName\": \"Test\",\n    \"lastName\": \"Customer\",\n    \"dateOfBirth\": \"1990-01-01\",\n    \"taxId\": \"999-99-9999\",\n    \"email\": \"test@example.com\",\n    \"phoneNumber\": \"555-0100\",\n    \"monthlyGrossIncome\": 10000,\n    \"monthlyHousingExpense\": 1000,\n    \"employerName\": \"Example Inc\",\n    \"employmentDurationMonths\": 48\n  },\n  \"vehicle\": {\n    \"vin\": \"1HGCM82633A000001\",\n    \"make\": \"Honda\",\n    \"model\": \"Accord\",\n    \"year\": {{vehicleYear}},\n    \"trim\": \"EX\",\n    \"mileage\": 0,\n    \"condition\": \"NEW\",\n    \"purchasePrice\": 30000\n  },\n  \"dealStructure\": {\n    \"requestedLoanAmount\": 25000,\n    \"downPayment\": 5000,\n    \"tradeInAllowance\": 0,\n    \"tradeInPayoff\": 0,\n    \"tenorMonths\": 72,\n    \"gapInsuranceAmount\": 0,\n    \"warrantyAmount\": 0,\n    \"dealerMarkupRate\": 2\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "2. Submit draft",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status SUBMITTED', () => pm.expect(pm.response.json().status).to.eql('SUBMITTED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/submit"
+          }
+        },
+        {
+          "name": "3. Inspect decision",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test('Application status DECIDED_DECLINED', () => pm.expect(data.status).to.eql('DECIDED_DECLINED'));",
+                  "  pm.test('Decision DECIDED_DECLINED', () => pm.expect(data.snapshot && data.snapshot.decisionStatus).to.eql('DECIDED_DECLINED'));",
+                  "  pm.test('Decision reason RED_FLAG_DECEASED_SSN', () => pm.expect((data.snapshot && data.snapshot.adverseActionReasons || []).some(x => x.startsWith('RED_FLAG_DECEASED_SSN'))).to.eql(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "description": "Decision processing is asynchronous. If the application is still SUBMITTED or IN_REVIEW, wait and resend.",
+            "method": "GET",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 Counteroffer - accept",
+      "description": "Run requests in order for this scenario only. Inspect decision expects DECIDED_COUNTER_OFFER; wait and retry if asynchronous processing is incomplete. Creating another draft replaces the shared applicationId.",
+      "item": [
+        {
+          "name": "1. Create draft",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('applicationId');",
+                  "pm.collectionVariables.set('vehicleYear', String(new Date().getFullYear()));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Draft created', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('applicationId', pm.response.json().applicationId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dealerId\": \"DEALER-PLATINUM\",\n  \"primaryApplicant\": {\n    \"firstName\": \"Test\",\n    \"lastName\": \"Customer\",\n    \"dateOfBirth\": \"1990-01-01\",\n    \"taxId\": \"111-22-0000\",\n    \"email\": \"test@example.com\",\n    \"phoneNumber\": \"555-0100\",\n    \"monthlyGrossIncome\": 10000,\n    \"monthlyHousingExpense\": 1000,\n    \"employerName\": \"Example Inc\",\n    \"employmentDurationMonths\": 48\n  },\n  \"vehicle\": {\n    \"vin\": \"1HGCM82633A000001\",\n    \"make\": \"Honda\",\n    \"model\": \"Accord\",\n    \"year\": {{vehicleYear}},\n    \"trim\": \"EX\",\n    \"mileage\": 0,\n    \"condition\": \"NEW\",\n    \"purchasePrice\": 30000\n  },\n  \"dealStructure\": {\n    \"requestedLoanAmount\": 35000,\n    \"downPayment\": 0,\n    \"tradeInAllowance\": 0,\n    \"tradeInPayoff\": 0,\n    \"tenorMonths\": 72,\n    \"gapInsuranceAmount\": 0,\n    \"warrantyAmount\": 0,\n    \"dealerMarkupRate\": 2\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "2. Submit draft",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status SUBMITTED', () => pm.expect(pm.response.json().status).to.eql('SUBMITTED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/submit"
+          }
+        },
+        {
+          "name": "3. Inspect decision",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test('Application status DECIDED_COUNTER_OFFER', () => pm.expect(data.status).to.eql('DECIDED_COUNTER_OFFER'));",
+                  "  pm.test('Decision DECIDED_COUNTER_OFFER', () => pm.expect(data.snapshot && data.snapshot.decisionStatus).to.eql('DECIDED_COUNTER_OFFER'));",
+                  "  pm.test('Simulated score 735', () => pm.expect(data.snapshot && data.snapshot.creditScore).to.eql(735));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "description": "Decision processing is asynchronous. If the application is still SUBMITTED or IN_REVIEW, wait and resend.",
+            "method": "GET",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}"
+          }
+        },
+        {
+          "name": "4. Accept counteroffer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status STIPULATIONS_PENDING', () => pm.expect(pm.response.json().status).to.eql('STIPULATIONS_PENDING'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/counter-offer/accept",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"acceptedBy\": \"TEST-DEALER\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Verify PROOF_OF_DOWN_PAYMENT_FUNDS",
+          "request": {
+            "description": "Verify only after the decision has been applied. This implementation permits verification without uploading a document.",
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/stipulations/PROOF_OF_DOWN_PAYMENT_FUNDS/verify?underwriterId=UW-TEST"
+          }
+        },
+        {
+          "name": "Verify PROOF_OF_FULL_COVERAGE_INSURANCE",
+          "request": {
+            "description": "Verify only after the decision has been applied. This implementation permits verification without uploading a document.",
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/stipulations/PROOF_OF_FULL_COVERAGE_INSURANCE/verify?underwriterId=UW-TEST"
+          }
+        },
+        {
+          "name": "Wait for contract generated",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status CONTRACT_GENERATED', () => pm.expect(pm.response.json().status).to.eql('CONTRACT_GENERATED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "description": "Events are asynchronous. If still in an earlier state, wait and resend this request.",
+            "method": "GET",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}"
+          }
+        },
+        {
+          "name": "Sign primary",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status CONTRACT_SIGNED', () => pm.expect(pm.response.json().status).to.eql('CONTRACT_SIGNED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/sign",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"signerRole\": \"PRIMARY\",\n  \"signerName\": \"Test Customer\",\n  \"ipAddress\": \"127.0.0.1\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Request funding",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status FUNDING_PENDING', () => pm.expect(pm.response.json().status).to.eql('FUNDING_PENDING'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/request-funding"
+          }
+        },
+        {
+          "name": "Wait for funded",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status FUNDED', () => pm.expect(pm.response.json().status).to.eql('FUNDED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "description": "Events are asynchronous. If still in an earlier state, wait and resend this request.",
+            "method": "GET",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 Counteroffer - reject",
+      "description": "Run requests in order for this scenario only. Inspect decision expects DECIDED_COUNTER_OFFER; wait and retry if asynchronous processing is incomplete. Creating another draft replaces the shared applicationId.",
+      "item": [
+        {
+          "name": "1. Create draft",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('applicationId');",
+                  "pm.collectionVariables.set('vehicleYear', String(new Date().getFullYear()));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Draft created', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('applicationId', pm.response.json().applicationId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dealerId\": \"DEALER-PLATINUM\",\n  \"primaryApplicant\": {\n    \"firstName\": \"Test\",\n    \"lastName\": \"Customer\",\n    \"dateOfBirth\": \"1990-01-01\",\n    \"taxId\": \"111-22-0000\",\n    \"email\": \"test@example.com\",\n    \"phoneNumber\": \"555-0100\",\n    \"monthlyGrossIncome\": 10000,\n    \"monthlyHousingExpense\": 1000,\n    \"employerName\": \"Example Inc\",\n    \"employmentDurationMonths\": 48\n  },\n  \"vehicle\": {\n    \"vin\": \"1HGCM82633A000001\",\n    \"make\": \"Honda\",\n    \"model\": \"Accord\",\n    \"year\": {{vehicleYear}},\n    \"trim\": \"EX\",\n    \"mileage\": 0,\n    \"condition\": \"NEW\",\n    \"purchasePrice\": 30000\n  },\n  \"dealStructure\": {\n    \"requestedLoanAmount\": 35000,\n    \"downPayment\": 0,\n    \"tradeInAllowance\": 0,\n    \"tradeInPayoff\": 0,\n    \"tenorMonths\": 72,\n    \"gapInsuranceAmount\": 0,\n    \"warrantyAmount\": 0,\n    \"dealerMarkupRate\": 2\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "2. Submit draft",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status SUBMITTED', () => pm.expect(pm.response.json().status).to.eql('SUBMITTED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/submit"
+          }
+        },
+        {
+          "name": "3. Inspect decision",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test('Application status DECIDED_COUNTER_OFFER', () => pm.expect(data.status).to.eql('DECIDED_COUNTER_OFFER'));",
+                  "  pm.test('Decision DECIDED_COUNTER_OFFER', () => pm.expect(data.snapshot && data.snapshot.decisionStatus).to.eql('DECIDED_COUNTER_OFFER'));",
+                  "  pm.test('Simulated score 735', () => pm.expect(data.snapshot && data.snapshot.creditScore).to.eql(735));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "description": "Decision processing is asynchronous. If the application is still SUBMITTED or IN_REVIEW, wait and resend.",
+            "method": "GET",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}"
+          }
+        },
+        {
+          "name": "4. Reject counteroffer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status DECIDED_DECLINED', () => pm.expect(pm.response.json().status).to.eql('DECIDED_DECLINED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/counter-offer/reject",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Synthetic test rejection\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 Manual review - approve exception",
+      "description": "Run requests in order for this scenario only. Inspect decision expects PENDING_MANUAL_REVIEW; wait and retry if asynchronous processing is incomplete. Creating another draft replaces the shared applicationId.",
+      "item": [
+        {
+          "name": "1. Create draft",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('applicationId');",
+                  "pm.collectionVariables.set('vehicleYear', String(new Date().getFullYear()));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Draft created', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('applicationId', pm.response.json().applicationId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dealerId\": \"DEALER-PLATINUM\",\n  \"primaryApplicant\": {\n    \"firstName\": \"Test\",\n    \"lastName\": \"Customer\",\n    \"dateOfBirth\": \"1990-01-01\",\n    \"taxId\": \"111-22-0020\",\n    \"email\": \"test@example.com\",\n    \"phoneNumber\": \"555-0100\",\n    \"monthlyGrossIncome\": 10000,\n    \"monthlyHousingExpense\": 1000,\n    \"employerName\": \"Example Inc\",\n    \"employmentDurationMonths\": 48\n  },\n  \"vehicle\": {\n    \"vin\": \"1HGCM82633A000001\",\n    \"make\": \"Honda\",\n    \"model\": \"Accord\",\n    \"year\": {{vehicleYear}},\n    \"trim\": \"EX\",\n    \"mileage\": 0,\n    \"condition\": \"NEW\",\n    \"purchasePrice\": 30000\n  },\n  \"dealStructure\": {\n    \"requestedLoanAmount\": 25000,\n    \"downPayment\": 5000,\n    \"tradeInAllowance\": 0,\n    \"tradeInPayoff\": 0,\n    \"tenorMonths\": 72,\n    \"gapInsuranceAmount\": 0,\n    \"warrantyAmount\": 0,\n    \"dealerMarkupRate\": 2\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "2. Submit draft",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status SUBMITTED', () => pm.expect(pm.response.json().status).to.eql('SUBMITTED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/submit"
+          }
+        },
+        {
+          "name": "3. Inspect decision",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test('Application status PENDING_MANUAL_REVIEW', () => pm.expect(data.status).to.eql('PENDING_MANUAL_REVIEW'));",
+                  "  pm.test('Decision PENDING_MANUAL_REVIEW', () => pm.expect(data.snapshot && data.snapshot.decisionStatus).to.eql('PENDING_MANUAL_REVIEW'));",
+                  "  pm.test('Simulated score 673', () => pm.expect(data.snapshot && data.snapshot.creditScore).to.eql(673));",
+                  "  pm.test('Decision reason BORDERLINE_TIER_BOUNDARY', () => pm.expect((data.snapshot && data.snapshot.adverseActionReasons || []).some(x => x.startsWith('BORDERLINE_TIER_BOUNDARY'))).to.eql(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "description": "Decision processing is asynchronous. If the application is still SUBMITTED or IN_REVIEW, wait and resend.",
+            "method": "GET",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}"
+          }
+        },
+        {
+          "name": "4. Approve with exception",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status STIPULATIONS_PENDING', () => pm.expect(pm.response.json().status).to.eql('STIPULATIONS_PENDING'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/workbench/decide",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"underwriterId\": \"UW-TEST\",\n  \"underwriterRole\": \"SENIOR_UNDERWRITER\",\n  \"action\": \"APPROVE_WITH_EXCEPTION\",\n  \"reasonCode\": \"STRONG_COMPENSATING_FACTORS\",\n  \"justificationNotes\": \"Synthetic test\",\n  \"compensatingFactors\": [\n    \"Stable income\"\n  ],\n  \"customStipulationsToAdd\": [\n    \"PROOF_OF_FULL_COVERAGE_INSURANCE\"\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Verify PROOF_OF_FULL_COVERAGE_INSURANCE",
+          "request": {
+            "description": "Verify only after the decision has been applied. This implementation permits verification without uploading a document.",
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/stipulations/PROOF_OF_FULL_COVERAGE_INSURANCE/verify?underwriterId=UW-TEST"
+          }
+        },
+        {
+          "name": "Wait for contract generated",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status CONTRACT_GENERATED', () => pm.expect(pm.response.json().status).to.eql('CONTRACT_GENERATED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "description": "Events are asynchronous. If still in an earlier state, wait and resend this request.",
+            "method": "GET",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}"
+          }
+        },
+        {
+          "name": "Sign primary",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status CONTRACT_SIGNED', () => pm.expect(pm.response.json().status).to.eql('CONTRACT_SIGNED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/sign",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"signerRole\": \"PRIMARY\",\n  \"signerName\": \"Test Customer\",\n  \"ipAddress\": \"127.0.0.1\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Request funding",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status FUNDING_PENDING', () => pm.expect(pm.response.json().status).to.eql('FUNDING_PENDING'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/request-funding"
+          }
+        },
+        {
+          "name": "Wait for funded",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status FUNDED', () => pm.expect(pm.response.json().status).to.eql('FUNDED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "description": "Events are asynchronous. If still in an earlier state, wait and resend this request.",
+            "method": "GET",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 Manual review - decline",
+      "description": "Run requests in order for this scenario only. Inspect decision expects PENDING_MANUAL_REVIEW; wait and retry if asynchronous processing is incomplete. Creating another draft replaces the shared applicationId.",
+      "item": [
+        {
+          "name": "1. Create draft",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('applicationId');",
+                  "pm.collectionVariables.set('vehicleYear', String(new Date().getFullYear()));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Draft created', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('applicationId', pm.response.json().applicationId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dealerId\": \"DEALER-PLATINUM\",\n  \"primaryApplicant\": {\n    \"firstName\": \"Test\",\n    \"lastName\": \"Customer\",\n    \"dateOfBirth\": \"1990-01-01\",\n    \"taxId\": \"111-22-0020\",\n    \"email\": \"test@example.com\",\n    \"phoneNumber\": \"555-0100\",\n    \"monthlyGrossIncome\": 10000,\n    \"monthlyHousingExpense\": 1000,\n    \"employerName\": \"Example Inc\",\n    \"employmentDurationMonths\": 48\n  },\n  \"vehicle\": {\n    \"vin\": \"1HGCM82633A000001\",\n    \"make\": \"Honda\",\n    \"model\": \"Accord\",\n    \"year\": {{vehicleYear}},\n    \"trim\": \"EX\",\n    \"mileage\": 0,\n    \"condition\": \"NEW\",\n    \"purchasePrice\": 30000\n  },\n  \"dealStructure\": {\n    \"requestedLoanAmount\": 25000,\n    \"downPayment\": 5000,\n    \"tradeInAllowance\": 0,\n    \"tradeInPayoff\": 0,\n    \"tenorMonths\": 72,\n    \"gapInsuranceAmount\": 0,\n    \"warrantyAmount\": 0,\n    \"dealerMarkupRate\": 2\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "2. Submit draft",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status SUBMITTED', () => pm.expect(pm.response.json().status).to.eql('SUBMITTED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/submit"
+          }
+        },
+        {
+          "name": "3. Inspect decision",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test('Application status PENDING_MANUAL_REVIEW', () => pm.expect(data.status).to.eql('PENDING_MANUAL_REVIEW'));",
+                  "  pm.test('Decision PENDING_MANUAL_REVIEW', () => pm.expect(data.snapshot && data.snapshot.decisionStatus).to.eql('PENDING_MANUAL_REVIEW'));",
+                  "  pm.test('Simulated score 673', () => pm.expect(data.snapshot && data.snapshot.creditScore).to.eql(673));",
+                  "  pm.test('Decision reason BORDERLINE_TIER_BOUNDARY', () => pm.expect((data.snapshot && data.snapshot.adverseActionReasons || []).some(x => x.startsWith('BORDERLINE_TIER_BOUNDARY'))).to.eql(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "description": "Decision processing is asynchronous. If the application is still SUBMITTED or IN_REVIEW, wait and resend.",
+            "method": "GET",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}"
+          }
+        },
+        {
+          "name": "4. Decline manually",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status DECIDED_DECLINED', () => pm.expect(pm.response.json().status).to.eql('DECIDED_DECLINED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/workbench/decide",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"underwriterId\": \"UW-TEST\",\n  \"action\": \"DECLINE\",\n  \"adverseReasonsIfDeclined\": [\n    \"MANUAL_UNDERWRITER_DECLINE\"\n  ]\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "15 Manual review - borderline DTI",
+      "description": "Run requests in order for this scenario only. Inspect decision expects PENDING_MANUAL_REVIEW; wait and retry if asynchronous processing is incomplete. Creating another draft replaces the shared applicationId.",
+      "item": [
+        {
+          "name": "1. Create draft",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('applicationId');",
+                  "pm.collectionVariables.set('vehicleYear', String(new Date().getFullYear()));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Draft created', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('applicationId', pm.response.json().applicationId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dealerId\": \"DEALER-PLATINUM\",\n  \"primaryApplicant\": {\n    \"firstName\": \"Test\",\n    \"lastName\": \"Customer\",\n    \"dateOfBirth\": \"1990-01-01\",\n    \"taxId\": \"111-22-0000\",\n    \"email\": \"test@example.com\",\n    \"phoneNumber\": \"555-0100\",\n    \"monthlyGrossIncome\": 10000,\n    \"monthlyHousingExpense\": 3900,\n    \"employerName\": \"Example Inc\",\n    \"employmentDurationMonths\": 48\n  },\n  \"vehicle\": {\n    \"vin\": \"1HGCM82633A000001\",\n    \"make\": \"Honda\",\n    \"model\": \"Accord\",\n    \"year\": {{vehicleYear}},\n    \"trim\": \"EX\",\n    \"mileage\": 0,\n    \"condition\": \"NEW\",\n    \"purchasePrice\": 30000\n  },\n  \"dealStructure\": {\n    \"requestedLoanAmount\": 25000,\n    \"downPayment\": 5000,\n    \"tradeInAllowance\": 0,\n    \"tradeInPayoff\": 0,\n    \"tenorMonths\": 72,\n    \"gapInsuranceAmount\": 0,\n    \"warrantyAmount\": 0,\n    \"dealerMarkupRate\": 2\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "2. Submit draft",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status SUBMITTED', () => pm.expect(pm.response.json().status).to.eql('SUBMITTED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/submit"
+          }
+        },
+        {
+          "name": "3. Inspect decision",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test('Application status PENDING_MANUAL_REVIEW', () => pm.expect(data.status).to.eql('PENDING_MANUAL_REVIEW'));",
+                  "  pm.test('Decision PENDING_MANUAL_REVIEW', () => pm.expect(data.snapshot && data.snapshot.decisionStatus).to.eql('PENDING_MANUAL_REVIEW'));",
+                  "  pm.test('Simulated score 735', () => pm.expect(data.snapshot && data.snapshot.creditScore).to.eql(735));",
+                  "  pm.test('Decision reason BORDERLINE_DTI', () => pm.expect((data.snapshot && data.snapshot.adverseActionReasons || []).some(x => x.startsWith('BORDERLINE_DTI'))).to.eql(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "description": "Decision processing is asynchronous. If the application is still SUBMITTED or IN_REVIEW, wait and resend.",
+            "method": "GET",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "16 Manual review - elevated PTI",
+      "description": "Run requests in order for this scenario only. Inspect decision expects PENDING_MANUAL_REVIEW; wait and retry if asynchronous processing is incomplete. Creating another draft replaces the shared applicationId.",
+      "item": [
+        {
+          "name": "1. Create draft",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('applicationId');",
+                  "pm.collectionVariables.set('vehicleYear', String(new Date().getFullYear()));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Draft created', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('applicationId', pm.response.json().applicationId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dealerId\": \"DEALER-PLATINUM\",\n  \"primaryApplicant\": {\n    \"firstName\": \"Test\",\n    \"lastName\": \"Customer\",\n    \"dateOfBirth\": \"1990-01-01\",\n    \"taxId\": \"111-22-0000\",\n    \"email\": \"test@example.com\",\n    \"phoneNumber\": \"555-0100\",\n    \"monthlyGrossIncome\": 2500,\n    \"monthlyHousingExpense\": 300,\n    \"employerName\": \"Example Inc\",\n    \"employmentDurationMonths\": 48\n  },\n  \"vehicle\": {\n    \"vin\": \"1HGCM82633A000001\",\n    \"make\": \"Honda\",\n    \"model\": \"Accord\",\n    \"year\": {{vehicleYear}},\n    \"trim\": \"EX\",\n    \"mileage\": 0,\n    \"condition\": \"NEW\",\n    \"purchasePrice\": 30000\n  },\n  \"dealStructure\": {\n    \"requestedLoanAmount\": 25000,\n    \"downPayment\": 5000,\n    \"tradeInAllowance\": 0,\n    \"tradeInPayoff\": 0,\n    \"tenorMonths\": 72,\n    \"gapInsuranceAmount\": 0,\n    \"warrantyAmount\": 0,\n    \"dealerMarkupRate\": 2\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "2. Submit draft",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status SUBMITTED', () => pm.expect(pm.response.json().status).to.eql('SUBMITTED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/submit"
+          }
+        },
+        {
+          "name": "3. Inspect decision",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test('Application status PENDING_MANUAL_REVIEW', () => pm.expect(data.status).to.eql('PENDING_MANUAL_REVIEW'));",
+                  "  pm.test('Decision PENDING_MANUAL_REVIEW', () => pm.expect(data.snapshot && data.snapshot.decisionStatus).to.eql('PENDING_MANUAL_REVIEW'));",
+                  "  pm.test('Simulated score 735', () => pm.expect(data.snapshot && data.snapshot.creditScore).to.eql(735));",
+                  "  pm.test('Decision reason ELEVATED_PTI', () => pm.expect((data.snapshot && data.snapshot.adverseActionReasons || []).some(x => x.startsWith('ELEVATED_PTI'))).to.eql(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "description": "Decision processing is asynchronous. If the application is still SUBMITTED or IN_REVIEW, wait and resend.",
+            "method": "GET",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "17 Manual review - high exposure",
+      "description": "Run requests in order for this scenario only. Inspect decision expects PENDING_MANUAL_REVIEW; wait and retry if asynchronous processing is incomplete. Creating another draft replaces the shared applicationId.",
+      "item": [
+        {
+          "name": "1. Create draft",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('applicationId');",
+                  "pm.collectionVariables.set('vehicleYear', String(new Date().getFullYear()));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Draft created', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('applicationId', pm.response.json().applicationId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dealerId\": \"DEALER-PLATINUM\",\n  \"primaryApplicant\": {\n    \"firstName\": \"Test\",\n    \"lastName\": \"Customer\",\n    \"dateOfBirth\": \"1990-01-01\",\n    \"taxId\": \"111-22-0000\",\n    \"email\": \"test@example.com\",\n    \"phoneNumber\": \"555-0100\",\n    \"monthlyGrossIncome\": 20000,\n    \"monthlyHousingExpense\": 1000,\n    \"employerName\": \"Example Inc\",\n    \"employmentDurationMonths\": 48\n  },\n  \"vehicle\": {\n    \"vin\": \"1HGCM82633A000001\",\n    \"make\": \"Honda\",\n    \"model\": \"Accord\",\n    \"year\": {{vehicleYear}},\n    \"trim\": \"EX\",\n    \"mileage\": 0,\n    \"condition\": \"NEW\",\n    \"purchasePrice\": 75000\n  },\n  \"dealStructure\": {\n    \"requestedLoanAmount\": 60000,\n    \"downPayment\": 15000,\n    \"tradeInAllowance\": 0,\n    \"tradeInPayoff\": 0,\n    \"tenorMonths\": 72,\n    \"gapInsuranceAmount\": 0,\n    \"warrantyAmount\": 0,\n    \"dealerMarkupRate\": 2\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "2. Submit draft",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.test('Status SUBMITTED', () => pm.expect(pm.response.json().status).to.eql('SUBMITTED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}/submit"
+          }
+        },
+        {
+          "name": "3. Inspect decision",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test('Application status PENDING_MANUAL_REVIEW', () => pm.expect(data.status).to.eql('PENDING_MANUAL_REVIEW'));",
+                  "  pm.test('Decision PENDING_MANUAL_REVIEW', () => pm.expect(data.snapshot && data.snapshot.decisionStatus).to.eql('PENDING_MANUAL_REVIEW'));",
+                  "  pm.test('Simulated score 735', () => pm.expect(data.snapshot && data.snapshot.creditScore).to.eql(735));",
+                  "  pm.test('Decision reason HIGH_EXPOSURE_TICKET', () => pm.expect((data.snapshot && data.snapshot.adverseActionReasons || []).some(x => x.startsWith('HIGH_EXPOSURE_TICKET'))).to.eql(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "description": "Decision processing is asynchronous. If the application is still SUBMITTED or IN_REVIEW, wait and resend.",
+            "method": "GET",
+            "url": "{{applicationBaseUrl}}/api/v1/applications/{{applicationId}}"
+          }
+        }
+      ]
+    }
+  ]
+}
