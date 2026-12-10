@@ -27,6 +27,7 @@ public final class MessagingConstants {
     public static final String QUEUE_APPLICATION_CONTRACT_GENERATED = "autolos.application.contract-generated";
     public static final String QUEUE_FUNDING_EXECUTION = "autolos.funding.execution";
     public static final String QUEUE_APPLICATION_LOAN_FUNDED = "autolos.application.loan-funded";
+    public static final String QUEUE_SERVICING_LOAN_FUNDED = "autolos.servicing.loan-funded";
     public static final String QUEUE_DOCUMENT_APPLICATION_DECLINED = "autolos.document.application-declined";
     public static final String QUEUE_APPLICATION_ADVERSE_ACTION_GENERATED = "autolos.application.adverse-action-generated";
 }
