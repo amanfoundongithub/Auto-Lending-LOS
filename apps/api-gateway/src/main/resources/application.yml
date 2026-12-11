@@ -11,9 +11,23 @@ gateway:
       target-uri: "http://localhost:8083"
     - path-prefix: "/api/v1/decisions"
       target-uri: "http://localhost:8084"
+    - path-prefix: "/api/v1/dealers"
+      target-uri: "http://localhost:8085"
+    - path-prefix: "/api/v1/servicing"
+      target-uri: "http://localhost:8089"
 
 management:
   endpoints:
     web:
       exposure:
         include: health,info
+
+rateLimiter:
+  enabled: true
+  bucket:
+    capacity: 60
+    refillRequests: 60
+    refillIntervalInMinutes: 1
+  cache:
+    expiresAfterHours: 1
+    maximumSize: 100000
