@@ -31,3 +31,20 @@ rate-limiter:
   cache:
     expiresAfterHours: 1
     maximumSize: 100000
+
+http-client:
+  connection:
+    max-connections-total: 200
+    max-connections-per-route: 50
+    connection-timeout-in-seconds: 5
+  request:
+    response-timeout-in-seconds: 30
+    connection-request-timeout-in-seconds: 5
+  resilience:
+    sliding-window-size: 10
+    min-number-of-calls: 5
+    failure-rate-threshold: 50
+    slow-call-duration-threshold-in-seconds: 3
+    slow-call-rate-threshold: 50
+    wait-duration-in-open-state-in-seconds: 10
+    permitted-number-of-calls-in-half-open-state: 3
