@@ -22,13 +22,22 @@ import org.springframework.data.mongodb.core.mapping.Document;
 @Getter
 @Setter
 public class Customer {
-    @Id private String id;
+
+    @Id
+    private String id;
+
     private String firstName;
     private String lastName;
-    @Indexed(unique = true) private String email;
+
+    @Indexed(unique = true)
+    private String email;
+
     private String phoneNumber;
     private String dateOfBirth;
-    @Indexed(unique = true, sparse = true) private String taxIdentifier;
+
+    @Indexed(unique = true, sparse = true)
+    private String taxIdentifier;
+
     private Address address;
     private CustomerStatus status;
     private Instant createdAt;
@@ -51,11 +60,13 @@ public class Customer {
         this.address = address;
         this.updatedAt=Instant.now();
     }
+
     public void initialize() {
         this.status=CustomerStatus.ACTIVE;
         this.createdAt=Instant.now();
         this.updatedAt=this.createdAt;
     }
+
     public void deactivate() {
         this.status=CustomerStatus.INACTIVE;
         this.updatedAt=Instant.now();
