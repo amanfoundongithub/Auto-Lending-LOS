@@ -44,8 +44,10 @@ public class DynamicProxyController {
 	}
 
 	@RequestMapping("/**")
-	public ResponseEntity<byte[]> handleRequest(HttpMethod method, HttpServletRequest request,
-			@RequestBody(required = false) byte[] body) {
+	public ResponseEntity<byte[]> handleRequest(
+        HttpMethod method,
+        HttpServletRequest request,
+        @RequestBody(required = false) byte[] body) {
 
         // Rate limiter block
         ConsumptionProbe probe = rateLimiterService.tryConsume(request);
