@@ -8,7 +8,7 @@ import org.springframework.context.annotation.Configuration;
 @Getter
 @Setter
 @Configuration
-@ConfigurationProperties(prefix = "rateLimiter")
+@ConfigurationProperties(prefix = "rate-limiter")
 public class RateLimiterProperties {
 
     private Bucket bucket;

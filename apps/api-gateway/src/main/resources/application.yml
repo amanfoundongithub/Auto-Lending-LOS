@@ -22,7 +22,7 @@ management:
       exposure:
         include: health,info
 
-rateLimiter:
+rate-limiter:
   enabled: true
   bucket:
     capacity: 60
