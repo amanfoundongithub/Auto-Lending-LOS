@@ -1,6 +1,8 @@
 package com.autolos.gateway.controller;
 
 import com.autolos.gateway.config.GatewayRouteProperties;
+import com.autolos.gateway.service.RateLimiterService;
+import io.github.bucket4j.ConsumptionProbe;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.util.Collections;
@@ -8,6 +10,8 @@ import java.util.Comparator;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
+
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -23,18 +27,35 @@ public class DynamicProxyController {
 
 	private final RestClient restClient;
 	private final List<GatewayRouteProperties.RouteDefinition> sortedRoutes;
+    private final RateLimiterService rateLimiterService;
 
-	public DynamicProxyController(RestClient restClient, GatewayRouteProperties properties) {
+	public DynamicProxyController(
+        RestClient restClient,
+        GatewayRouteProperties properties,
+        RateLimiterService rateLimiterService
+    ) {
 		this.restClient = restClient;
-		// Sort routes by prefix length descending so more specific paths match first
+        this.rateLimiterService = rateLimiterService;
+
 		this.sortedRoutes = properties.getRoutes().stream().sorted(Comparator
 				.comparingInt((GatewayRouteProperties.RouteDefinition r) -> r.getPathPrefix().length()).reversed())
 				.toList();
+
 	}
 
 	@RequestMapping("/**")
 	public ResponseEntity<byte[]> handleRequest(HttpMethod method, HttpServletRequest request,
 			@RequestBody(required = false) byte[] body) {
+
+        // Rate limiter block
+        ConsumptionProbe probe = rateLimiterService.tryConsume(request);
+        if(!probe.isConsumed()) {
+            long waitSeconds = TimeUnit.NANOSECONDS.toSeconds(probe.getNanosToWaitForRefill());
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header("X-Rate-Limiter-Retry-After-Seconds", String.valueOf(waitSeconds))
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(waitSeconds))
+                .body("Rate limit exceeded. Plz try again later!".getBytes());
+        }
 
 		String requestUri = request.getRequestURI();
 
