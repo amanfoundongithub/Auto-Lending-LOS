@@ -1,5 +1,6 @@
 package com.autolos.gateway.controller;
 
+import com.autolos.gateway.filters.JwtAuthFilter;
 import com.autolos.gateway.properties.GatewayRouteProperties;
 import com.autolos.gateway.service.RateLimiterService;
 import io.github.bucket4j.ConsumptionProbe;
@@ -95,11 +96,38 @@ public class DynamicProxyController {
 		HttpHeaders headers = new HttpHeaders();
 		Enumeration<String> headerNames = request.getHeaderNames();
 		while (headerNames.hasMoreElements()) {
+
 			String headerName = headerNames.nextElement();
-			if (!headerName.equalsIgnoreCase("host") && !headerName.equalsIgnoreCase("content-length")) {
-				headers.addAll(headerName, Collections.list(request.getHeaders(headerName)));
-			}
+            String lowerName = headerName.toLowerCase();
+
+            if (!lowerName.equals("host")
+                && !lowerName.equals("content-length")
+                && !lowerName.startsWith("x-user-")) {
+                headers.addAll(headerName, Collections.list(request.getHeaders(headerName)));
+            }
+
 		}
+
+        Object verifiedUserId = request.getAttribute(JwtAuthFilter.ATTR_USER_ID);
+        if (verifiedUserId != null) {
+            headers.set("X-User-Id", verifiedUserId.toString());
+        }
+
+        Object verifiedRoles = request.getAttribute(JwtAuthFilter.ATTR_USER_ROLES);
+        if (verifiedRoles != null) {
+            headers.set("X-User-Roles", verifiedRoles.toString());
+        }
+
+        String existingForwardedFor = request.getHeader("X-Forwarded-For");
+        String clientIp = request.getRemoteAddr();
+        headers.set("X-Forwarded-For",
+            existingForwardedFor != null && !existingForwardedFor.isBlank()
+                ? existingForwardedFor + ", " + clientIp
+                : clientIp);
+        headers.set("X-Forwarded-Proto", request.getScheme());
+        if (request.getServerName() != null) {
+            headers.set("X-Forwarded-Host", request.getServerName());
+        }
 
         CircuitBreaker circuitBreaker = circuitBreakerRegistry.circuitBreaker(matchingRoute.get().getPathPrefix());
 
@@ -162,13 +190,18 @@ public class DynamicProxyController {
         HttpHeaders filtered = new HttpHeaders();
         if (source != null) {
             source.forEach((headerName, headerValues) -> {
-                if (!headerName.equalsIgnoreCase(HttpHeaders.TRANSFER_ENCODING)
-                    && !headerName.equalsIgnoreCase(HttpHeaders.CONNECTION)
-                    && !headerName.equalsIgnoreCase(HttpHeaders.CONTENT_LENGTH)) {
+                String lower = headerName.toLowerCase();
+                if (!lower.equals("transfer-encoding")
+                    && !lower.equals("connection")
+                    && !lower.equals("content-length")
+                    && !lower.equals("server")
+                    && !lower.equals("x-powered-by")
+                    && !lower.startsWith("access-control-")) {
                     filtered.addAll(headerName, headerValues);
                 }
             });
         }
         return filtered;
     }
+
 }
