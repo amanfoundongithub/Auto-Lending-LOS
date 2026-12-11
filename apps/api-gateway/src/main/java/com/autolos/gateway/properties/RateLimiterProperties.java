@@ -1,4 +1,4 @@
-package com.autolos.gateway.config;
+package com.autolos.gateway.properties;
 
 import lombok.Getter;
 import lombok.Setter;

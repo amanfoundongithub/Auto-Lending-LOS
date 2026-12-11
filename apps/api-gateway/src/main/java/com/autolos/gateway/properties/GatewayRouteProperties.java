@@ -1,4 +1,4 @@
-package com.autolos.gateway.config;
+package com.autolos.gateway.properties;
 
 import java.util.ArrayList;
 import java.util.List;
