@@ -13,6 +13,7 @@ public class HttpClientProperties {
 
     private ConnectionProperties connection;
     private SocketProperties request;
+    private ResilienceProperties resilience;
 
     @Getter
     @Setter
@@ -27,6 +28,18 @@ public class HttpClientProperties {
     public static class SocketProperties {
         private int responseTimeoutInSeconds;
         private int connectionRequestTimeoutInSeconds;
+    }
+
+    @Getter
+    @Setter
+    public static class ResilienceProperties {
+        private int slidingWindowSize;
+        private int minNumberOfCalls;
+        private double failureRateThreshold;
+        private int slowCallDurationThresholdInSeconds;
+        private double slowCallRateThreshold;
+        private int waitDurationInOpenStateInSeconds;
+        private int permittedNumberOfCallsInHalfOpenState;
     }
 
 }
