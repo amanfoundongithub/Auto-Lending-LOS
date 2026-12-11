@@ -1,6 +1,8 @@
 package com.autolos.gateway.configurations;
 
 import com.autolos.gateway.properties.HttpClientProperties;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import org.apache.hc.client5.http.config.ConnectionConfig;
 import org.apache.hc.client5.http.config.RequestConfig;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
@@ -12,6 +14,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
+
+import java.time.Duration;
 
 @Configuration
 public class RestClientConfig {
@@ -48,6 +52,23 @@ public class RestClientConfig {
             .requestFactory(new HttpComponentsClientHttpRequestFactory(httpClient))
             .build();
 
+    }
+
+    @Bean
+    CircuitBreakerRegistry circuitBreakerRegistry() {
+
+        CircuitBreakerConfig config = CircuitBreakerConfig.custom()
+            .slidingWindowType(CircuitBreakerConfig.SlidingWindowType.COUNT_BASED)
+            .slidingWindowSize(properties.getResilience().getSlidingWindowSize())
+            .minimumNumberOfCalls(properties.getResilience().getMinNumberOfCalls())
+            .failureRateThreshold((float) properties.getResilience().getFailureRateThreshold())
+            .slowCallDurationThreshold(Duration.ofSeconds(properties.getResilience().getSlowCallDurationThresholdInSeconds()))
+            .slowCallRateThreshold((float) properties.getResilience().getSlowCallRateThreshold())
+            .waitDurationInOpenState(Duration.ofSeconds(properties.getResilience().getWaitDurationInOpenStateInSeconds()))
+            .permittedNumberOfCallsInHalfOpenState(properties.getResilience().getPermittedNumberOfCallsInHalfOpenState())
+            .build();
+
+        return CircuitBreakerRegistry.of(config);
     }
 
 
