@@ -1,4 +1,4 @@
-package com.autolos.customer.model;
+package com.autolos.customer.domain;
 
 /**
  * Address record for storing the address.
