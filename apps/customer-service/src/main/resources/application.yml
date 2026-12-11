@@ -1,12 +1,15 @@
 server:
-  port: 8082
+  port: 8179
 
 spring:
+  profiles:
+    active: local
+
   application:
     name: customer-service
-  data:
-    mongodb:
-      uri: ${MONGODB_URI:mongodb://localhost:27017/AutoLOS}
+
+  mongodb:
+    uri: mongodb://localhost:27017/AutoLOS
 
 management:
   endpoints:
