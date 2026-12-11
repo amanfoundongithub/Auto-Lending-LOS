@@ -29,3 +29,6 @@ logs/
 
 # Data directory
 data/
+
+# Local yaml
+application-local.yaml
