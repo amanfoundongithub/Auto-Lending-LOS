@@ -6,6 +6,7 @@ import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.Bucket;
+import io.github.bucket4j.ConsumptionProbe;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Service;
 
@@ -29,10 +30,10 @@ public class RateLimiterServiceImpl implements RateLimiterService {
     }
 
     @Override
-    public boolean tryConsume(HttpServletRequest request) {
+    public ConsumptionProbe tryConsume(HttpServletRequest request) {
         String clientKey = getClientKey(request);
         Bucket bucket = buckets.get(clientKey, this::createNewBucket);
-        return bucket.tryConsume(1);
+        return bucket.tryConsumeAndReturnRemaining(1);
     }
 
     private Bucket createNewBucket(String key) {

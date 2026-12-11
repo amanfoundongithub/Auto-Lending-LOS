@@ -1,7 +1,8 @@
 package com.autolos.gateway.service;
 
+import io.github.bucket4j.ConsumptionProbe;
 import jakarta.servlet.http.HttpServletRequest;
 
 public interface RateLimiterService {
-    boolean tryConsume(HttpServletRequest request);
+    ConsumptionProbe tryConsume(HttpServletRequest request);
 }
