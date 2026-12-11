@@ -1,9 +1,14 @@
 package com.autolos.gateway.controller;
 
-import com.autolos.gateway.config.GatewayRouteProperties;
+import com.autolos.gateway.properties.GatewayRouteProperties;
 import com.autolos.gateway.service.RateLimiterService;
 import io.github.bucket4j.ConsumptionProbe;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import jakarta.servlet.http.HttpServletRequest;
+
+import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.util.Collections;
 import java.util.Comparator;
@@ -19,23 +24,29 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
 @RestController
 public class DynamicProxyController {
 
+    private static final int MAX_PAYLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
+
 	private final RestClient restClient;
 	private final List<GatewayRouteProperties.RouteDefinition> sortedRoutes;
     private final RateLimiterService rateLimiterService;
+    private final CircuitBreakerRegistry circuitBreakerRegistry;
 
 	public DynamicProxyController(
         RestClient restClient,
         GatewayRouteProperties properties,
-        RateLimiterService rateLimiterService
+        RateLimiterService rateLimiterService,
+        CircuitBreakerRegistry circuitBreakerRegistry
     ) {
 		this.restClient = restClient;
         this.rateLimiterService = rateLimiterService;
+        this.circuitBreakerRegistry = circuitBreakerRegistry;
 
 		this.sortedRoutes = properties.getRoutes().stream().sorted(Comparator
 				.comparingInt((GatewayRouteProperties.RouteDefinition r) -> r.getPathPrefix().length()).reversed())
@@ -48,6 +59,12 @@ public class DynamicProxyController {
         HttpMethod method,
         HttpServletRequest request,
         @RequestBody(required = false) byte[] body) {
+
+        // Body size check
+        if(body != null && body.length > MAX_PAYLOAD_BYTES) {
+            return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE)
+                .body("Request body exceeds the maximum size of payload (10MB)".getBytes());
+        }
 
         // Rate limiter block
         ConsumptionProbe probe = rateLimiterService.tryConsume(request);
@@ -84,45 +101,74 @@ public class DynamicProxyController {
 			}
 		}
 
-		// 3. Dispatch and stream response
-		try {
-			RestClient.RequestBodySpec requestSpec = restClient.method(method).uri(URI.create(destinationUrl))
-					.headers(h -> h.addAll(headers));
+        CircuitBreaker circuitBreaker = circuitBreakerRegistry.circuitBreaker(matchingRoute.get().getPathPrefix());
 
-			if (body != null && body.length > 0) {
-				requestSpec.body(body);
-			}
+        try {
+            return circuitBreaker.executeCallable(() -> {
+                RestClient.RequestBodySpec requestSpec = restClient.method(method)
+                    .uri(URI.create(destinationUrl))
+                    .headers(h -> h.addAll(headers));
 
-			return requestSpec.exchange((clientRequest, clientResponse) -> {
-				HttpHeaders responseHeaders = new HttpHeaders();
-				clientResponse.getHeaders().forEach((headerName, headerValues) -> {
-					// Strip hop-by-hop headers that conflict with Spring MVC's response streaming
-					if (!headerName.equalsIgnoreCase(HttpHeaders.TRANSFER_ENCODING)
-							&& !headerName.equalsIgnoreCase(HttpHeaders.CONNECTION)
-							&& !headerName.equalsIgnoreCase(HttpHeaders.CONTENT_LENGTH)) {
-						responseHeaders.addAll(headerName, headerValues);
-					}
-				});
+                if (body != null && body.length > 0) {
+                    requestSpec.body(body);
+                }
 
-				byte[] responseBody = clientResponse.getBody().readAllBytes();
-				return new ResponseEntity<>(responseBody, responseHeaders, clientResponse.getStatusCode());
-			});
-		} catch (RestClientResponseException ex) {
-			HttpHeaders errorHeaders = new HttpHeaders();
-			ex.getResponseHeaders().forEach((headerName, headerValues) -> {
-				if (!headerName.equalsIgnoreCase(HttpHeaders.TRANSFER_ENCODING)
-						&& !headerName.equalsIgnoreCase(HttpHeaders.CONNECTION)
-						&& !headerName.equalsIgnoreCase(HttpHeaders.CONTENT_LENGTH)) {
-					errorHeaders.addAll(headerName, headerValues);
-				}
-			});
+                return requestSpec.exchange((clientRequest, clientResponse) -> {
 
-			return ResponseEntity.status(ex.getStatusCode()).headers(errorHeaders)
-					.body(ex.getResponseBodyAsByteArray());
+                    if (clientResponse.getStatusCode().is5xxServerError()) {
+                        throw new RestClientResponseException(
+                            "Downstream 5xx error",
+                            clientResponse.getStatusCode(),
+                            clientResponse.getStatusText(),
+                            clientResponse.getHeaders(),
+                            clientResponse.getBody().readAllBytes(),
+                            null);
+                    }
 
-		} catch (Exception ex) {
-			return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
-					.body(("Gateway forwarding failure: " + ex.getMessage()).getBytes());
-		}
+                    HttpHeaders responseHeaders = filterResponseHeaders(clientResponse.getHeaders());
+                    responseHeaders.add("X-Rate-Limit-Remaining", String.valueOf(probe.getRemainingTokens()));
+
+                    byte[] responseBody = clientResponse.getBody().readAllBytes();
+                    return new ResponseEntity<>(responseBody, responseHeaders, clientResponse.getStatusCode());
+                });
+            });
+
+        } catch (CallNotPermittedException _) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(HttpHeaders.RETRY_AFTER, "15")
+                .body(("Service temporarily unavailable for route: " + matchingRoute.get().getPathPrefix()).getBytes());
+
+        } catch (RestClientResponseException ex) {
+            HttpHeaders errorHeaders = filterResponseHeaders(ex.getResponseHeaders());
+            return ResponseEntity.status(ex.getStatusCode())
+                .headers(errorHeaders)
+                .body(ex.getResponseBodyAsByteArray());
+
+        } catch (ResourceAccessException ex) {
+            if (ex.getCause() instanceof SocketTimeoutException) {
+                return ResponseEntity.status(HttpStatus.GATEWAY_TIMEOUT)
+                    .body("Downstream service timed out.".getBytes());
+            }
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                .body(("Downstream service unreachable: " + ex.getMessage()).getBytes());
+
+        } catch (Exception ex) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                .body(("Gateway forwarding failure: " + ex.getMessage()).getBytes());
+        }
 	}
+
+    private HttpHeaders filterResponseHeaders(HttpHeaders source) {
+        HttpHeaders filtered = new HttpHeaders();
+        if (source != null) {
+            source.forEach((headerName, headerValues) -> {
+                if (!headerName.equalsIgnoreCase(HttpHeaders.TRANSFER_ENCODING)
+                    && !headerName.equalsIgnoreCase(HttpHeaders.CONNECTION)
+                    && !headerName.equalsIgnoreCase(HttpHeaders.CONTENT_LENGTH)) {
+                    filtered.addAll(headerName, headerValues);
+                }
+            });
+        }
+        return filtered;
+    }
 }
