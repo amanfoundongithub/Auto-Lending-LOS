@@ -1,6 +1,6 @@
 package com.autolos.gateway.service.impl;
 
-import com.autolos.gateway.config.RateLimiterProperties;
+import com.autolos.gateway.properties.RateLimiterProperties;
 import com.autolos.gateway.service.RateLimiterService;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
