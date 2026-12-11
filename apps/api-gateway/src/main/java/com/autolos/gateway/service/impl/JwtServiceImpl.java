@@ -11,14 +11,17 @@ import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Optional;
 
 @Service
 public class JwtServiceImpl implements JwtService {
 
+    private final JwtProperties properties;
     private final SecretKey secretKey;
 
     public JwtServiceImpl(JwtProperties properties) {
+        this.properties = properties;
         this.secretKey = Keys.hmacShaKeyFor(properties.getSecretKey().getBytes(StandardCharsets.UTF_8));
     }
 
@@ -48,4 +51,11 @@ public class JwtServiceImpl implements JwtService {
             return Optional.empty();
         }
     }
+
+    @Override
+    public List<String> getExcludedPaths() {
+        return properties.getPublicPaths();
+    }
+
+
 }
