@@ -9,9 +9,6 @@ import java.util.List;
 
 public interface LoanApplicationService {
 
-
-    ApplicationResponse signContract(String applicationId, String signerRole, String signerName, String ipAddress);
-
     ApplicationResponse requestFunding(String applicationId);
 
     void recordLoanFunded(String applicationId, String loanId, Instant fundedAt);
