@@ -4,17 +4,12 @@ import com.autolos.application.domain.LoanApplicationDocument;
 import com.autolos.application.domain.StipulationItem;
 import com.autolos.application.domain.UnderwritingSnapshot;
 import com.autolos.application.repository.LoanApplicationRepository;
+import com.autolos.application.service.ApplicationContractService;
 import com.autolos.application.service.ApplicationDecisionService;
-import com.autolos.contracts.constants.ApplicationEvents;
 import com.autolos.contracts.enums.ApplicationStatus;
-import com.autolos.contracts.events.ApplicationReadyForContractPayload;
 import com.autolos.contracts.events.DecisionRenderedPayload;
-import com.autolos.contracts.events.DomainEvent;
-import com.autolos.logging.CorrelationIdFilter;
-import com.autolos.messaging.EventPublisher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -27,8 +22,8 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ApplicationDecisionServiceImpl implements ApplicationDecisionService {
 
-    private final LoanApplicationRepository repository;
-    private final EventPublisher eventPublisher;
+    private final LoanApplicationRepository  repository;
+    private final ApplicationContractService contractService;
 
     @Override
     public void updateDecision(String applicationId, DecisionRenderedPayload payload) {
@@ -81,7 +76,7 @@ public class ApplicationDecisionServiceImpl implements ApplicationDecisionServic
             } else {
                 doc.setStipulations(new ArrayList<>());
                 doc.setStatus(ApplicationStatus.STIPULATIONS_CLEARED);
-                publishReadyForContract(doc);
+                contractService.publishReadyForContract(doc);
             }
         } else {
             doc.setStatus(payload.decisionStatus());
@@ -89,28 +84,4 @@ public class ApplicationDecisionServiceImpl implements ApplicationDecisionServic
         doc.setUpdatedAt(Instant.now());
         repository.save(doc);
     }
-
-    private void publishReadyForContract(LoanApplicationDocument doc) {
-        ApplicationReadyForContractPayload payload = new ApplicationReadyForContractPayload(
-            doc.getId(),
-            doc.getDealerId(),
-            doc.getCustomerId(),
-            doc.getPrimaryApplicant().firstName() + " " + doc.getPrimaryApplicant().lastName(),
-            doc.getVehicle().vin(),
-            doc.getSnapshot() != null ? doc.getSnapshot().approvedAmount()
-                : doc.getDealStructure().requestedLoanAmount(),
-            doc.getSnapshot() != null ? doc.getSnapshot().contractApr() : null,
-            doc.getDealStructure().tenorMonths(),
-            Instant.now());
-
-        String correlationId = MDC.get(CorrelationIdFilter.MDC_KEY);
-        DomainEvent<ApplicationReadyForContractPayload> event = DomainEvent.of(
-            ApplicationEvents.APPLICATION_READY_FOR_CONTRACT_EVENT,
-            doc.getId(),
-            correlationId,
-            payload);
-
-        eventPublisher.publish(event);
-    }
-
 }
