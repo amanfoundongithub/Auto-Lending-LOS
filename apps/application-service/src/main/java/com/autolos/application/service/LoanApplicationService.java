@@ -7,7 +7,6 @@ import java.util.List;
 
 public interface LoanApplicationService {
 
-    ApplicationResponse reRateApplication(String applicationId);
 
     List<ApplicationResponse> getManualReviewQueue();
 
