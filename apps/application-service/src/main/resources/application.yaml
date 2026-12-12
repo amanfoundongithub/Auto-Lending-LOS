@@ -28,6 +28,8 @@ services:
     url: http://localhost:8084
   docs:
     url: http://localhost:8087
+  customer:
+    url: http://localhost:8132
 
 logging:
   structured:
