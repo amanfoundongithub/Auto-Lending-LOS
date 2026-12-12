@@ -28,6 +28,7 @@ public class LoanApplicationController {
     private final ApplicationStipService       stipService;
     private final ApplicationContractService   contractService;
     private final ApplicationFundingService    fundingService;
+    private final ApplicationDecisionService   decisionService;
 
     @PostMapping
     public ResponseEntity<ApplicationResponse> createDraft(
@@ -91,6 +92,14 @@ public class LoanApplicationController {
         return ResponseEntity.ok(fundingService.requestFunding(id));
     }
 
+    @PostMapping("/{id}/workbench/decide")
+    public ResponseEntity<ApplicationResponse> decideManualReview(
+        @PathVariable String id,
+        @Valid @RequestBody ManualUnderwritingDecisionRequest request
+    ) {
+        return ResponseEntity.ok(decisionService.applyUnderwriterDecision(id, request));
+    }
+
     public record AcceptCounterRequest(String acceptedBy) {
     }
 
@@ -122,13 +131,6 @@ public class LoanApplicationController {
     @GetMapping("/workbench/manual-queue")
     public ResponseEntity<List<ApplicationResponse>> getManualReviewQueue() {
         return ResponseEntity.ok(service.getManualReviewQueue());
-    }
-
-    @PostMapping("/{id}/workbench/decide")
-    public ResponseEntity<ApplicationResponse> decideManualReview(
-            @PathVariable String id,
-            @Valid @RequestBody ManualUnderwritingDecisionRequest request) {
-        return ResponseEntity.ok(service.applyUnderwriterDecision(id, request));
     }
 
     @PostMapping("/{id}/stipulations/income-verification")
