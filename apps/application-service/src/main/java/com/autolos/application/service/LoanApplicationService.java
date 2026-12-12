@@ -2,7 +2,6 @@ package com.autolos.application.service;
 
 import com.autolos.application.domain.LoanApplicationDocument;
 import com.autolos.application.models.ApplicationResponse;
-import com.autolos.application.models.CreateApplicationRequest;
 import com.autolos.contracts.dto.ManualUnderwritingDecisionRequest;
 import com.autolos.contracts.dto.PaystubVerificationRequest;
 import com.autolos.contracts.events.DecisionRenderedPayload;
@@ -11,10 +10,6 @@ import java.util.List;
 import java.util.Optional;
 
 public interface LoanApplicationService {
-
-    ApplicationResponse createDraft(CreateApplicationRequest request);
-
-    ApplicationResponse submit(String applicationId);
 
     Optional<ApplicationResponse> getById(String applicationId);
 

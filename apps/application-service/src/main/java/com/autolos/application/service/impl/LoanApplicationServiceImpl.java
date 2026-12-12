@@ -39,17 +39,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
+@Slf4j
 @Service
 public class LoanApplicationServiceImpl implements LoanApplicationService {
-
-    private static final Logger log = LoggerFactory.getLogger(LoanApplicationServiceImpl.class);
 
     private final EventPublisher eventPublisher;
     private final LoanApplicationRepository repository;
@@ -83,62 +82,6 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
         this.incomeCalculator = incomeCalculator;
     }
 
-    @Override
-    public ApplicationResponse createDraft(CreateApplicationRequest request) {
-        String appId = "APP-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-        String customerId = (request.primaryApplicant() != null && request.primaryApplicant().customerId() != null)
-                ? request.primaryApplicant().customerId()
-                : "CUST-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-
-        LoanApplicationDocument doc = new LoanApplicationDocument(
-                appId,
-                request.dealerId(),
-                customerId,
-                ApplicationStatus.DRAFT,
-                request.primaryApplicant(),
-                request.coApplicant(),
-                request.vehicle(),
-                request.dealStructure(),
-                null,
-                Instant.now(),
-                Instant.now());
-        doc.setApplicationExpiresAt(Instant.now().plus(30, ChronoUnit.DAYS));
-        LoanApplicationDocument saved = repository.save(doc);
-        return toResponse(saved);
-    }
-
-    @Override
-    public ApplicationResponse submit(String applicationId) {
-        LoanApplicationDocument doc = repository.findById(applicationId)
-                .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
-
-        if (doc.getStatus() != ApplicationStatus.DRAFT) {
-            throw new IllegalStateException("Only DRAFT applications can be submitted. Current: " + doc.getStatus());
-        }
-
-        doc.setStatus(ApplicationStatus.SUBMITTED);
-        doc.setUpdatedAt(Instant.now());
-        LoanApplicationDocument saved = repository.save(doc);
-
-        ApplicationSubmittedPayload payload = new ApplicationSubmittedPayload(
-                saved.getId(),
-                saved.getDealerId(),
-                saved.getCustomerId(),
-                saved.getPrimaryApplicant(),
-                saved.getCoApplicant(),
-                saved.getVehicle(),
-                saved.getDealStructure());
-
-        String correlationId = MDC.get(CorrelationIdFilter.MDC_KEY);
-        DomainEvent<ApplicationSubmittedPayload> event = DomainEvent.of(
-                "APPLICATION_SUBMITTED",
-                saved.getId(),
-                correlationId,
-                payload);
-
-        eventPublisher.publish(event);
-        return toResponse(saved);
-    }
 
     @Override
     public Optional<ApplicationResponse> getById(String applicationId) {
@@ -739,8 +682,8 @@ public ApplicationResponse verifyPaystubIncome(String applicationId, PaystubVeri
 
     // 2. Locate or initialize the stipulation in-memory
     String stipCode = "PROOF_OF_INCOME_RECENT_PAYSTUB";
-    List<StipulationItem> stips = doc.getStipulations() != null 
-            ? doc.getStipulations() 
+    List<StipulationItem> stips = doc.getStipulations() != null
+            ? doc.getStipulations()
             : new ArrayList<>();
 
     StipulationItem incomeStip = stips.stream()
@@ -778,8 +721,8 @@ public ApplicationResponse verifyPaystubIncome(String applicationId, PaystubVeri
 
         BigDecimal revisedHouseholdGross = result.verifiedMonthlyIncome();
         if (doc.hasCoApplicant() && !"CO_APPLICANT".equalsIgnoreCase(request.applicantType())) {
-            BigDecimal coIncome = doc.getCoApplicant().monthlyGrossIncome() != null 
-                    ? doc.getCoApplicant().monthlyGrossIncome() 
+            BigDecimal coIncome = doc.getCoApplicant().monthlyGrossIncome() != null
+                    ? doc.getCoApplicant().monthlyGrossIncome()
                     : BigDecimal.ZERO;
             revisedHouseholdGross = revisedHouseholdGross.add(coIncome);
         }
@@ -818,7 +761,7 @@ public ApplicationResponse verifyPaystubIncome(String applicationId, PaystubVeri
                     capResp.revisedDti(),
                     capResp.revisedPti(),
                     old.requiredStipulations(),
-                    List.of("INCOME_VARIANCE_SHORTFALL: Stated $" + statedMonthly + " vs Verified $" 
+                    List.of("INCOME_VARIANCE_SHORTFALL: Stated $" + statedMonthly + " vs Verified $"
                             + result.verifiedMonthlyIncome() + " (Variance: " + result.variancePercentage() + "%)"),
                     old.counterOffer(),
                     old.dealerReserve(),
