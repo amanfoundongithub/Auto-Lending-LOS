@@ -16,8 +16,6 @@ public interface LoanApplicationService {
 
     List<ApplicationResponse> getManualReviewQueue();
 
-    ApplicationResponse applyUnderwriterDecision(String applicationId, ManualUnderwritingDecisionRequest request);
-
     ApplicationResponse verifyPaystubIncome(String applicationId, PaystubVerificationRequest request);
 
     void generateTilaContractDocument(LoanApplicationDocument doc);
