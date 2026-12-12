@@ -4,10 +4,8 @@ import com.autolos.application.domain.LoanApplicationDocument;
 import com.autolos.application.models.ApplicationResponse;
 import com.autolos.contracts.dto.ManualUnderwritingDecisionRequest;
 import com.autolos.contracts.dto.PaystubVerificationRequest;
-import com.autolos.contracts.events.DecisionRenderedPayload;
 import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
 
 public interface LoanApplicationService {
 
