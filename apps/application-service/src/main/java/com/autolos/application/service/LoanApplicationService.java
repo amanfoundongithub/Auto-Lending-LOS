@@ -2,15 +2,10 @@ package com.autolos.application.service;
 
 import com.autolos.application.domain.LoanApplicationDocument;
 import com.autolos.application.models.ApplicationResponse;
-import com.autolos.contracts.dto.ManualUnderwritingDecisionRequest;
 import com.autolos.contracts.dto.PaystubVerificationRequest;
 import java.util.List;
 
 public interface LoanApplicationService {
-
-    ApplicationResponse acceptCounterOffer(String applicationId, String acceptedBy);
-
-    ApplicationResponse rejectCounterOffer(String applicationId, String reason);
 
     ApplicationResponse reRateApplication(String applicationId);
 
