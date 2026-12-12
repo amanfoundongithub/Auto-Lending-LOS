@@ -129,7 +129,7 @@ public class LoanApplicationController {
 
     @GetMapping("/workbench/manual-queue")
     public ResponseEntity<List<ApplicationResponse>> getManualReviewQueue() {
-        return ResponseEntity.ok(service.getManualReviewQueue());
+        return ResponseEntity.ok(decisionService.getManualReviewQueue());
     }
 
     @PostMapping("/{id}/stipulations/income-verification")
