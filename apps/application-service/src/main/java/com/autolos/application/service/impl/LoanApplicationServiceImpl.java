@@ -98,13 +98,6 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
 
     // Inside LoanApplicationServiceImpl.java:
 
-    @Override
-    public List<ApplicationResponse> getManualReviewQueue() {
-        return repository.findByStatus(ApplicationStatus.PENDING_MANUAL_REVIEW)
-                .stream()
-                .map(this::toResponse)
-                .toList();
-    }
 
     @Override
 public ApplicationResponse verifyPaystubIncome(String applicationId, PaystubVerificationRequest request) {

@@ -8,8 +8,6 @@ import java.util.List;
 public interface LoanApplicationService {
 
 
-    List<ApplicationResponse> getManualReviewQueue();
-
     ApplicationResponse verifyPaystubIncome(String applicationId, PaystubVerificationRequest request);
 
     void generateTilaContractDocument(LoanApplicationDocument doc);
