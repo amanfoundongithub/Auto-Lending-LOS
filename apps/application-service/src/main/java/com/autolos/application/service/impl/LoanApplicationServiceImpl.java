@@ -1,7 +1,6 @@
 package com.autolos.application.service.impl;
 
 import com.autolos.application.domain.LoanApplicationDocument;
-import com.autolos.application.domain.SignatureRecord;
 import com.autolos.application.domain.StipulationItem;
 import com.autolos.application.domain.UnderwritingSnapshot;
 import com.autolos.application.models.ApplicationResponse;
@@ -19,13 +18,11 @@ import com.autolos.contracts.dto.PaystubVerificationRequest;
 import com.autolos.contracts.dto.PolicyOverrideRecord;
 import com.autolos.contracts.dto.TilaContractRequest;
 import com.autolos.contracts.dto.DealStructureDto;
-import com.autolos.contracts.dto.TradeInDetailsDto;
 import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.enums.CreditTier;
 import com.autolos.contracts.events.ApplicationReadyForContractPayload;
 import com.autolos.contracts.events.DecisionRenderedPayload;
 import com.autolos.contracts.events.DomainEvent;
-import com.autolos.contracts.events.FundingRequestedPayload;
 import com.autolos.logging.CorrelationIdFilter;
 import com.autolos.messaging.EventPublisher;
 
@@ -80,9 +77,6 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
     }
 
 
-
-
-
     private void publishReadyForContract(LoanApplicationDocument doc) {
         ApplicationReadyForContractPayload payload = new ApplicationReadyForContractPayload(
                 doc.getId(),
@@ -106,79 +100,6 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
         eventPublisher.publish(event);
     }
 
-    @Override
-    public ApplicationResponse requestFunding(String applicationId) {
-        LoanApplicationDocument doc = repository.findById(applicationId)
-                .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
-
-        if (doc.getStatus() != ApplicationStatus.CONTRACT_SIGNED) {
-            throw new IllegalStateException(
-                    "Application must be in CONTRACT_SIGNED state to request funding. Current: " + doc.getStatus());
-        }
-
-        doc.setStatus(ApplicationStatus.FUNDING_PENDING);
-        doc.setUpdatedAt(Instant.now());
-        LoanApplicationDocument saved = repository.save(doc);
-
-        TradeInDetailsDto tradeDetails = saved.getDealStructure().tradeInDetails();
-        BigDecimal priorPayoff = saved.getDealStructure().tradeInPayoff();
-        String lienholderName = tradeDetails != null ? tradeDetails.priorLienholderName() : null;
-        String lienholderAcct = tradeDetails != null ? tradeDetails.priorLienholderAccountNumber() : null;
-
-        BigDecimal dealerReserveAmount = BigDecimal.ZERO;
-        Integer recourseDays = 90;
-        if (saved.getSnapshot() != null && saved.getSnapshot().dealerReserve() != null) {
-            DealerReserveDetails reserve = saved.getSnapshot().dealerReserve();
-            dealerReserveAmount = reserve.upfrontReserveDisbursement();
-            recourseDays = reserve.subjectToNinetyDayRecourse() ? 90 : 0;
-        }
-
-        FundingRequestedPayload payload = new FundingRequestedPayload(
-                saved.getId(),
-                saved.getDealerId(),
-                saved.getCustomerId(),
-                saved.getVehicle().vin(),
-                saved.getSnapshot().approvedAmount(),
-                saved.getDealStructure().requestedLoanAmount(),
-                saved.getDealStructure().gapInsuranceAmount(),
-                saved.getDealStructure().warrantyAmount(),
-                priorPayoff,
-                lienholderName,
-                lienholderAcct,
-                dealerReserveAmount,
-                recourseDays,
-                saved.getSnapshot().contractApr(),
-                saved.getDealStructure().tenorMonths(),
-                saved.getContractId(),
-                Instant.now());
-
-        String correlationId = MDC.get(CorrelationIdFilter.MDC_KEY);
-        DomainEvent<FundingRequestedPayload> event = DomainEvent.of(
-                "FUNDING_REQUESTED",
-                saved.getId(),
-                correlationId,
-                payload);
-
-        eventPublisher.publish(event);
-        log.info("[FUNDING REQUESTED] AppId='{}' -> Transited to FUNDING_PENDING, Reserve='${}'",
-                saved.getId(), dealerReserveAmount);
-
-        return toResponse(saved);
-    }
-
-    @Override
-    public void recordLoanFunded(String applicationId, String loanId, Instant fundedAt) {
-        LoanApplicationDocument doc = repository.findById(applicationId)
-                .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
-
-        doc.setLoanId(loanId);
-        doc.setFundedAt(fundedAt);
-        doc.setStatus(ApplicationStatus.FUNDED);
-        doc.setUpdatedAt(Instant.now());
-
-        repository.save(doc);
-        log.info("[LOAN SEALED] AppId='{}', LoanId='{}' -> Status is FUNDED", applicationId, loanId);
-    }
 
     @Override
     public ApplicationResponse acceptCounterOffer(String applicationId, String acceptedBy) {
