@@ -3,15 +3,25 @@ package com.autolos.application.service.impl;
 import com.autolos.application.domain.LoanApplicationDocument;
 import com.autolos.application.domain.StipulationItem;
 import com.autolos.application.domain.UnderwritingSnapshot;
+import com.autolos.application.mapper.ApplicationMapper;
+import com.autolos.application.models.ApplicationResponse;
 import com.autolos.application.repository.LoanApplicationRepository;
 import com.autolos.application.service.ApplicationContractService;
 import com.autolos.application.service.ApplicationDecisionService;
+import com.autolos.contracts.dto.ManualUnderwritingDecisionRequest;
+import com.autolos.contracts.dto.PolicyOverrideRecord;
 import com.autolos.contracts.enums.ApplicationStatus;
+import com.autolos.contracts.enums.CreditTier;
 import com.autolos.contracts.events.DecisionRenderedPayload;
+import com.autolos.contracts.events.DomainEvent;
+import com.autolos.logging.CorrelationIdFilter;
+import com.autolos.messaging.EventPublisher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -24,6 +34,8 @@ public class ApplicationDecisionServiceImpl implements ApplicationDecisionServic
 
     private final LoanApplicationRepository  repository;
     private final ApplicationContractService contractService;
+    private final EventPublisher             eventPublisher;
+    private final ApplicationMapper          mapper;
 
     @Override
     public void updateDecision(String applicationId, DecisionRenderedPayload payload) {
@@ -60,11 +72,17 @@ public class ApplicationDecisionServiceImpl implements ApplicationDecisionServic
         doc.setSnapshot(snapshot);
         doc.setRateLockExpiresAt(Instant.now().plus(14, ChronoUnit.DAYS));
 
+        applyRenderedDecision(doc, payload);
+        doc.setUpdatedAt(Instant.now());
+        repository.save(doc);
+    }
+
+    private void applyRenderedDecision(LoanApplicationDocument doc, DecisionRenderedPayload payload) {
         if (payload.decisionStatus() == ApplicationStatus.DECIDED_COUNTER_OFFER) {
             doc.setStatus(ApplicationStatus.DECIDED_COUNTER_OFFER);
             doc.setActiveCounterOffer(payload.counterOffer());
             log.info("[COUNTER OFFER ISSUED] AppId='{}', CounterLoan='${}', AdditionalDown='${}'",
-                applicationId, payload.counterOffer().counterLoanAmount(),
+                doc.getId(), payload.counterOffer().counterLoanAmount(),
                 payload.counterOffer().additionalDownPaymentRequired());
         } else if (payload.decisionStatus() == ApplicationStatus.DECIDED_APPROVED) {
             if (payload.requiredStipulations() != null && !payload.requiredStipulations().isEmpty()) {
@@ -81,7 +99,169 @@ public class ApplicationDecisionServiceImpl implements ApplicationDecisionServic
         } else {
             doc.setStatus(payload.decisionStatus());
         }
-        doc.setUpdatedAt(Instant.now());
-        repository.save(doc);
     }
+
+    @Override
+    public ApplicationResponse applyUnderwriterDecision(String applicationId, ManualUnderwritingDecisionRequest request) {
+        LoanApplicationDocument doc = findApplication(applicationId);
+        requireManualReview(doc);
+
+        if ("DECLINE".equalsIgnoreCase(request.action())) {
+            return declineApplication(doc, request);
+        }
+
+        return approveWithException(applicationId, doc, request);
+    }
+
+    private LoanApplicationDocument findApplication(String applicationId) {
+        return repository.findById(applicationId)
+            .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
+    }
+
+    private void requireManualReview(LoanApplicationDocument doc) {
+        if (doc.getStatus() != ApplicationStatus.PENDING_MANUAL_REVIEW) {
+            throw new IllegalStateException(
+                "Only applications in PENDING_MANUAL_REVIEW can receive underwriter overrides. Current: "
+                    + doc.getStatus());
+        }
+    }
+
+    private ApplicationResponse declineApplication(LoanApplicationDocument doc,
+            ManualUnderwritingDecisionRequest request) {
+        doc.setStatus(ApplicationStatus.DECIDED_DECLINED);
+        doc.setUpdatedAt(Instant.now());
+        DecisionRenderedPayload declinedPayload = buildDeclinedPayload(doc, request);
+        eventPublisher.publish(DomainEvent.of("DECISION_RENDERED", doc.getId(),
+            MDC.get(CorrelationIdFilter.MDC_KEY), declinedPayload));
+        return mapper.toResponse(repository.save(doc));
+    }
+
+    private DecisionRenderedPayload buildDeclinedPayload(LoanApplicationDocument doc,
+            ManualUnderwritingDecisionRequest request) {
+        UnderwritingSnapshot snapshot = doc.getSnapshot();
+        return new DecisionRenderedPayload(
+            doc.getId(),
+            ApplicationStatus.DECIDED_DECLINED,
+            snapshot != null ? CreditTier.valueOf(snapshot.creditTier()) : CreditTier.SUBPRIME,
+            snapshot != null ? snapshot.creditScore() : 600,
+            snapshot != null ? snapshot.primaryCreditScore() : 600,
+            snapshot != null ? snapshot.coApplicantCreditScore() : null,
+            BigDecimal.ZERO,
+            BigDecimal.ZERO,
+            BigDecimal.ZERO,
+            snapshot != null ? snapshot.ltvRatio() : BigDecimal.ZERO,
+            snapshot != null ? snapshot.dtiRatio() : BigDecimal.ZERO,
+            snapshot != null ? snapshot.ptiRatio() : BigDecimal.ZERO,
+            List.of(),
+            request.adverseReasonsIfDeclined() != null ? request.adverseReasonsIfDeclined()
+                : List.of("MANUAL_UNDERWRITER_DECLINE"),
+            null,
+            null,
+            Instant.now());
+    }
+
+    private ApplicationResponse approveWithException(String applicationId, LoanApplicationDocument doc,
+            ManualUnderwritingDecisionRequest request) {
+        BigDecimal approvedAmt = request.approvedAmountOverride() != null
+            ? request.approvedAmountOverride()
+            : doc.getDealStructure().requestedLoanAmount();
+        BigDecimal discountBps = request.discretionaryRateDiscountBps() != null
+            ? request.discretionaryRateDiscountBps() : BigDecimal.ZERO;
+        RateTerms rates = calculateRateTerms(doc, discountBps);
+        recordOverride(doc, request, approvedAmt, discountBps);
+        List<StipulationItem> stips = addCustomStipulations(doc, request);
+        refreshSnapshot(doc, stips, approvedAmt, rates);
+        updateStatusFromStipulations(doc);
+
+        doc.setUpdatedAt(Instant.now());
+        log.info("[MANUAL OVERRIDE APPROVED] AppId='{}' by '{}' ({}), Discount='-{} bps', Status='{}'",
+            applicationId, request.underwriterId(), request.reasonCode(), discountBps, doc.getStatus());
+        return mapper.toResponse(repository.save(doc));
+    }
+
+    private RateTerms calculateRateTerms(LoanApplicationDocument doc, BigDecimal discountBps) {
+        CreditTier tier = CreditTier.valueOf(doc.getSnapshot().creditTier());
+        BigDecimal baseBuyRate = switch (tier) {
+            case SUPER_PRIME -> BigDecimal.valueOf(5.49);
+            case PRIME -> BigDecimal.valueOf(6.99);
+            case NEAR_PRIME -> BigDecimal.valueOf(9.49);
+            default -> BigDecimal.valueOf(13.99);
+        };
+        BigDecimal discountedBuyRate = baseBuyRate.subtract(discountBps).max(BigDecimal.valueOf(2.00));
+        BigDecimal markup = doc.getDealStructure().dealerMarkupRate();
+        BigDecimal contractApr = discountedBuyRate.add(markup != null
+            ? markup.min(BigDecimal.valueOf(2.00)) : BigDecimal.ZERO);
+        return new RateTerms(discountedBuyRate, contractApr);
+    }
+
+    private void recordOverride(LoanApplicationDocument doc, ManualUnderwritingDecisionRequest request,
+            BigDecimal approvedAmt, BigDecimal discountBps) {
+        PolicyOverrideRecord audit = new PolicyOverrideRecord(
+            request.underwriterId(),
+            request.underwriterRole() != null ? request.underwriterRole() : "SENIOR_UNDERWRITER",
+            request.overrideType() != null ? request.overrideType() : "CAPACITY_EXCEPTION",
+            doc.getSnapshot().approvedAmount(),
+            approvedAmt,
+            discountBps,
+            request.reasonCode() != null ? request.reasonCode() : "STRONG_COMPENSATING_FACTORS",
+            request.justificationNotes(),
+            request.compensatingFactors(),
+            Instant.now());
+
+        List<PolicyOverrideRecord> overrides = doc.getUnderwriterOverrides() != null ? doc.getUnderwriterOverrides()
+            : new ArrayList<>();
+        overrides.add(audit);
+        doc.setUnderwriterOverrides(overrides);
+    }
+
+    private List<StipulationItem> addCustomStipulations(LoanApplicationDocument doc,
+            ManualUnderwritingDecisionRequest request) {
+        List<StipulationItem> stips = doc.getStipulations() != null ? doc.getStipulations() : new ArrayList<>();
+        if (request.customStipulationsToAdd() != null) {
+            for (String c : request.customStipulationsToAdd()) {
+                if (stips.stream().noneMatch(s -> s.getStipulationCode().equalsIgnoreCase(c))) {
+                    stips.add(new StipulationItem(c));
+                }
+            }
+        }
+        doc.setStipulations(stips);
+        return stips;
+    }
+
+    private void refreshSnapshot(LoanApplicationDocument doc, List<StipulationItem> stips,
+            BigDecimal approvedAmt, RateTerms rates) {
+        UnderwritingSnapshot old = doc.getSnapshot();
+        UnderwritingSnapshot refreshedSnap = new UnderwritingSnapshot(
+            ApplicationStatus.DECIDED_APPROVED.name(),
+            old.creditTier(),
+            old.creditScore(),
+            old.primaryCreditScore(),
+            old.coApplicantCreditScore(),
+            approvedAmt,
+            rates.buyRate(),
+            rates.contractApr(),
+            old.ltvRatio(),
+            old.dtiRatio(),
+            old.ptiRatio(),
+            stips.stream().map(StipulationItem::getStipulationCode).toList(),
+            List.of(),
+            null,
+            old.dealerReserve(),
+            Instant.now());
+
+        doc.setSnapshot(refreshedSnap);
+        doc.setRateLockExpiresAt(Instant.now().plus(14, ChronoUnit.DAYS));
+    }
+
+    private void updateStatusFromStipulations(LoanApplicationDocument doc) {
+        if (doc.areAllStipulationsCleared()) {
+            doc.setStatus(ApplicationStatus.STIPULATIONS_CLEARED);
+            contractService.publishReadyForContract(doc);
+        } else {
+            doc.setStatus(ApplicationStatus.STIPULATIONS_PENDING);
+        }
+    }
+
+    private record RateTerms(BigDecimal buyRate, BigDecimal contractApr) {}
+
 }
