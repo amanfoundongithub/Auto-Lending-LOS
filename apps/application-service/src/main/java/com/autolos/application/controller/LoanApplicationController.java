@@ -3,10 +3,7 @@ package com.autolos.application.controller;
 import com.autolos.application.models.ApplicationResponse;
 import com.autolos.application.models.CreateApplicationRequest;
 import com.autolos.application.models.SignContractRequest;
-import com.autolos.application.service.ApplicationLifecycleService;
-import com.autolos.application.service.ApplicationStipService;
-import com.autolos.application.service.ApplicationSubmissionService;
-import com.autolos.application.service.LoanApplicationService;
+import com.autolos.application.service.*;
 import com.autolos.contracts.dto.ManualUnderwritingDecisionRequest;
 import com.autolos.contracts.dto.PaystubVerificationRequest;
 
@@ -29,7 +26,7 @@ public class LoanApplicationController {
     private final ApplicationSubmissionService submissionService;
     private final ApplicationLifecycleService  lifecycleService;
     private final ApplicationStipService       stipService;
-
+    private final ApplicationContractService   contractService;
 
     @PostMapping
     public ResponseEntity<ApplicationResponse> createDraft(
@@ -58,7 +55,8 @@ public class LoanApplicationController {
             @PathVariable String id,
             @PathVariable String stipCode,
             @RequestParam(defaultValue = "UW-ADMIN") String underwriterId,
-            @RequestParam(defaultValue = "Verified") String notes) {
+            @RequestParam(defaultValue = "Verified") String notes
+    ) {
         return ResponseEntity.ok(stipService.verifyStipulation(id, stipCode, underwriterId, notes));
     }
 
@@ -67,7 +65,8 @@ public class LoanApplicationController {
         @PathVariable String id,
         @PathVariable String stipCode,
         @RequestParam(defaultValue = "UW-ADMIN") String underwriterId,
-        @RequestParam(defaultValue = "Verified") String notes) {
+        @RequestParam(defaultValue = "Verified") String notes
+    ) {
         return ResponseEntity.ok(stipService.waiveStipulation(id, stipCode, underwriterId, notes));
     }
 
@@ -75,14 +74,13 @@ public class LoanApplicationController {
     public ResponseEntity<ApplicationResponse> signContract(
             @PathVariable String id,
             @RequestBody(required = false) SignContractRequest request,
-            HttpServletRequest httpRequest) {
-
+            HttpServletRequest httpRequest
+    ) {
         String role = (request != null && request.signerRole() != null) ? request.signerRole() : "PRIMARY";
         String signer = (request != null && request.signerName() != null) ? request.signerName() : "Aman Raj";
         String ip = (request != null && request.ipAddress() != null) ? request.ipAddress()
                 : httpRequest.getRemoteAddr();
-
-        return ResponseEntity.ok(service.signContract(id, role, signer, ip));
+        return ResponseEntity.ok(contractService.signContract(id, role, signer, ip));
     }
 
     @PostMapping("/{id}/request-funding")
