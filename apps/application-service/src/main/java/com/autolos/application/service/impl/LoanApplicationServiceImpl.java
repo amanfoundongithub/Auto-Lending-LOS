@@ -10,12 +10,10 @@ import com.autolos.application.service.LoanApplicationService;
 import com.autolos.contracts.dto.CapacityRecalculationRequest;
 import com.autolos.contracts.dto.CapacityRecalculationResponse;
 import com.autolos.contracts.dto.ContractGenerationResponse;
-import com.autolos.contracts.dto.CounterOfferDetails;
 import com.autolos.contracts.dto.DealerReserveDetails;
 import com.autolos.contracts.dto.IncomeVerificationResult;
 import com.autolos.contracts.dto.PaystubVerificationRequest;
 import com.autolos.contracts.dto.TilaContractRequest;
-import com.autolos.contracts.dto.DealStructureDto;
 import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.events.ApplicationReadyForContractPayload;
 import com.autolos.contracts.events.DomainEvent;
@@ -25,7 +23,6 @@ import com.autolos.messaging.EventPublisher;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -45,19 +42,6 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
     private final RestClient decisionClient;
     private final RestClient docsClient;
     private final IncomeVerificationCalculator incomeCalculator;
-
-    public record RateRefreshRequest(
-            String creditTier,
-            int tenorMonths,
-            BigDecimal totalFinanced,
-            BigDecimal dealerMarkupRate) {
-    }
-
-    public record RateRefreshResponse(
-            BigDecimal buyRate,
-            BigDecimal contractApr,
-            DealerReserveDetails dealerReserve) {
-    }
 
     public LoanApplicationServiceImpl(
             EventPublisher eventPublisher,
