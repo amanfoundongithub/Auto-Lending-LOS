@@ -23,12 +23,13 @@ import org.springframework.web.bind.annotation.*;
 public class LoanApplicationController {
 
     private final LoanApplicationService service;
-    private final ApplicationSubmissionService submissionService;
-    private final ApplicationLifecycleService  lifecycleService;
-    private final ApplicationStipService       stipService;
-    private final ApplicationContractService   contractService;
-    private final ApplicationFundingService    fundingService;
-    private final ApplicationDecisionService   decisionService;
+    private final ApplicationSubmissionService   submissionService;
+    private final ApplicationLifecycleService    lifecycleService;
+    private final ApplicationStipService         stipService;
+    private final ApplicationContractService     contractService;
+    private final ApplicationFundingService      fundingService;
+    private final ApplicationDecisionService     decisionService;
+    private final ApplicationCounterOfferService counterOfferService;
 
     @PostMapping
     public ResponseEntity<ApplicationResponse> createDraft(
@@ -100,27 +101,23 @@ public class LoanApplicationController {
         return ResponseEntity.ok(decisionService.applyUnderwriterDecision(id, request));
     }
 
-    public record AcceptCounterRequest(String acceptedBy) {
-    }
-
-    public record RejectCounterRequest(String reason) {
-    }
-
     @PostMapping("/{id}/counter-offer/accept")
     public ResponseEntity<ApplicationResponse> acceptCounterOffer(
-            @PathVariable String id,
-            @RequestBody(required = false) AcceptCounterRequest request) {
+        @PathVariable String id,
+        @RequestBody(required = false) AcceptCounterRequest request
+    ) {
         String acceptedBy = (request != null && request.acceptedBy() != null) ? request.acceptedBy() : "DEALER-USER";
-        return ResponseEntity.ok(service.acceptCounterOffer(id, acceptedBy));
+        return ResponseEntity.ok(counterOfferService.acceptCounterOffer(id, acceptedBy));
     }
 
     @PostMapping("/{id}/counter-offer/reject")
     public ResponseEntity<ApplicationResponse> rejectCounterOffer(
-            @PathVariable String id,
-            @RequestBody(required = false) RejectCounterRequest request) {
+        @PathVariable String id,
+        @RequestBody(required = false) RejectCounterRequest request
+    ) {
         String reason = (request != null && request.reason() != null) ? request.reason()
                 : "Customer declined additional down payment";
-        return ResponseEntity.ok(service.rejectCounterOffer(id, reason));
+        return ResponseEntity.ok(counterOfferService.rejectCounterOffer(id, reason));
     }
 
     @PostMapping("/{id}/re-rate")
@@ -139,5 +136,13 @@ public class LoanApplicationController {
             @Valid @RequestBody PaystubVerificationRequest request) {
         return ResponseEntity.ok(service.verifyPaystubIncome(id, request));
     }
+
+    public record AcceptCounterRequest(
+        String acceptedBy
+    ) {}
+
+    public record RejectCounterRequest(
+        String reason
+    ) {}
 
 }
