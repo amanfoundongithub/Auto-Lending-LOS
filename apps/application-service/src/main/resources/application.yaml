@@ -22,3 +22,9 @@ management:
   endpoint:
     health:
       show-details: always
+
+services:
+  decision:
+    url: http://localhost:8084
+  docs:
+    url: http://localhost:8087
