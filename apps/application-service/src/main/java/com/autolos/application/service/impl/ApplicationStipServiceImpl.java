@@ -1,0 +1,84 @@
+package com.autolos.application.service.impl;
+
+import com.autolos.application.domain.LoanApplicationDocument;
+import com.autolos.application.mapper.ApplicationMapper;
+import com.autolos.application.models.ApplicationResponse;
+import com.autolos.application.repository.LoanApplicationRepository;
+import com.autolos.application.service.ApplicationContractService;
+import com.autolos.application.service.ApplicationStipService;
+import com.autolos.contracts.enums.ApplicationStatus;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
+import java.time.Instant;
+
+@Service
+@Slf4j
+@RequiredArgsConstructor
+public class ApplicationStipServiceImpl implements ApplicationStipService {
+
+    private final LoanApplicationRepository  repository;
+    private final ApplicationMapper          mapper;
+    private final ApplicationContractService contractService;
+
+    @Override
+    public ApplicationResponse verifyStipulation(String applicationId, String stipCode, String underwriterId, String underwriterNotes) {
+        return processStipsReview(
+            applicationId,
+            stipCode,
+            underwriterId,
+            underwriterNotes,
+            true
+        );
+    }
+
+    @Override
+    public ApplicationResponse waiveStipulation(String applicationId, String stipCode, String underwriterId, String underwriterNotes) {
+        return processStipsReview(
+            applicationId,
+            stipCode,
+            underwriterId,
+            underwriterNotes,
+            false
+        );
+    }
+
+    private ApplicationResponse processStipsReview(
+        String applicationId,
+        String stipCode,
+        String underwriterId,
+        String underwriterNotes,
+        boolean isVerify
+    ) {
+        LoanApplicationDocument doc = repository.findById(applicationId)
+            .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
+
+        if (doc.getStipulations() != null) {
+            doc.getStipulations().stream()
+                .filter(s -> s.getStipulationCode().equalsIgnoreCase(stipCode))
+                .findFirst()
+                .ifPresent(s -> {
+                    if (isVerify) {
+                        s.verify(underwriterId, underwriterNotes);
+                        log.info("[STIP VERIFIED] AppId='{}', Stip='{}', By='{}'", applicationId, stipCode,
+                            underwriterId);
+                    } else {
+                        s.waive(underwriterId, underwriterNotes);
+                        log.info("[STIP WAIVED] AppId='{}', Stip='{}', By='{}'", applicationId, stipCode,
+                            underwriterId);
+                    }
+                });
+        }
+
+        if (doc.areAllStipulationsCleared() && doc.getStatus() == ApplicationStatus.STIPULATIONS_PENDING) {
+            doc.setStatus(ApplicationStatus.STIPULATIONS_CLEARED);
+            log.info("[ALL STIPS CLEARED] Transitioning AppId='{}' to STIPULATIONS_CLEARED", applicationId);
+            contractService.publishReadyForContract(doc);
+        }
+
+        doc.setUpdatedAt(Instant.now());
+        return mapper.toResponse(repository.save(doc));
+    }
+
+}
