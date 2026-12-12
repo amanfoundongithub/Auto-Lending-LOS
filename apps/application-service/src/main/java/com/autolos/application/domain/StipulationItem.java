@@ -1,13 +1,20 @@
 package com.autolos.application.domain;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import java.time.Instant;
 
+@Setter
+@Getter
 public class StipulationItem {
+
     private String stipulationCode;
     private StipulationStatus status;
     private String documentId;
     private String verifiedBy;
     private Instant updatedAt;
+    private String underwriterNotes;
 
     public StipulationItem() {}
 
@@ -23,30 +30,18 @@ public class StipulationItem {
         this.updatedAt = Instant.now();
     }
 
-    public void verify(String underwriterId) {
+    public void verify(String underwriterId, String underwriterNotes) {
         this.status = StipulationStatus.VERIFIED;
+        this.underwriterNotes = underwriterNotes;
         this.verifiedBy = underwriterId;
         this.updatedAt = Instant.now();
     }
 
-    public void waive(String underwriterId) {
+    public void waive(String underwriterId, String underwriterNotes) {
         this.status = StipulationStatus.WAIVED;
         this.verifiedBy = underwriterId;
+        this.underwriterNotes = underwriterNotes;
         this.updatedAt = Instant.now();
     }
 
-    public String getStipulationCode() { return stipulationCode; }
-    public void setStipulationCode(String stipulationCode) { this.stipulationCode = stipulationCode; }
-
-    public StipulationStatus getStatus() { return status; }
-    public void setStatus(StipulationStatus status) { this.status = status; }
-
-    public String getDocumentId() { return documentId; }
-    public void setDocumentId(String documentId) { this.documentId = documentId; }
-
-    public String getVerifiedBy() { return verifiedBy; }
-    public void setVerifiedBy(String verifiedBy) { this.verifiedBy = verifiedBy; }
-
-    public Instant getUpdatedAt() { return updatedAt; }
-    public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
 }
