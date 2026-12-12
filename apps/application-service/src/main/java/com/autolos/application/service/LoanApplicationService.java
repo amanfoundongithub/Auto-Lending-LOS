@@ -9,10 +9,6 @@ import java.util.List;
 
 public interface LoanApplicationService {
 
-    ApplicationResponse verifyStipulation(String applicationId, String stipCode, String underwriterId);
-
-    ApplicationResponse waiveStipulation(String applicationId, String stipCode, String underwriterId);
-
     void recordContractGenerated(String applicationId, String contractId, String contractDocumentId);
 
     ApplicationResponse signContract(String applicationId, String signerRole, String signerName, String ipAddress);

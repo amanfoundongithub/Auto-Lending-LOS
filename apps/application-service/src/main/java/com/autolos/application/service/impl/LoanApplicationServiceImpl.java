@@ -5,7 +5,6 @@ import com.autolos.application.domain.SignatureRecord;
 import com.autolos.application.domain.StipulationItem;
 import com.autolos.application.domain.UnderwritingSnapshot;
 import com.autolos.application.models.ApplicationResponse;
-import com.autolos.application.models.CreateApplicationRequest;
 import com.autolos.application.repository.LoanApplicationRepository;
 import com.autolos.application.service.IncomeVerificationCalculator;
 import com.autolos.application.service.LoanApplicationService;
@@ -24,7 +23,6 @@ import com.autolos.contracts.dto.TradeInDetailsDto;
 import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.enums.CreditTier;
 import com.autolos.contracts.events.ApplicationReadyForContractPayload;
-import com.autolos.contracts.events.ApplicationSubmittedPayload;
 import com.autolos.contracts.events.DecisionRenderedPayload;
 import com.autolos.contracts.events.DomainEvent;
 import com.autolos.contracts.events.FundingRequestedPayload;
@@ -37,8 +35,7 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+
 
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
@@ -83,50 +80,8 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
     }
 
 
-    @Override
-    public ApplicationResponse verifyStipulation(String applicationId, String stipCode, String underwriterId) {
-        return processStipulationReview(applicationId, stipCode, underwriterId, true);
-    }
 
-    @Override
-    public ApplicationResponse waiveStipulation(String applicationId, String stipCode, String underwriterId) {
-        return processStipulationReview(applicationId, stipCode, underwriterId, false);
-    }
 
-    private ApplicationResponse processStipulationReview(
-            String applicationId,
-            String stipCode,
-            String underwriterId,
-            boolean isVerify) {
-        LoanApplicationDocument doc = repository.findById(applicationId)
-                .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
-
-        if (doc.getStipulations() != null) {
-            doc.getStipulations().stream()
-                    .filter(s -> s.getStipulationCode().equalsIgnoreCase(stipCode))
-                    .findFirst()
-                    .ifPresent(s -> {
-                        if (isVerify) {
-                            s.verify(underwriterId);
-                            log.info("[STIP VERIFIED] AppId='{}', Stip='{}', By='{}'", applicationId, stipCode,
-                                    underwriterId);
-                        } else {
-                            s.waive(underwriterId);
-                            log.info("[STIP WAIVED] AppId='{}', Stip='{}', By='{}'", applicationId, stipCode,
-                                    underwriterId);
-                        }
-                    });
-        }
-
-        if (doc.areAllStipulationsCleared() && doc.getStatus() == ApplicationStatus.STIPULATIONS_PENDING) {
-            doc.setStatus(ApplicationStatus.STIPULATIONS_CLEARED);
-            log.info("[ALL STIPS CLEARED] Transitioning AppId='{}' to STIPULATIONS_CLEARED", applicationId);
-            publishReadyForContract(doc);
-        }
-
-        doc.setUpdatedAt(Instant.now());
-        return toResponse(repository.save(doc));
-    }
 
     private void publishReadyForContract(LoanApplicationDocument doc) {
         ApplicationReadyForContractPayload payload = new ApplicationReadyForContractPayload(
@@ -616,7 +571,7 @@ public ApplicationResponse verifyPaystubIncome(String applicationId, PaystubVeri
     // 3. Evaluate Variance
     if (!result.toleranceExceeded()) {
         // CASE A: Within 10% tolerance -> Clear stipulation
-        incomeStip.verify("AUTO_INCOME_CALCULATOR");
+        incomeStip.verify("AUTO_INCOME_CALCULATOR", "notes");
         log.info("[INCOME VERIFIED] AppId='{}', Stated='${}', Verified='${}', Variance='{}%' -> Stipulation CLEARED",
                 applicationId, statedMonthly, result.verifiedMonthlyIncome(), result.variancePercentage());
 
