@@ -2,6 +2,7 @@ package com.autolos.document.domain;
 
 import java.time.Instant;
 
+import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -11,6 +12,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
 @Setter
 @Getter
 @NoArgsConstructor
+@AllArgsConstructor
 @Document(collection = "documents")
 public class DocumentMetadata {
 
@@ -26,5 +28,25 @@ public class DocumentMetadata {
     private String  storageLocation;          // S3/MinIO bucket path or disk key ("buckets/autolos-docs/APP-XXXX/...")
     private String  uploadedBy;               // "DEALER-USER", "SYSTEM", "UW-SARAH"
     private Instant createdAt;                // Audit timestamp
+
+    public DocumentMetadata(
+            String documentId,
+            String applicationId,
+            String documentType,
+            String fileName,
+            String contentType,
+            Long fileSizeBytes,
+            String storageLocation,
+            String uploadedBy) {
+        this.documentId = documentId;
+        this.applicationId = applicationId;
+        this.documentType = documentType;
+        this.fileName = fileName;
+        this.contentType = contentType;
+        this.fileSizeBytes = fileSizeBytes;
+        this.storageLocation = storageLocation;
+        this.uploadedBy = uploadedBy;
+        this.createdAt = Instant.now();
+    }
 
 }
