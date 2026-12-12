@@ -6,6 +6,7 @@ import com.autolos.application.models.ApplicationResponse;
 import com.autolos.application.models.CreateApplicationRequest;
 import com.autolos.application.repository.LoanApplicationRepository;
 import com.autolos.application.service.ApplicationSubmissionService;
+import com.autolos.contracts.constants.ApplicationEvents;
 import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.events.ApplicationSubmittedPayload;
 import com.autolos.contracts.events.DomainEvent;
@@ -87,10 +88,11 @@ public class ApplicationSubmissionServiceImpl implements ApplicationSubmissionSe
 
         String correlationId = MDC.get(CorrelationIdFilter.MDC_KEY);
         DomainEvent<ApplicationSubmittedPayload> event = DomainEvent.of(
-            "APPLICATION_SUBMITTED",
+            ApplicationEvents.APPLICATION_SUBMITTED_EVENT,
             saved.getId(),
             correlationId,
-            payload);
+            payload
+        );
 
         eventPublisher.publish(event);
         log.info("[APPLICATION_SUBMIT] Successfully submitted applicationId={}", applicationId);
