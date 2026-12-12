@@ -13,7 +13,7 @@ import org.springframework.context.annotation.Bean;
 @SpringBootApplication(scanBasePackages = {"com.autolos.application", "com.autolos.messaging"})
 public class ApplicationServiceApplication {
 
-	public static void main(String[] args) {
+    static void main(String[] args) {
 		SpringApplication.run(ApplicationServiceApplication.class, args);
 	}
 
