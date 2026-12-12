@@ -82,65 +82,6 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
         this.incomeCalculator = incomeCalculator;
     }
 
-
-    @Override
-    public void updateDecision(String applicationId, DecisionRenderedPayload payload) {
-        LoanApplicationDocument doc = repository.findById(applicationId)
-                .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
-
-        if (doc.getStatus() != ApplicationStatus.SUBMITTED && doc.getStatus() != ApplicationStatus.IN_REVIEW) {
-            throw new IllegalStateException(
-                    "Application must be in SUBMITTED/IN_REVIEW state before applying a decision. Current: "
-                            + doc.getStatus());
-        }
-
-        UnderwritingSnapshot snapshot = new UnderwritingSnapshot(
-                payload.decisionStatus() != null ? payload.decisionStatus().name() : null,
-                payload.creditTier() != null ? payload.creditTier().name() : null,
-                payload.creditScore(),
-                payload.primaryCreditScore(),
-                payload.coApplicantCreditScore(),
-                payload.approvedAmount(),
-                payload.buyRate(),
-                payload.contractApr(),
-                payload.ltvRatio(),
-                payload.dtiRatio(),
-                payload.ptiRatio(),
-                payload.requiredStipulations(),
-                payload.adverseActionReasons(),
-                payload.counterOffer(),
-                payload.dealerReserve(),
-                payload.complianceCheckResult(),
-                Instant.now());
-
-        doc.setSnapshot(snapshot);
-        doc.setRateLockExpiresAt(Instant.now().plus(14, ChronoUnit.DAYS));
-
-        if (payload.decisionStatus() == ApplicationStatus.DECIDED_COUNTER_OFFER) {
-            doc.setStatus(ApplicationStatus.DECIDED_COUNTER_OFFER);
-            doc.setActiveCounterOffer(payload.counterOffer());
-            log.info("[COUNTER OFFER ISSUED] AppId='{}', CounterLoan='${}', AdditionalDown='${}'",
-                    applicationId, payload.counterOffer().counterLoanAmount(),
-                    payload.counterOffer().additionalDownPaymentRequired());
-        } else if (payload.decisionStatus() == ApplicationStatus.DECIDED_APPROVED) {
-            if (payload.requiredStipulations() != null && !payload.requiredStipulations().isEmpty()) {
-                List<StipulationItem> items = payload.requiredStipulations().stream()
-                        .map(StipulationItem::new)
-                        .toList();
-                doc.setStipulations(new ArrayList<>(items));
-                doc.setStatus(ApplicationStatus.STIPULATIONS_PENDING);
-            } else {
-                doc.setStipulations(new ArrayList<>());
-                doc.setStatus(ApplicationStatus.STIPULATIONS_CLEARED);
-                publishReadyForContract(doc);
-            }
-        } else {
-            doc.setStatus(payload.decisionStatus());
-        }
-        doc.setUpdatedAt(Instant.now());
-        repository.save(doc);
-    }
-
     @Override
     public void attachUploadedDocument(String applicationId, String documentType, String documentId) {
         LoanApplicationDocument doc = repository.findById(applicationId)

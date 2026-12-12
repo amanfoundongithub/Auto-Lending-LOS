@@ -11,8 +11,6 @@ import java.util.Optional;
 
 public interface LoanApplicationService {
 
-    void updateDecision(String applicationId, DecisionRenderedPayload payload);
-
     void attachUploadedDocument(String applicationId, String documentType, String documentId);
 
     ApplicationResponse verifyStipulation(String applicationId, String stipCode, String underwriterId);
