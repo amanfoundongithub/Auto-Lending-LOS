@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.util.UUID;
 
 @Service
 public class LocalStorageService implements StorageService {
@@ -29,7 +30,7 @@ public class LocalStorageService implements StorageService {
 
     @Override
     public String store(InputStream inputStream, long size, String contentType, String applicationId, String fileName) {
-        String storageKey = applicationId + "/" + fileName;
+        String storageKey = applicationId + "/" + UUID.randomUUID().toString().substring(0, 8) +  "_" + fileName;
         try {
             Path destination = this.rootLocation.resolve(storageKey).normalize().toAbsolutePath();
             if(!destination.getParent().equals(this.rootLocation.toAbsolutePath())) {
