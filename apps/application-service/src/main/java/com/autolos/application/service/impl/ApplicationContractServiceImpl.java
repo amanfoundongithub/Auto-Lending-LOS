@@ -9,6 +9,7 @@ import com.autolos.application.service.ApplicationContractService;
 import com.autolos.contracts.constants.ApplicationEvents;
 import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.events.ApplicationReadyForContractPayload;
+import com.autolos.contracts.dto.TilaDealDetails;
 import com.autolos.contracts.events.DomainEvent;
 import com.autolos.logging.CorrelationIdFilter;
 import com.autolos.messaging.EventPublisher;
@@ -40,7 +41,15 @@ public class ApplicationContractServiceImpl implements ApplicationContractServic
                 : doc.getDealStructure().requestedLoanAmount(),
             doc.getSnapshot() != null ? doc.getSnapshot().contractApr() : null,
             doc.getDealStructure().tenorMonths(),
-            Instant.now());
+            Instant.now(),
+            new TilaDealDetails(
+                doc.getVehicle().purchasePrice(),
+                doc.getDealStructure().downPayment(),
+                doc.getDealStructure().tradeInAllowance(),
+                doc.getDealStructure().tradeInPayoff(),
+                doc.getDealStructure().gapInsuranceAmount(),
+                doc.getDealStructure().warrantyAmount(),
+                doc.getDealStructure().fees()));
 
         String correlationId = MDC.get(CorrelationIdFilter.MDC_KEY);
         DomainEvent<ApplicationReadyForContractPayload> event = DomainEvent.of(

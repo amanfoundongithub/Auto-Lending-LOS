@@ -130,7 +130,17 @@ public class TilaContractPdfRenderer {
             addItemRow(itemTable, "3. Unpaid Balance of Cash Price (Line 1 minus Line 2)", unpaidBalance, true);
             addItemRow(itemTable, "4. Optional GAP Protection Program Financed", req.gapInsuranceAmount() != null ? req.gapInsuranceAmount() : BigDecimal.ZERO, false);
             addItemRow(itemTable, "5. Optional Vehicle Extended Service Contract / Warranty Financed", req.warrantyAmount() != null ? req.warrantyAmount() : BigDecimal.ZERO, false);
-            addItemRow(itemTable, "6. TOTAL AMOUNT FINANCED (Line 3 + Line 4 + Line 5)", req.amountFinanced(), true);
+            int line = 6;
+            if (req.dealDetails() != null) {
+                for (var fee : req.dealDetails().fees()) {
+                    if (fee.includedInAmountFinanced()) {
+                        String payee = fee.paidTo() == null || fee.paidTo().isBlank() ? "" : " (" + fee.paidTo() + ")";
+                        addItemRow(itemTable, line++ + ". " + fee.description() + payee,
+                                fee.amount() != null ? fee.amount() : BigDecimal.ZERO, false);
+                    }
+                }
+            }
+            addItemRow(itemTable, line + ". TOTAL AMOUNT FINANCED", req.amountFinanced(), true);
             document.add(itemTable);
 
             // 7. Electronic Signature Audit Blocks (Page 1)

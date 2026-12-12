@@ -3,6 +3,8 @@ package com.autolos.document.service;
 import com.autolos.contracts.events.ApplicationReadyForContractPayload;
 import com.autolos.contracts.events.ContractGeneratedPayload;
 import com.autolos.contracts.events.DomainEvent;
+import com.autolos.contracts.dto.TilaDealDetails;
+import com.autolos.contracts.dto.TilaFeeDto;
 import com.autolos.document.storage.StoragePort;
 import com.autolos.logging.CorrelationIdFilter;
 import com.autolos.messaging.EventPublisher;
@@ -57,6 +59,7 @@ public class ContractGenerationService {
             "numberOfPayments": %d,
             "monthlyPaymentAmount": "$%s"
           },
+          "tilaItemization": %s,
           "governingLaw": "Uniform Consumer Credit Code (UCCC)",
           "lienholder": "Auto-LOS Capital Lending Services, Inc.",
           "generatedAt": "%s"
@@ -74,6 +77,7 @@ public class ContractGenerationService {
                 schedule.totalOfPayments(),
                 schedule.tenorMonths(),
                 schedule.monthlyPayment(),
+                itemizationJson(payload.tilaDealDetails()),
                 Instant.now()
         );
 
@@ -100,5 +104,36 @@ public class ContractGenerationService {
         );
 
         eventPublisher.publish(event);
+    }
+
+    private String itemizationJson(TilaDealDetails details) {
+        if (details == null) return "null";
+        String fees = details.fees().stream().map(this::feeJson)
+                .collect(java.util.stream.Collectors.joining(","));
+        return "{\"cashPrice\":" + jsonNumber(details.cashPrice())
+                + ",\"downPayment\":" + jsonNumber(details.downPayment())
+                + ",\"tradeInAllowance\":" + jsonNumber(details.tradeInAllowance())
+                + ",\"tradeInPayoff\":" + jsonNumber(details.tradeInPayoff())
+                + ",\"netTradeEquity\":" + jsonNumber(details.netTradeEquity())
+                + ",\"gapInsuranceAmount\":" + jsonNumber(details.gapInsuranceAmount())
+                + ",\"warrantyAmount\":" + jsonNumber(details.warrantyAmount())
+                + ",\"fees\":[" + fees + "]}";
+    }
+
+    private String feeJson(TilaFeeDto fee) {
+        return "{\"description\":\"" + escapeJson(fee.description())
+                + "\",\"amount\":" + jsonNumber(fee.amount())
+                + ",\"paidTo\":\"" + escapeJson(fee.paidTo())
+                + "\",\"includedInAmountFinanced\":" + fee.includedInAmountFinanced() + "}";
+    }
+
+    private String jsonNumber(java.math.BigDecimal value) {
+        return value == null ? "null" : value.toPlainString();
+    }
+
+    private String escapeJson(String value) {
+        if (value == null) return "";
+        return value.replace("\\", "\\\\").replace("\"", "\\\"")
+                .replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t");
     }
 }

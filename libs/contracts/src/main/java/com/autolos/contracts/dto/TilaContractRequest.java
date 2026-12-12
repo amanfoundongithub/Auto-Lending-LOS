@@ -30,4 +30,5 @@ public record TilaContractRequest(
         String primarySignatureIp,
         String coBuyerSignatureId,
         String coBuyerSignatureTimestamp,
-        String coBuyerSignatureIp) {}
+        String coBuyerSignatureIp,
+        TilaDealDetails dealDetails) {}

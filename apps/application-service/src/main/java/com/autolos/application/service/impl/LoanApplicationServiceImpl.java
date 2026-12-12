@@ -14,6 +14,7 @@ import com.autolos.contracts.dto.DealerReserveDetails;
 import com.autolos.contracts.dto.IncomeVerificationResult;
 import com.autolos.contracts.dto.PaystubVerificationRequest;
 import com.autolos.contracts.dto.TilaContractRequest;
+import com.autolos.contracts.dto.TilaDealDetails;
 import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.events.ApplicationReadyForContractPayload;
 import com.autolos.contracts.events.DomainEvent;
@@ -68,7 +69,15 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
                         : doc.getDealStructure().requestedLoanAmount(),
                 doc.getSnapshot() != null ? doc.getSnapshot().contractApr() : null,
                 doc.getDealStructure().tenorMonths(),
-                Instant.now());
+                Instant.now(),
+                new TilaDealDetails(
+                        doc.getVehicle().purchasePrice(),
+                        doc.getDealStructure().downPayment(),
+                        doc.getDealStructure().tradeInAllowance(),
+                        doc.getDealStructure().tradeInPayoff(),
+                        doc.getDealStructure().gapInsuranceAmount(),
+                        doc.getDealStructure().warrantyAmount(),
+                        doc.getDealStructure().fees()));
 
         String correlationId = MDC.get(CorrelationIdFilter.MDC_KEY);
         DomainEvent<ApplicationReadyForContractPayload> event = DomainEvent.of(
@@ -226,7 +235,10 @@ public void generateTilaContractDocument(LoanApplicationDocument doc) {
             LocalDate.now().plusMonths(1).withDayOfMonth(1),
             doc.getVehicle().purchasePrice(),
             doc.getDealStructure().downPayment() != null ? doc.getDealStructure().downPayment() : BigDecimal.ZERO,
-            doc.getDealStructure().tradeInAllowance() != null ? doc.getDealStructure().tradeInAllowance() : BigDecimal.ZERO,
+            (doc.getDealStructure().tradeInAllowance() != null
+                    ? doc.getDealStructure().tradeInAllowance() : BigDecimal.ZERO)
+                    .subtract(doc.getDealStructure().tradeInPayoff() != null
+                            ? doc.getDealStructure().tradeInPayoff() : BigDecimal.ZERO),
             doc.getDealStructure().gapInsuranceAmount(),
             doc.getDealStructure().warrantyAmount(),
             doc.getPrimarySignatureRecord() != null ? doc.getPrimarySignatureRecord().signedBy() : null,
@@ -234,7 +246,15 @@ public void generateTilaContractDocument(LoanApplicationDocument doc) {
             doc.getPrimarySignatureRecord() != null ? doc.getPrimarySignatureRecord().ipAddress() : null,
             doc.getCoApplicantSignatureRecord() != null ? doc.getCoApplicantSignatureRecord().signedBy() : null,
             doc.getCoApplicantSignatureRecord() != null ? doc.getCoApplicantSignatureRecord().signedAt().toString() : null,
-            doc.getCoApplicantSignatureRecord() != null ? doc.getCoApplicantSignatureRecord().ipAddress() : null
+            doc.getCoApplicantSignatureRecord() != null ? doc.getCoApplicantSignatureRecord().ipAddress() : null,
+            new TilaDealDetails(
+                    doc.getVehicle().purchasePrice(),
+                    doc.getDealStructure().downPayment(),
+                    doc.getDealStructure().tradeInAllowance(),
+                    doc.getDealStructure().tradeInPayoff(),
+                    doc.getDealStructure().gapInsuranceAmount(),
+                    doc.getDealStructure().warrantyAmount(),
+                    doc.getDealStructure().fees())
     );
 
     ContractGenerationResponse resp = docsClient.post()

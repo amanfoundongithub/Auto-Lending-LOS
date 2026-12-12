@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import java.math.BigDecimal;
+import java.util.List;
 
 public record DealStructureDto(
 
@@ -37,9 +38,21 @@ public record DealStructureDto(
 	BigDecimal warrantyAmount,
 	
 	@PositiveOrZero 
-	BigDecimal dealerMarkupRate
+	BigDecimal dealerMarkupRate,
+	List<TilaFeeDto> fees
 	
 ) {
+	public DealStructureDto {
+		fees = fees == null ? List.of() : List.copyOf(fees);
+	}
+
+	public DealStructureDto(BigDecimal requestedLoanAmount, BigDecimal downPayment, BigDecimal tradeInAllowance,
+			BigDecimal tradeInPayoff, TradeInDetailsDto tradeInDetails, Integer tenorMonths,
+			BigDecimal gapInsuranceAmount, BigDecimal warrantyAmount, BigDecimal dealerMarkupRate) {
+		this(requestedLoanAmount, downPayment, tradeInAllowance, tradeInPayoff, tradeInDetails, tenorMonths,
+				gapInsuranceAmount, warrantyAmount, dealerMarkupRate, List.of());
+	}
+
 	public DealStructureDto(
             BigDecimal requestedLoanAmount,
             BigDecimal downPayment,
@@ -49,6 +62,6 @@ public record DealStructureDto(
             BigDecimal gapInsuranceAmount,
             BigDecimal warrantyAmount,
             BigDecimal dealerMarkupRate) {
-        this(requestedLoanAmount, downPayment, tradeInAllowance, tradeInPayoff, null, tenorMonths, gapInsuranceAmount, warrantyAmount, dealerMarkupRate);
+        this(requestedLoanAmount, downPayment, tradeInAllowance, tradeInPayoff, null, tenorMonths, gapInsuranceAmount, warrantyAmount, dealerMarkupRate, List.of());
     }
 }
