@@ -121,8 +121,10 @@ public class LoanApplicationController {
     }
 
     @PostMapping("/{id}/re-rate")
-    public ResponseEntity<ApplicationResponse> reRateApplication(@PathVariable String id) {
-        return ResponseEntity.ok(service.reRateApplication(id));
+    public ResponseEntity<ApplicationResponse> reRateApplication(
+        @PathVariable String id
+    ) {
+        return ResponseEntity.ok(lifecycleService.reRateApplication(id));
     }
 
     @GetMapping("/workbench/manual-queue")
