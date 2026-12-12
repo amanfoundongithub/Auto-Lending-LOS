@@ -107,22 +107,6 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
     }
 
     @Override
-    public void recordContractGenerated(String applicationId, String contractId, String contractDocumentId) {
-        LoanApplicationDocument doc = repository.findById(applicationId)
-                .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
-
-        doc.setContractId(contractId);
-        doc.setContractDocumentId(contractDocumentId);
-        doc.setStatus(ApplicationStatus.CONTRACT_GENERATED);
-        doc.setUpdatedAt(Instant.now());
-
-        log.info("[CONTRACT ATTACHED] AppId='{}', ContractId='{}', DocId='{}' -> Transited to CONTRACT_GENERATED",
-                applicationId, contractId, contractDocumentId);
-
-        repository.save(doc);
-    }
-
-    @Override
     public ApplicationResponse signContract(String applicationId, String signerRole, String signerName,
             String ipAddress) {
         LoanApplicationDocument doc = repository.findById(applicationId)
