@@ -11,8 +11,6 @@ import java.util.Optional;
 
 public interface LoanApplicationService {
 
-    Optional<ApplicationResponse> getById(String applicationId);
-
     void updateDecision(String applicationId, DecisionRenderedPayload payload);
 
     void attachUploadedDocument(String applicationId, String documentType, String documentId);

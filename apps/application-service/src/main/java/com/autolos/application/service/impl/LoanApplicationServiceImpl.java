@@ -84,11 +84,6 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
 
 
     @Override
-    public Optional<ApplicationResponse> getById(String applicationId) {
-        return repository.findById(applicationId).map(this::toResponse);
-    }
-
-    @Override
     public void updateDecision(String applicationId, DecisionRenderedPayload payload) {
         LoanApplicationDocument doc = repository.findById(applicationId)
                 .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
