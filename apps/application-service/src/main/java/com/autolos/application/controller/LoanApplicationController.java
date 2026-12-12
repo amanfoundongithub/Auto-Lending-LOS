@@ -3,6 +3,7 @@ package com.autolos.application.controller;
 import com.autolos.application.models.ApplicationResponse;
 import com.autolos.application.models.CreateApplicationRequest;
 import com.autolos.application.models.SignContractRequest;
+import com.autolos.application.service.ApplicationLifecycleService;
 import com.autolos.application.service.ApplicationSubmissionService;
 import com.autolos.application.service.LoanApplicationService;
 import com.autolos.contracts.dto.ManualUnderwritingDecisionRequest;
@@ -25,6 +26,7 @@ public class LoanApplicationController {
 
     private final LoanApplicationService service;
     private final ApplicationSubmissionService submissionService;
+    private final ApplicationLifecycleService  lifecycleService;
 
 
     @PostMapping
@@ -43,8 +45,10 @@ public class LoanApplicationController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ApplicationResponse> getById(@PathVariable String id) {
-        return service.getById(id).map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
+    public ResponseEntity<ApplicationResponse> getById(
+        @PathVariable String id
+    ) {
+        return lifecycleService.getById(id).map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
     }
 
     @PostMapping("/{id}/stipulations/{stipCode}/verify")
