@@ -7,4 +7,6 @@ public class ApplicationEvents {
     }
 
     public static final String APPLICATION_SUBMITTED_EVENT = "APPLICATION_SUBMITTED";
+    public static final String APPLICATION_READY_FOR_CONTRACT_EVENT = "APPLICATION_READY_FOR_CONTRACT";
+
 }
