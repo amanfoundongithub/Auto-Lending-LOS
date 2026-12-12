@@ -7,6 +7,7 @@ import com.autolos.application.models.ApplicationResponse;
 import com.autolos.application.repository.LoanApplicationRepository;
 import com.autolos.application.service.ApplicationContractService;
 import com.autolos.application.service.ApplicationLifecycleService;
+import com.autolos.contracts.dto.DealerReserveDetails;
 import com.autolos.contracts.enums.ApplicationStatus;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -64,17 +65,17 @@ public class ApplicationLifecycleServiceImpl implements ApplicationLifecycleServ
             ? doc.getSnapshot().approvedAmount()
             : doc.getDealStructure().requestedLoanAmount();
 
-        LoanApplicationServiceImpl.RateRefreshRequest refreshReq = new LoanApplicationServiceImpl.RateRefreshRequest(
+        RateRefreshRequest refreshReq = new RateRefreshRequest(
             doc.getSnapshot().creditTier(),
             doc.getDealStructure().tenorMonths(),
             totalFinanced,
             doc.getDealStructure().dealerMarkupRate());
 
-        LoanApplicationServiceImpl.RateRefreshResponse freshRates = decisionClient.post()
+        RateRefreshResponse freshRates = decisionClient.post()
             .uri("/api/v1/decisions/rate-refresh")
             .body(refreshReq)
             .retrieve()
-            .body(LoanApplicationServiceImpl.RateRefreshResponse.class);
+            .body(RateRefreshResponse.class);
 
         if (freshRates == null) {
             throw new IllegalStateException("Received empty response from decision-service rate-refresh");
@@ -116,6 +117,19 @@ public class ApplicationLifecycleServiceImpl implements ApplicationLifecycleServ
             applicationId, freshRates.buyRate(), freshRates.contractApr(), saved.getRateLockExpiresAt());
 
         return mapper.toResponse(saved);
+    }
+
+    public record RateRefreshRequest(
+        String creditTier,
+        int tenorMonths,
+        BigDecimal totalFinanced,
+        BigDecimal dealerMarkupRate) {
+    }
+
+    public record RateRefreshResponse(
+        BigDecimal buyRate,
+        BigDecimal contractApr,
+        DealerReserveDetails dealerReserve) {
     }
 
     private ApplicationResponse toRes(LoanApplicationDocument doc) {
