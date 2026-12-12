@@ -4,6 +4,7 @@ import com.autolos.application.models.ApplicationResponse;
 import com.autolos.application.models.CreateApplicationRequest;
 import com.autolos.application.models.SignContractRequest;
 import com.autolos.application.service.ApplicationLifecycleService;
+import com.autolos.application.service.ApplicationStipService;
 import com.autolos.application.service.ApplicationSubmissionService;
 import com.autolos.application.service.LoanApplicationService;
 import com.autolos.contracts.dto.ManualUnderwritingDecisionRequest;
@@ -27,6 +28,7 @@ public class LoanApplicationController {
     private final LoanApplicationService service;
     private final ApplicationSubmissionService submissionService;
     private final ApplicationLifecycleService  lifecycleService;
+    private final ApplicationStipService       stipService;
 
 
     @PostMapping
@@ -55,8 +57,18 @@ public class LoanApplicationController {
     public ResponseEntity<ApplicationResponse> verifyStipulation(
             @PathVariable String id,
             @PathVariable String stipCode,
-            @RequestParam(defaultValue = "UW-ADMIN") String underwriterId) {
-        return ResponseEntity.ok(service.verifyStipulation(id, stipCode, underwriterId));
+            @RequestParam(defaultValue = "UW-ADMIN") String underwriterId,
+            @RequestParam(defaultValue = "Verified") String notes) {
+        return ResponseEntity.ok(stipService.verifyStipulation(id, stipCode, underwriterId, notes));
+    }
+
+    @PostMapping("/{id}/stipulations/{stipCode}/waive")
+    public ResponseEntity<ApplicationResponse> waiveStipulation(
+        @PathVariable String id,
+        @PathVariable String stipCode,
+        @RequestParam(defaultValue = "UW-ADMIN") String underwriterId,
+        @RequestParam(defaultValue = "Verified") String notes) {
+        return ResponseEntity.ok(stipService.waiveStipulation(id, stipCode, underwriterId, notes));
     }
 
     @PostMapping("/{id}/sign")
