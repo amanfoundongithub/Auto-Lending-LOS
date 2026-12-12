@@ -11,8 +11,6 @@ import java.util.Optional;
 
 public interface LoanApplicationService {
 
-    void attachUploadedDocument(String applicationId, String documentType, String documentId);
-
     ApplicationResponse verifyStipulation(String applicationId, String stipCode, String underwriterId);
 
     ApplicationResponse waiveStipulation(String applicationId, String stipCode, String underwriterId);

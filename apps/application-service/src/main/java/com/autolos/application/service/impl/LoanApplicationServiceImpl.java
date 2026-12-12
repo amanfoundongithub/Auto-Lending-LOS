@@ -82,32 +82,6 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
         this.incomeCalculator = incomeCalculator;
     }
 
-    @Override
-    public void attachUploadedDocument(String applicationId, String documentType, String documentId) {
-        LoanApplicationDocument doc = repository.findById(applicationId)
-                .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
-
-        boolean matched = false;
-        if (doc.getStipulations() != null) {
-            for (StipulationItem item : doc.getStipulations()) {
-                if (item.getStipulationCode().equalsIgnoreCase(documentType)) {
-                    item.attachDocument(documentId);
-                    matched = true;
-                    log.info("[STIP ATTACHED] AppId='{}', Stip='{}', DocId='{}'", applicationId, documentType,
-                            documentId);
-                    break;
-                }
-            }
-        }
-
-        if (!matched) {
-            log.warn("[STIP UNMATCHED] Received DocId='{}' for AppId='{}' with Type='{}' but no matching stip found",
-                    documentId, applicationId, documentType);
-        }
-
-        doc.setUpdatedAt(Instant.now());
-        repository.save(doc);
-    }
 
     @Override
     public ApplicationResponse verifyStipulation(String applicationId, String stipCode, String underwriterId) {
