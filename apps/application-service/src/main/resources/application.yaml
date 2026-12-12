@@ -2,11 +2,12 @@ server:
   port: 8083
 
 spring:
+  profiles:
+    active: local
+
   application:
     name: application-service
-  mongodb:
-    uri: 
-    
+
   rabbitmq:
     host: localhost
     port: 5672
