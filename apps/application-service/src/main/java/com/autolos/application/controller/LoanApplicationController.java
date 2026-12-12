@@ -3,6 +3,7 @@ package com.autolos.application.controller;
 import com.autolos.application.models.ApplicationResponse;
 import com.autolos.application.models.CreateApplicationRequest;
 import com.autolos.application.models.SignContractRequest;
+import com.autolos.application.service.ApplicationSubmissionService;
 import com.autolos.application.service.LoanApplicationService;
 import com.autolos.contracts.dto.ManualUnderwritingDecisionRequest;
 import com.autolos.contracts.dto.PaystubVerificationRequest;
@@ -12,29 +13,33 @@ import jakarta.validation.Valid;
 
 import java.util.List;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+@RequiredArgsConstructor
 @RestController
 @RequestMapping("/api/v1/applications")
 public class LoanApplicationController {
 
     private final LoanApplicationService service;
+    private final ApplicationSubmissionService submissionService;
 
-    public LoanApplicationController(LoanApplicationService service) {
-        this.service = service;
-    }
 
     @PostMapping
-    public ResponseEntity<ApplicationResponse> createDraft(@Valid @RequestBody CreateApplicationRequest request) {
-        ApplicationResponse created = service.createDraft(request);
+    public ResponseEntity<ApplicationResponse> createDraft(
+        @Valid @RequestBody CreateApplicationRequest request
+    ) {
+        ApplicationResponse created = submissionService.createDraft(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
     @PostMapping("/{id}/submit")
-    public ResponseEntity<ApplicationResponse> submit(@PathVariable String id) {
-        return ResponseEntity.ok(service.submit(id));
+    public ResponseEntity<ApplicationResponse> submit(
+        @PathVariable String id
+    ) {
+        return ResponseEntity.ok(submissionService.submit(id));
     }
 
     @GetMapping("/{id}")
