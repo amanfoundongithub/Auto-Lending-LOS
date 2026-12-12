@@ -27,6 +27,7 @@ public class LoanApplicationController {
     private final ApplicationLifecycleService  lifecycleService;
     private final ApplicationStipService       stipService;
     private final ApplicationContractService   contractService;
+    private final ApplicationFundingService    fundingService;
 
     @PostMapping
     public ResponseEntity<ApplicationResponse> createDraft(
@@ -84,8 +85,10 @@ public class LoanApplicationController {
     }
 
     @PostMapping("/{id}/request-funding")
-    public ResponseEntity<ApplicationResponse> requestFunding(@PathVariable String id) {
-        return ResponseEntity.ok(service.requestFunding(id));
+    public ResponseEntity<ApplicationResponse> requestFunding(
+        @PathVariable String id
+    ) {
+        return ResponseEntity.ok(fundingService.requestFunding(id));
     }
 
     public record AcceptCounterRequest(String acceptedBy) {
