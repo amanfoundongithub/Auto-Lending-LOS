@@ -113,6 +113,14 @@ public class ApplicationDecisionServiceImpl implements ApplicationDecisionServic
         return approveWithException(applicationId, doc, request);
     }
 
+    @Override
+    public List<ApplicationResponse> getManualReviewQueue() {
+        return repository.findByStatus(ApplicationStatus.PENDING_MANUAL_REVIEW)
+            .stream()
+            .map(this::toRes)
+            .toList();
+    }
+
     private LoanApplicationDocument findApplication(String applicationId) {
         return repository.findById(applicationId)
             .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
@@ -260,6 +268,10 @@ public class ApplicationDecisionServiceImpl implements ApplicationDecisionServic
         } else {
             doc.setStatus(ApplicationStatus.STIPULATIONS_PENDING);
         }
+    }
+
+    private ApplicationResponse toRes(LoanApplicationDocument doc) {
+        return mapper.toResponse(doc);
     }
 
     private record RateTerms(BigDecimal buyRate, BigDecimal contractApr) {}
