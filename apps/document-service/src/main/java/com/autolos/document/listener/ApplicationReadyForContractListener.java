@@ -4,15 +4,13 @@ import com.autolos.contracts.events.ApplicationReadyForContractPayload;
 import com.autolos.contracts.events.DomainEvent;
 import com.autolos.document.service.ContractGenerationService;
 import com.autolos.messaging.MessagingConstants;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Component;
 
+@Slf4j
 @Component
 public class ApplicationReadyForContractListener {
-
-    private static final Logger log = LoggerFactory.getLogger(ApplicationReadyForContractListener.class);
 
     private final ContractGenerationService contractGenerationService;
 
