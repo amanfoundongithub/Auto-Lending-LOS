@@ -15,7 +15,13 @@ import com.autolos.messaging.EventPublisher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.JsonNode;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -23,12 +29,26 @@ import java.util.UUID;
 
 @Service
 @Slf4j
-@RequiredArgsConstructor
+
 public class ApplicationSubmissionServiceImpl implements ApplicationSubmissionService {
 
     private final ApplicationMapper         mapper;
     private final LoanApplicationRepository repository;
     private final EventPublisher            eventPublisher;
+    private final RestClient                customerClient;
+
+    public ApplicationSubmissionServiceImpl(
+        ApplicationMapper mapper,
+        LoanApplicationRepository repository,
+        EventPublisher eventPublisher,
+        @Qualifier("customerClient") RestClient customerClient
+    ) {
+        this.mapper = mapper;
+        this.repository = repository;
+        this.eventPublisher = eventPublisher;
+        this.customerClient = customerClient;
+    }
+
 
     @Override
     public ApplicationResponse createDraft(CreateApplicationRequest request) {
@@ -41,13 +61,45 @@ public class ApplicationSubmissionServiceImpl implements ApplicationSubmissionSe
         log.info("[APPLICATION_DRAFT] Assigned unique applicationId={} for the current draft.",
             applicationId);
 
-        String primaryCustomerId = request.primaryApplicant().customerId();
-        if(primaryCustomerId == null || primaryCustomerId.isBlank()) {
-            primaryCustomerId = generateUniqueCustomerId();
-            log.warn("[APPLICATION_DRAFT] No primary customerId is provided. Attaching random customerId={} for reference. ApplicationId={}",
-                primaryCustomerId, applicationId);
-            // Later, make an async route of here to customer service OR fetch from there.
+        log.info("[APPLICATION_DRAFT] Contacting Customer Service for verifying details of customer...");
+
+        JsonNode customer = null;
+        try {
+            customer = customerClient.post()
+                .uri("/api/v1/customers/resolve")
+                .body(request.primaryApplicant())
+                .retrieve()
+                .body(JsonNode.class);
+        } catch (RestClientResponseException e) {
+            if (e.getStatusCode().value() == 404) {
+                throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "The supplied customer ID was not found",
+                    e
+                );
+            }
+            if (e.getStatusCode().value() == 429) {
+                throw new ResponseStatusException(
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    "Customer resolution is rate limited; retry later",
+                    e
+                );
+            }
+
+            throw new ResponseStatusException(
+                e.getStatusCode(),
+                "Customer resolution failed",
+                e
+            );
         }
+
+        if (customer == null || customer.path("id").asString("").isBlank()) {
+            throw new IllegalStateException("Customer Service returned no customer ID");
+        }
+
+        String primaryCustomerId = customer.path("id").asString();
+
+        log.info("[APPLICATION_DRAFT] Customer service called successfully. Assigned customerId={}", primaryCustomerId);
 
         // Construct a draft instance with 30 days TTL
         LoanApplicationDocument draftDocument = mapper.toDocument(request, applicationId, primaryCustomerId);
