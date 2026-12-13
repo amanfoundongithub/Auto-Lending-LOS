@@ -2,6 +2,7 @@ package com.autolos.customer.repository;
 
 import com.autolos.customer.domain.Customer;
 import java.util.List;
+import java.util.Optional;
 
 import com.autolos.customer.domain.CustomerStatus;
 import org.springframework.data.mongodb.repository.MongoRepository;
@@ -13,6 +14,8 @@ public interface CustomerRepository extends MongoRepository<Customer, String> {
 
     boolean existsByEmailIgnoreCase(String email);
     boolean existsByTaxIdentifier(String taxIdentifier);
+
+    Optional<Customer> findByTaxIdentifier(String taxIdentifier);
 
     List<Customer> findByStatusAndFirstNameContainingIgnoreCaseOrStatusAndLastNameContainingIgnoreCaseOrStatusAndEmailContainingIgnoreCase(
         CustomerStatus status1, String firstName,
