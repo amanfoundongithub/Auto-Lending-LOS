@@ -38,6 +38,8 @@ public class Customer {
 
     private List<Address> address = new ArrayList<>();
 
+    private List<Relationship> relationships = new ArrayList<>();
+
     private CustomerStatus status;
 
     @CreatedDate
@@ -82,6 +84,19 @@ public class Customer {
     public void deactivate() {
         this.status=CustomerStatus.INACTIVE;
         this.updatedAt=Instant.now();
+    }
+
+    public void addNewRelation(Relationship relationship) {
+        this.relationships.add(relationship);
+    }
+
+    public void addNewRelation(String customerId, RelationshipType type) {
+        Relationship relationship = new Relationship(
+            customerId,
+            type,
+            Instant.now()
+        );
+        this.relationships.add(relationship);
     }
 
 }
