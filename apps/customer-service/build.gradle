@@ -8,6 +8,7 @@ dependencies {
     implementation project(':libs:contracts')
     implementation project(':libs:common-logging')
     implementation project(':libs:common-security')
+    implementation project(':libs:common-messaging')
     implementation project(':libs:common-resilience')
 
     implementation 'org.springframework.boot:spring-boot-starter-web'
