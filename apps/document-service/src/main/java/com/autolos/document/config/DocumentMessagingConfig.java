@@ -44,4 +44,29 @@ public class DocumentMessagingConfig {
                 .with(MessagingConstants.ROUTING_KEY_APPLICATION_DECLINED);
     }
 
+    @Bean
+    Queue customerVerificationRequestQueue() {
+        return new Queue(MessagingConstants.QUEUE_CUSTOMER_IDENTITY_VERIFICATION, true);
+    }
+
+    @Bean
+    Binding customerVerificationRequestBinding(Queue customerVerificationRequestQueue, TopicExchange autoLosTopicExchange) {
+        return BindingBuilder.bind(customerVerificationRequestQueue)
+            .to(autoLosTopicExchange)
+            .with(MessagingConstants.ROUTING_KEY_CUSTOMER_IDENTITY_VERIFICATION);
+    }
+
+    @Bean
+    Queue customerVerificationCompletedQueue() {
+        return new Queue(MessagingConstants.QUEUE_CUSTOMER_IDENTITY_VERIFICATION_COMPLETED, true);
+    }
+
+    @Bean
+    Binding customerVerificationCompletedBinding(Queue customerVerificationCompletedQueue, TopicExchange autoLosTopicExchange) {
+        return BindingBuilder.bind(customerVerificationCompletedQueue)
+            .to(autoLosTopicExchange)
+            .with(MessagingConstants.ROUTING_KEY_CUSTOMER_IDENTITY_VERIFICATION_COMPLETED);
+    }
+
+
 }
