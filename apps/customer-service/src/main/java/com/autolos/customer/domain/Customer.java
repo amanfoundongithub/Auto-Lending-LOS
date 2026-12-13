@@ -42,6 +42,8 @@ public class Customer {
 
     private CustomerStatus status;
 
+    private boolean isIdentityVerified = false;
+
     @CreatedDate
     private Instant createdAt;
 
@@ -89,7 +91,6 @@ public class Customer {
     public void addNewRelation(Relationship relationship) {
         this.relationships.add(relationship);
     }
-
     public void addNewRelation(String customerId, RelationshipType type) {
         Relationship relationship = new Relationship(
             customerId,
