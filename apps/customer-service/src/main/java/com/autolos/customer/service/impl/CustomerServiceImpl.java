@@ -1,5 +1,6 @@
 package com.autolos.customer.service.impl;
 
+import com.autolos.contracts.dto.ApplicantDto;
 import com.autolos.customer.domain.Customer;
 import com.autolos.customer.domain.CustomerStatus;
 import com.autolos.customer.mapper.CustomerMapper;
@@ -15,6 +16,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 
 @Service
 @Slf4j
@@ -23,6 +26,58 @@ public class CustomerServiceImpl implements CustomerService {
 
     private final CustomerRepository customerRepository;
     private final CustomerMapper customerMapper;
+
+    @Override
+    public Customer resolveOrGet(ApplicantDto applicantDetails) {
+
+        log.info("[RESOLVE_CUSTOMER_INFO] Received request to resolve or get details for customerId={}",
+            applicantDetails.customerId());
+
+        if(applicantDetails.customerId() == null) {
+            log.warn("[RESOLVE_CUSTOMER_INFO] No customer information was provided, so using taxIdentifier for search.");
+            Optional<Customer> resolvedCustomerByTaxId = customerRepository.findByTaxIdentifier(applicantDetails.taxId());
+
+            if(resolvedCustomerByTaxId.isEmpty()) {
+                log.info("[RESOLVE_CUSTOMER_INFO] No existing customer with current taxIdentifier. Creating new one...");
+                CustomerRequest request = new CustomerRequest(
+                    applicantDetails.firstName(),
+                    applicantDetails.lastName(),
+                    applicantDetails.email(),
+                    applicantDetails.phoneNumber(),
+                    applicantDetails.dateOfBirth(),
+                    applicantDetails.taxId(),
+                    null
+                );
+                Customer savedCustomer = customerRepository.save(customerMapper.toCustomer(request));
+                log.info("[RESOLVE_CUSTOMER_INFO] Generated new customer with customerId={}", savedCustomer.getId());
+                return savedCustomer;
+            }
+
+            Customer resolvedCustomerDoc = resolvedCustomerByTaxId.get();
+            log.info("[RESOLVE_CUSTOMER_INFO] Found an existing customer with given taxIdentifier. customerId={}",
+                resolvedCustomerDoc.getId());
+
+            // TODO: Will add a logic here to save the new email/phone
+
+            return resolvedCustomerDoc;
+        }
+
+        Customer resolvedCustomerById = customerRepository.findById(applicantDetails.customerId())
+            .orElseThrow( () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No customer found with given customerId:" + applicantDetails.customerId()));
+
+        log.info("[RESOLVE_CUSTOMER_INFO] Found the customerId in the database.");
+
+        if(!Objects.equals(resolvedCustomerById.getTaxIdentifier(), applicantDetails.taxId())) {
+            log.warn("[RESOLVE_CUSTOMER_INFO] Customer's database taxId and given taxId differs. This could be case of fraud. Aborting.");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The customerId has a different associated taxId. Please check the taxId before applying.");
+        }
+
+        // TODO: Will add the logic here to save the new email/phone
+
+        return resolvedCustomerById;
+    }
+
+
 
     public Customer create(CustomerRequest request) {
         log.info("Received request to create new customer for email={} name={} {}.", request.email(), request.firstName(), request.lastName());
