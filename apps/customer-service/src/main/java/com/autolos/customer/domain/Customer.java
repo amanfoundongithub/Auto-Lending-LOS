@@ -44,6 +44,8 @@ public class Customer {
 
     private boolean isIdentityVerified = false;
 
+    private List<IdentityVerificationDetails> verificationDetails = new ArrayList<>();
+
     @CreatedDate
     private Instant createdAt;
 
