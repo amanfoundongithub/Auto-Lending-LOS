@@ -1,21 +1,20 @@
 package com.autolos.customer.domain;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 
-/**
- * Defines the customer table in mongodb, uses Lombok for getters and setters
- * and constructor definitions.
- *
- */
 @Document("customers")
 @NoArgsConstructor
 @AllArgsConstructor
@@ -26,21 +25,25 @@ public class Customer {
     @Id
     private String id;
 
+    @Indexed(unique = true)
+    private String taxIdentifier;
+
     private String firstName;
     private String lastName;
 
-    @Indexed(unique = true)
-    private String email;
+    private List<String> email = new ArrayList<>();
+    private List<String> phoneNumber = new ArrayList<>();
 
-    private String phoneNumber;
     private String dateOfBirth;
 
-    @Indexed(unique = true, sparse = true)
-    private String taxIdentifier;
+    private List<Address> address = new ArrayList<>();
 
-    private Address address;
     private CustomerStatus status;
+
+    @CreatedDate
     private Instant createdAt;
+
+    @LastModifiedDate
     private Instant updatedAt;
 
     public void update(
@@ -51,14 +54,23 @@ public class Customer {
         String dateOfBirth,
         String taxIdentifier,
         Address address) {
+
         this.firstName=firstName;
         this.lastName=lastName;
-        this.email=email == null ? null : email.trim().toLowerCase();
-        this.phoneNumber=phoneNumber;
         this.dateOfBirth=dateOfBirth;
         this.taxIdentifier=taxIdentifier;
-        this.address = address;
         this.updatedAt=Instant.now();
+
+        if(email != null) {
+            this.email.add(email.toLowerCase());
+        }
+        if(phoneNumber != null) {
+            this.phoneNumber.add(phoneNumber.toLowerCase());
+        }
+        if(address != null) {
+            this.address.add(address);
+        }
+
     }
 
     public void initialize() {
