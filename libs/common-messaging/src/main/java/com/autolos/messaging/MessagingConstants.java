@@ -17,7 +17,8 @@ public final class MessagingConstants {
     public static final String ROUTING_KEY_LOAN_FUNDED = "autolos.event.loan_funded";
     public static final String ROUTING_KEY_APPLICATION_DECLINED = "autolos.event.application_declined";
     public static final String ROUTING_KEY_ADVERSE_ACTION_GENERATED = "autolos.event.adverse_action_generated";
-    public static final String ROUTING_KEY_APPLICATION_EXPIRED = "autolos.event.application_expired";
+    public static final String ROUTING_KEY_CUSTOMER_IDENTITY_VERIFICATION = "autolos.event.customer_identity_verification";
+    public static final String ROUTING_KEY_CUSTOMER_IDENTITY_VERIFICATION_COMPLETED = "autolos.event.customer_identity_verification_completed";
 
     // Dedicated service queues
     public static final String QUEUE_DECISION_APPLICATION_SUBMITTED = "autolos.decision.application-submitted";
@@ -30,4 +31,7 @@ public final class MessagingConstants {
     public static final String QUEUE_SERVICING_LOAN_FUNDED = "autolos.servicing.loan-funded";
     public static final String QUEUE_DOCUMENT_APPLICATION_DECLINED = "autolos.document.application-declined";
     public static final String QUEUE_APPLICATION_ADVERSE_ACTION_GENERATED = "autolos.application.adverse-action-generated";
+    public static final String QUEUE_CUSTOMER_IDENTITY_VERIFICATION = "autolos.customer.customer_identity_verification";
+    public static final String QUEUE_CUSTOMER_IDENTITY_VERIFICATION_COMPLETED = "autolos.customer.customer_identity_verification_completed";
+
 }
