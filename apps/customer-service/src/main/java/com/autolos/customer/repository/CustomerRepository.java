@@ -15,6 +15,7 @@ public interface CustomerRepository extends MongoRepository<Customer, String> {
     boolean existsByEmailIgnoreCase(String email);
     boolean existsByTaxIdentifier(String taxIdentifier);
 
+    // Helper to find a customer based on tax identifier
     Optional<Customer> findByTaxIdentifier(String taxIdentifier);
 
     List<Customer> findByStatusAndFirstNameContainingIgnoreCaseOrStatusAndLastNameContainingIgnoreCaseOrStatusAndEmailContainingIgnoreCase(
