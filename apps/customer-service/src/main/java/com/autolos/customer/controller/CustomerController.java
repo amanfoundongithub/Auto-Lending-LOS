@@ -1,5 +1,6 @@
 package com.autolos.customer.controller;
 
+import com.autolos.contracts.dto.ApplicantDto;
 import com.autolos.customer.domain.Customer;
 import com.autolos.customer.model.CustomerRequest;
 import com.autolos.customer.service.CustomerService;
@@ -17,6 +18,14 @@ import org.springframework.web.bind.annotation.*;
 public class CustomerController {
 
     private final CustomerService service;
+
+    @PostMapping("/resolve")
+    public ResponseEntity<Customer> resolve(
+        @Valid @RequestBody ApplicantDto request
+    ) {
+        Customer resolvedCustomer = service.resolveOrGet(request);
+        return ResponseEntity.ok(resolvedCustomer);
+    }
 
     @PostMapping
     public ResponseEntity<Customer> create(@Valid @RequestBody CustomerRequest request) {
