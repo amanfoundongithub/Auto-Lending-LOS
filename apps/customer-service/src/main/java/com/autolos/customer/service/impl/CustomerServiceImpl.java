@@ -14,10 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
 
 @Service
 @Slf4j
@@ -57,9 +54,7 @@ public class CustomerServiceImpl implements CustomerService {
             log.info("[RESOLVE_CUSTOMER_INFO] Found an existing customer with given taxIdentifier. customerId={}",
                 resolvedCustomerDoc.getId());
 
-            // TODO: Will add a logic here to save the new email/phone
-
-            return resolvedCustomerDoc;
+            return updateContactInfo(resolvedCustomerDoc, applicantDetails);
         }
 
         Customer resolvedCustomerById = customerRepository.findById(applicantDetails.customerId())
@@ -72,9 +67,23 @@ public class CustomerServiceImpl implements CustomerService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "The customerId has a different associated taxId. Please check the taxId before applying.");
         }
 
-        // TODO: Will add the logic here to save the new email/phone
+        return updateContactInfo(resolvedCustomerById, applicantDetails);
+    }
 
-        return resolvedCustomerById;
+    private Customer updateContactInfo(Customer customer, ApplicantDto applicantDetails) {
+        String email = applicantDetails.email().trim().toLowerCase(Locale.ROOT);
+        if (customer.getEmail().stream()
+            .noneMatch(existing -> existing != null && existing.equalsIgnoreCase(email))) {
+            customer.getEmail().add(email);
+        }
+
+        String phone = applicantDetails.phoneNumber().trim();
+        if (customer.getPhoneNumber().stream()
+            .noneMatch(existing -> existing != null && existing.equals(phone))) {
+            customer.getPhoneNumber().add(phone);
+        }
+
+        return customerRepository.save(customer);
     }
 
 
