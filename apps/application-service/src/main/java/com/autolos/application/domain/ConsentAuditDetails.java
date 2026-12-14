@@ -1,9 +1,6 @@
 package com.autolos.application.domain;
 
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -13,6 +10,7 @@ import java.util.List;
 @Setter
 @AllArgsConstructor
 @NoArgsConstructor
+@Builder
 public class ConsentAuditDetails {
 
     private boolean creditPullConsentGranted;   // FCRA / CIC bureau pull permissible purpose
