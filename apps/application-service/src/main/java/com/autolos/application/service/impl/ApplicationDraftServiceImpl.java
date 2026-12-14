@@ -18,7 +18,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ApplicationDraftServiceImpl implements ApplicationDraftService {
 
-    private ApplicationRepository repository;
+    private final ApplicationRepository repository;
 
     @Override
     public ApplicationResponse init(NewApplicationRequest request, String idempotencyKey) {
