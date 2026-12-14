@@ -4,6 +4,7 @@ import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.new_deal.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
@@ -19,6 +20,7 @@ import java.util.List;
 
 @Getter
 @Setter
+@NoArgsConstructor
 @Document(collection = "applications")
 @AllArgsConstructor
 public class ApplicationDocument {
@@ -80,8 +82,21 @@ public class ApplicationDocument {
         this.primaryApplicant = getApplicantFromRequest(applicantRecord);
     }
 
+    public void updatePrimaryApplicant(ApplicantRecord applicantRecord) {
+        addPrimaryApplicant(applicantRecord);
+    }
+
     public void addCoApplicant(ApplicantRecord applicantRecord) {
         this.coApplicants.add(getApplicantFromRequest(applicantRecord));
+    }
+
+    public void replaceCoApplicants(List<ApplicantRecord> applicantRecords) {
+        this.coApplicants = new ArrayList<>();
+        if (applicantRecords != null) {
+            for (ApplicantRecord applicantRecord : applicantRecords) {
+                addCoApplicant(applicantRecord);
+            }
+        }
     }
 
     public void addDealerDetails(DealerRecord dealerRecord) {
@@ -92,6 +107,10 @@ public class ApplicationDocument {
             .channel(dealerRecord.channel())
             .capturedAt(Instant.now())
             .build();
+    }
+
+    public void updateDealerDetails(DealerRecord dealerRecord) {
+        addDealerDetails(dealerRecord);
     }
 
     public void addVehicleDetails(VehicleRecord vehicleRecord) {
@@ -107,6 +126,10 @@ public class ApplicationDocument {
             .exteriorColor(vehicleRecord.exteriorColor())
             .msrp(vehicleRecord.msrp())
             .build();
+    }
+
+    public void updateVehicleDetails(VehicleRecord vehicleRecord) {
+        addVehicleDetails(vehicleRecord);
     }
 
     public DealerOptionDetails createDealerOptions(DealRecord dealRecord, boolean selected) {
@@ -133,6 +156,10 @@ public class ApplicationDocument {
         this.dealerOptions.add(optionDetails);
     }
 
+    public void replaceDealerOptions(List<DealerOptionDetails> optionDetails) {
+        this.dealerOptions = optionDetails == null ? new ArrayList<>() : new ArrayList<>(optionDetails);
+    }
+
     public void addConsentDetails(ConsentRecord consentRecord) {
         this.consentDetails = ConsentAuditDetails.builder()
             .creditPullConsentGranted(consentRecord.creditPullConsentGranted())
@@ -141,6 +168,10 @@ public class ApplicationDocument {
             .consentIpAddress(consentRecord.consentIpAddress())
             .capturedByUserId(consentRecord.consentRecordedBy())
             .build();
+    }
+
+    public void updateConsentDetails(ConsentRecord consentRecord) {
+        addConsentDetails(consentRecord);
     }
 
     // ------------------- PRIVATE METHODS ------------------------------------
