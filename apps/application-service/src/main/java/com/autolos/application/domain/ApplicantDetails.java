@@ -1,0 +1,52 @@
+package com.autolos.application.domain;
+
+import lombok.*;
+
+import java.time.LocalDate;
+
+@Getter
+@Setter
+@AllArgsConstructor
+@NoArgsConstructor
+public class ApplicantDetails {
+
+    private String customerId;
+
+    private String firstName;
+    private String lastName;
+
+    private LocalDate dateOfBirth;
+
+    private String email;
+    private String mobileNumber;
+
+    private Address address;
+    private Employment employment;
+
+    @Getter
+    @Setter
+    @AllArgsConstructor
+    public static class Address {
+        private String addressLine1;
+        private String addressLine2;
+        private String city;
+        private String state;
+        private String country;
+        private String postalCode;
+    }
+
+    @Getter
+    @Setter
+    @AllArgsConstructor
+    public static class Employment {
+        private String employmentStatus;
+        private String employerName;
+        private String employerPhone;
+        private String designation;
+        private int monthsOnJob;
+        private float statedGrossMonthlyIncome;
+        private float otherMonthlyIncome;
+        private float verifiedGrossMonthlyIncome;
+    }
+
+}
