@@ -1,9 +1,9 @@
 package com.autolos.application.service.impl;
 
-import com.autolos.application.domain.LoanApplicationDocument;
+import com.autolos.application.domain.ApplicationDocument;
 import com.autolos.application.mapper.ApplicationMapper;
 import com.autolos.application.models.ApplicationResponse;
-import com.autolos.application.repository.LoanApplicationRepository;
+import com.autolos.application.repository.ApplicationRepository;
 import com.autolos.application.service.ApplicationContractService;
 import com.autolos.application.service.ApplicationStipService;
 import com.autolos.contracts.enums.ApplicationStatus;
@@ -18,7 +18,7 @@ import java.time.Instant;
 @RequiredArgsConstructor
 public class ApplicationStipServiceImpl implements ApplicationStipService {
 
-    private final LoanApplicationRepository  repository;
+    private final ApplicationRepository  repository;
     private final ApplicationMapper          mapper;
     private final ApplicationContractService contractService;
 
@@ -51,7 +51,7 @@ public class ApplicationStipServiceImpl implements ApplicationStipService {
         String underwriterNotes,
         boolean isVerify
     ) {
-        LoanApplicationDocument doc = repository.findById(applicationId)
+        ApplicationDocument doc = repository.findById(applicationId)
             .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
 
         if (doc.getStipulations() != null) {

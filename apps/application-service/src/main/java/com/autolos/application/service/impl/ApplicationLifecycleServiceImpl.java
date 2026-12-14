@@ -1,11 +1,9 @@
 package com.autolos.application.service.impl;
 
-import com.autolos.application.domain.LoanApplicationDocument;
 import com.autolos.application.domain.ApplicationDocument;
 import com.autolos.application.domain.UnderwritingSnapshot;
 import com.autolos.application.mapper.ApplicationMapper;
 import com.autolos.application.models.ApplicationResponse;
-import com.autolos.application.repository.LoanApplicationRepository;
 import com.autolos.application.repository.ApplicationRepository;
 import com.autolos.application.service.ApplicationContractService;
 import com.autolos.application.service.ApplicationLifecycleService;
@@ -25,22 +23,19 @@ import java.util.Optional;
 @Slf4j
 public class ApplicationLifecycleServiceImpl implements ApplicationLifecycleService {
 
-    private final LoanApplicationRepository  repository;
-    private final ApplicationRepository      applicationRepository;
+    private final ApplicationRepository  repository;
     private final ApplicationMapper          mapper;
     private final RestClient                 decisionClient;
     private final ApplicationContractService contractService;
 
 
     public ApplicationLifecycleServiceImpl(
-        LoanApplicationRepository repository,
-        ApplicationRepository applicationRepository,
+        ApplicationRepository repository,
         ApplicationMapper mapper,
         ApplicationContractService contractService,
         @Qualifier("decisionClient") RestClient decisionClient
     ) {
         this.repository = repository;
-        this.applicationRepository = applicationRepository;
         this.mapper = mapper;
         this.contractService = contractService;
         this.decisionClient = decisionClient;
@@ -48,14 +43,12 @@ public class ApplicationLifecycleServiceImpl implements ApplicationLifecycleServ
 
     @Override
     public Optional<ApplicationResponse> getById(String applicationId) {
-        Optional<ApplicationDocument> draft = applicationRepository.findById(applicationId);
-        if (draft.isPresent()) return draft.map(mapper::toResponse);
         return repository.findById(applicationId).map(this::toRes);
     }
 
     @Override
     public ApplicationResponse reRateApplication(String applicationId) {
-        LoanApplicationDocument doc = repository.findById(applicationId)
+        ApplicationDocument doc = repository.findById(applicationId)
             .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
 
         if (doc.getStatus() != ApplicationStatus.RATE_EXPIRED) {
@@ -122,7 +115,7 @@ public class ApplicationLifecycleServiceImpl implements ApplicationLifecycleServ
         }
 
         doc.setUpdatedAt(Instant.now());
-        LoanApplicationDocument saved = repository.save(doc);
+        ApplicationDocument saved = repository.save(doc);
 
         log.info("[RATE RE-LOCKED] AppId='{}' -> New BuyRate='{}%', ContractApr='{}%', NewLockExpiry='{}'",
             applicationId, freshRates.buyRate(), freshRates.contractApr(), saved.getRateLockExpiresAt());
@@ -143,7 +136,7 @@ public class ApplicationLifecycleServiceImpl implements ApplicationLifecycleServ
         DealerReserveDetails dealerReserve) {
     }
 
-    private ApplicationResponse toRes(LoanApplicationDocument doc) {
+    private ApplicationResponse toRes(ApplicationDocument doc) {
         return mapper.toResponse(doc);
     }
 

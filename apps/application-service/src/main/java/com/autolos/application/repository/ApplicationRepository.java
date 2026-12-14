@@ -6,9 +6,14 @@ import org.springframework.data.mongodb.repository.MongoRepository;
 
 import java.util.Collection;
 import java.util.Optional;
+import java.util.List;
 
 public interface ApplicationRepository extends MongoRepository<ApplicationDocument, String> {
     Optional<ApplicationDocument> findByIdempotencyKey(String idempotencyKey);
+
+    List<ApplicationDocument> findByDealerDetailsDealerId(String dealerId);
+    List<ApplicationDocument> findByDealerDetailsDealerIdAndStatus(String dealerId, ApplicationStatus status);
+    List<ApplicationDocument> findByStatus(ApplicationStatus status);
 
     Optional<ApplicationDocument> findFirstByPrimaryApplicantTaxIdentifierAndVehicleDetailsVinAndDealerDetailsDealerIdAndStatusIn(
         String taxIdentifier, String vin, String dealerId, Collection<ApplicationStatus> statuses);

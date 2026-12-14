@@ -1,6 +1,15 @@
 package com.autolos.application.domain;
 
 import com.autolos.contracts.enums.ApplicationStatus;
+import com.autolos.contracts.dto.CounterOfferDetails;
+import com.autolos.contracts.dto.DealStructureDto;
+import com.autolos.contracts.dto.IncomeVerificationResult;
+import com.autolos.contracts.dto.PolicyOverrideRecord;
+import com.autolos.contracts.dto.VehicleDto;
+import com.autolos.contracts.dto.ApplicantDto;
+import com.autolos.contracts.dto.TradeInDetailsDto;
+import com.autolos.contracts.dto.TilaFeeDto;
+import com.autolos.contracts.enums.VehicleCondition;
 import com.autolos.contracts.new_deal.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -13,6 +22,7 @@ import org.springframework.data.annotation.Version;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -70,6 +80,21 @@ public class ApplicationDocument {
 
     private Instant submittedAt;
 
+    // Lifecycle processing data shared by decision, contract, and funding flows.
+    private String contractId;
+    private String contractDocumentId;
+    private String loanId;
+    private Instant fundedAt;
+    private String adverseActionNoticeId;
+    private Instant adverseActionGeneratedAt;
+    private Instant rateLockExpiresAt;
+    private List<PolicyOverrideRecord> underwriterOverrides = new ArrayList<>();
+    private IncomeVerificationResult incomeVerificationResult;
+    private SignatureRecord primarySignatureRecord;
+    private SignatureRecord coApplicantSignatureRecord;
+    private com.autolos.contracts.dto.DealStructureDto dealStructure;
+    private com.autolos.contracts.dto.VehicleDto vehicle;
+
     @Indexed
     private Instant expiresAt;
 
@@ -78,6 +103,92 @@ public class ApplicationDocument {
         this.idempotencyKey = idempotencyKey;
         this.status = ApplicationStatus.DRAFT;
         this.expiresAt = Instant.now().plus(14, ChronoUnit.DAYS);
+    }
+
+    public String getDealerId() {
+        return dealerDetails == null ? null : dealerDetails.getDealerId();
+    }
+
+    public String getCustomerId() {
+        return primaryApplicant == null ? null : primaryApplicant.getCustomerId();
+    }
+
+    public UnderwritingSnapshot getSnapshot() { return underwritingSnapshot; }
+    public void setSnapshot(UnderwritingSnapshot snapshot) { this.underwritingSnapshot = snapshot; }
+    public Instant getApplicationExpiresAt() { return expiresAt; }
+    public void setApplicationExpiresAt(Instant expiresAt) { this.expiresAt = expiresAt; }
+    public CounterOfferDetails getActiveCounterOffer() {
+        return underwritingSnapshot == null ? null : underwritingSnapshot.counterOffer();
+    }
+    public void setActiveCounterOffer(CounterOfferDetails counterOffer) {
+        if (underwritingSnapshot == null) return;
+        UnderwritingSnapshot snapshot = underwritingSnapshot;
+        underwritingSnapshot = new UnderwritingSnapshot(snapshot.decisionStatus(), snapshot.creditTier(),
+            snapshot.creditScore(), snapshot.primaryCreditScore(), snapshot.coApplicantCreditScore(),
+            snapshot.approvedAmount(), snapshot.buyRate(), snapshot.contractApr(), snapshot.ltvRatio(),
+            snapshot.dtiRatio(), snapshot.ptiRatio(), snapshot.requiredStipulations(), snapshot.adverseActionReasons(),
+            counterOffer, snapshot.dealerReserve(), snapshot.complianceCheckResult(), snapshot.decidedAt(),
+            snapshot.evaluatedScenarioId(), snapshot.coApplicantCreditScores(), snapshot.coApplicantCreditScoreDetails(),
+            snapshot.decisionSource(), snapshot.decidedByUserId(), snapshot.approvedTermMonths(),
+            snapshot.approvedMonthlyPayment(), snapshot.householdExposureAtDecision(), snapshot.kycVerificationStatus(),
+            snapshot.policyOverrides());
+    }
+    public com.autolos.contracts.dto.DealStructureDto getDealStructure() {
+        if (dealStructure != null) return dealStructure;
+        DealerOptionDetails option = selectedOption();
+        if (option == null) return null;
+        TradeInDetails trade = option.getTradeInDetails();
+        BigDecimal gap = BigDecimal.ZERO, warranty = BigDecimal.ZERO;
+        if (option.getAncillaryProductRecords() != null) for (AncillaryProductDetails product : option.getAncillaryProductRecords()) {
+            BigDecimal price = product.getPrice() == null ? BigDecimal.ZERO : product.getPrice();
+            if ("GAP".equalsIgnoreCase(product.getCode())) gap = gap.add(price); else warranty = warranty.add(price);
+        }
+        BigDecimal negativeEquity = trade == null ? BigDecimal.ZERO
+            : zero(trade.getPayoffAmount()).subtract(zero(trade.getAllowanceAmount())).max(BigDecimal.ZERO);
+        BigDecimal financed = zero(option.getNetAmountFinanced()).subtract(gap).subtract(warranty).subtract(negativeEquity);
+        TradeInDetailsDto tradeDto = trade == null ? null : new TradeInDetailsDto(trade.getVehicleIdentifier(),
+            trade.getManufacturer(), trade.getModel(), trade.getYear(), trade.getOdometerMileage() == null ? 0 : trade.getOdometerMileage().intValue(),
+            trade.getAllowanceAmount(), trade.getPayoffAmount(), trade.getLienholderName(), null);
+        List<TilaFeeDto> fees = List.of(new TilaFeeDto("Documentation fee", option.getDocumentationFee(), "DEALER", true),
+            new TilaFeeDto("Registration and tax fee", option.getRegistrationAndTaxFee(), "GOVERNMENT", true));
+        return new DealStructureDto(financed, option.getCashDownPayment(), trade == null ? null : trade.getAllowanceAmount(),
+            trade == null ? null : trade.getPayoffAmount(), tradeDto, option.getRequestedTermMonths(), gap, warranty,
+            BigDecimal.valueOf(option.getDealerMarkupBps()).movePointLeft(2), fees);
+    }
+    public void setDealStructure(com.autolos.contracts.dto.DealStructureDto dealStructure) { this.dealStructure = dealStructure; }
+    public com.autolos.contracts.dto.VehicleDto getVehicle() {
+        if (vehicle != null) return vehicle;
+        if (vehicleDetails == null) return null;
+        VehicleCondition condition;
+        try { condition = VehicleCondition.valueOf(vehicleDetails.getCondition().toUpperCase()); }
+        catch (RuntimeException ex) { condition = VehicleCondition.USED; }
+        DealerOptionDetails option = selectedOption();
+        BigDecimal price = option != null && option.getVehicleSellingPrice() != null ? option.getVehicleSellingPrice() : vehicleDetails.getMsrp();
+        return new VehicleDto(vehicleDetails.getVin(), vehicleDetails.getManufacturer(), vehicleDetails.getModel(),
+            vehicleDetails.getYear(), vehicleDetails.getTrim(), vehicleDetails.getOdometerMileage() == null ? 0 : vehicleDetails.getOdometerMileage().intValue(), condition, price);
+    }
+    public void setVehicle(com.autolos.contracts.dto.VehicleDto vehicle) { this.vehicle = vehicle; }
+    public ApplicantDto getCoApplicant() { return coApplicants == null || coApplicants.isEmpty() ? null : applicantDto(coApplicants.get(0)); }
+    private DealerOptionDetails selectedOption() {
+        return dealerOptions == null ? null : dealerOptions.stream().filter(DealerOptionDetails::isSelected).findFirst().orElse(null);
+    }
+    private static BigDecimal zero(BigDecimal value) { return value == null ? BigDecimal.ZERO : value; }
+    private static ApplicantDto applicantDto(ApplicantDetails applicant) {
+        ApplicantDetails.Employment employment = applicant.getEmployment();
+        BigDecimal income = employment == null ? BigDecimal.ZERO : zero(employment.getStatedGrossMonthlyIncome()).add(zero(employment.getOtherMonthlyIncome()));
+        return new ApplicantDto(applicant.getCustomerId(), applicant.getFirstName(), applicant.getLastName(), applicant.getDateOfBirth(),
+            applicant.getTaxIdentifier(), applicant.getEmail(), applicant.getMobileNumber(), income,
+            zero(applicant.getMonthlyHousingPayment()), employment == null ? null : employment.getEmployerName(),
+            employment == null ? null : employment.getMonthsOnJob());
+    }
+    public boolean hasCoApplicant() { return coApplicants != null && !coApplicants.isEmpty(); }
+    public boolean isFullySigned() {
+        return !hasCoApplicant() ? primarySignatureRecord != null
+            : primarySignatureRecord != null && coApplicantSignatureRecord != null;
+    }
+    public boolean areAllStipulationsCleared() {
+        return stipulations == null || stipulations.isEmpty() || stipulations.stream().allMatch(
+            item -> item.getStatus() == StipulationStatus.VERIFIED || item.getStatus() == StipulationStatus.WAIVED);
     }
 
     public void addPrimaryApplicant(ApplicantRecord applicantRecord) {

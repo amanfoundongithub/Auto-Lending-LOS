@@ -1,6 +1,5 @@
 package com.autolos.application.mapper.impl;
 
-import com.autolos.application.domain.LoanApplicationDocument;
 import com.autolos.application.domain.AncillaryProductDetails;
 import com.autolos.application.domain.ApplicantDetails;
 import com.autolos.application.domain.ApplicationDocument;
@@ -9,13 +8,11 @@ import com.autolos.application.domain.TradeInDetails;
 import com.autolos.application.domain.VehicleDetails;
 import com.autolos.application.mapper.ApplicationMapper;
 import com.autolos.application.models.ApplicationResponse;
-import com.autolos.application.models.CreateApplicationRequest;
 import com.autolos.contracts.dto.ApplicantDto;
 import com.autolos.contracts.dto.DealStructureDto;
 import com.autolos.contracts.dto.TilaFeeDto;
 import com.autolos.contracts.dto.TradeInDetailsDto;
 import com.autolos.contracts.dto.VehicleDto;
-import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.enums.VehicleCondition;
 import com.autolos.contracts.events.ApplicationSubmittedPayload;
 import com.autolos.contracts.events.SubmissionApplicantDetails;
@@ -25,7 +22,6 @@ import com.autolos.contracts.events.SubmissionDealerDetails;
 import com.autolos.contracts.events.SubmissionVehicleDetails;
 import org.springframework.stereotype.Service;
 
-import java.time.Instant;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,33 +30,17 @@ import java.util.List;
 public class ApplicationMapperImpl implements ApplicationMapper {
 
     @Override
-    public LoanApplicationDocument toDocument(CreateApplicationRequest request, String applicationId, String customerId) {
-        return new LoanApplicationDocument(
-            applicationId,
-            request.dealerId(),
-            customerId,
-            ApplicationStatus.DRAFT,
-            request.primaryApplicant(),
-            request.coApplicant(),
-            request.vehicle(),
-            request.dealStructure(),
-            null,
-            Instant.now(),
-            Instant.now());
-    }
-
-    @Override
-    public ApplicationResponse toResponse(LoanApplicationDocument doc) {
+    public ApplicationResponse toResponse(ApplicationDocument doc) {
         return new ApplicationResponse(
             doc.getId(),
-            doc.getDealerId(),
-            doc.getCustomerId(),
+            doc.getDealerDetails() == null ? null : doc.getDealerDetails().getDealerId(),
+            doc.getPrimaryApplicant() == null ? null : doc.getPrimaryApplicant().getCustomerId(),
             doc.getStatus(),
-            doc.getPrimaryApplicant(),
-            doc.getCoApplicant(),
+            toApplicantDto(doc.getPrimaryApplicant()),
+            doc.getCoApplicants() == null || doc.getCoApplicants().isEmpty() ? null : toApplicantDto(doc.getCoApplicants().get(0)),
             doc.getVehicle(),
             doc.getDealStructure(),
-            doc.getSnapshot(),
+            doc.getUnderwritingSnapshot(),
             doc.getStipulations(),
             doc.getActiveCounterOffer(),
             doc.getAdverseActionNoticeId(),
@@ -75,38 +55,6 @@ public class ApplicationMapperImpl implements ApplicationMapper {
             doc.getIncomeVerificationResult(),
             doc.getLoanId(),
             doc.getFundedAt(),
-            doc.getCreatedAt()
-        );
-    }
-
-    @Override
-    public ApplicationResponse toResponse(ApplicationDocument doc) {
-        DealerOptionDetails selectedOption = findSelectedOption(doc);
-        return new ApplicationResponse(
-            doc.getId(),
-            doc.getDealerDetails() == null ? null : doc.getDealerDetails().getDealerId(),
-            doc.getPrimaryApplicant() == null ? null : doc.getPrimaryApplicant().getCustomerId(),
-            doc.getStatus(),
-            toApplicantDto(doc.getPrimaryApplicant()),
-            doc.getCoApplicants() == null || doc.getCoApplicants().isEmpty()
-                ? null : toApplicantDto(doc.getCoApplicants().get(0)),
-            toVehicleDto(doc.getVehicleDetails(), selectedOption),
-            toDealStructureDto(selectedOption),
-            doc.getUnderwritingSnapshot(),
-            doc.getStipulations(),
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            doc.getExpiresAt(),
-            null,
-            null,
-            null,
-            null,
             doc.getCreatedAt());
     }
 

@@ -1,8 +1,8 @@
 package com.autolos.application.service.impl;
 
-import com.autolos.application.domain.LoanApplicationDocument;
+import com.autolos.application.domain.ApplicationDocument;
 import com.autolos.application.domain.StipulationItem;
-import com.autolos.application.repository.LoanApplicationRepository;
+import com.autolos.application.repository.ApplicationRepository;
 import com.autolos.application.service.ApplicationDocumentService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -15,11 +15,11 @@ import java.time.Instant;
 @RequiredArgsConstructor
 public class ApplicationDocumentServiceImpl implements ApplicationDocumentService {
 
-    private final LoanApplicationRepository repository;
+    private final ApplicationRepository repository;
 
     @Override
     public void attachUploadedDocument(String applicationId, String documentType, String documentId) {
-        LoanApplicationDocument doc = repository.findById(applicationId)
+        ApplicationDocument doc = repository.findById(applicationId)
             .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
 
         boolean matched = false;

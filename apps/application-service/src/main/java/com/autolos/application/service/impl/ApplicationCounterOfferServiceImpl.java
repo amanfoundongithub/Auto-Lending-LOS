@@ -1,10 +1,10 @@
 package com.autolos.application.service.impl;
 
-import com.autolos.application.domain.LoanApplicationDocument;
+import com.autolos.application.domain.ApplicationDocument;
 import com.autolos.application.domain.StipulationItem;
 import com.autolos.application.mapper.ApplicationMapper;
 import com.autolos.application.models.ApplicationResponse;
-import com.autolos.application.repository.LoanApplicationRepository;
+import com.autolos.application.repository.ApplicationRepository;
 import com.autolos.application.service.ApplicationContractService;
 import com.autolos.application.service.ApplicationCounterOfferService;
 import com.autolos.contracts.dto.CounterOfferDetails;
@@ -23,13 +23,13 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ApplicationCounterOfferServiceImpl implements ApplicationCounterOfferService {
 
-    private final LoanApplicationRepository  repository;
+    private final ApplicationRepository  repository;
     private final ApplicationContractService contractService;
     private final ApplicationMapper          mapper;
 
     @Override
     public ApplicationResponse acceptCounterOffer(String applicationId, String acceptedBy) {
-        LoanApplicationDocument doc = repository.findById(applicationId)
+        ApplicationDocument doc = repository.findById(applicationId)
             .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
 
         if (doc.getStatus() != ApplicationStatus.DECIDED_COUNTER_OFFER) {
@@ -84,7 +84,7 @@ public class ApplicationCounterOfferServiceImpl implements ApplicationCounterOff
 
     @Override
     public ApplicationResponse rejectCounterOffer(String applicationId, String reason) {
-        LoanApplicationDocument doc = repository.findById(applicationId)
+        ApplicationDocument doc = repository.findById(applicationId)
             .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
 
         if (doc.getStatus() != ApplicationStatus.DECIDED_COUNTER_OFFER) {
