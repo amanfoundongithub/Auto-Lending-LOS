@@ -2,6 +2,7 @@ package com.autolos.application.domain;
 
 import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.new_deal.ApplicantRecord;
+import com.autolos.contracts.new_deal.DealerRecord;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.Setter;
@@ -74,17 +75,25 @@ public class ApplicationDocument {
     }
 
     public void addPrimaryApplicant(ApplicantRecord applicantRecord) {
+        this.primaryApplicant = getApplicantFromRequest(applicantRecord);
+    }
 
-        ApplicantDetails.Address newAddress = ApplicantDetails.Address.builder()
-            .addressLine1(applicantRecord.currentAddress().addressLine1())
-            .addressLine2(applicantRecord.currentAddress().addressLine2())
-            .city(applicantRecord.currentAddress().city())
-            .state(applicantRecord.currentAddress().state())
-            .country(applicantRecord.currentAddress().country())
-            .postalCode(applicantRecord.currentAddress().postalCode())
+    public void addCoApplicant(ApplicantRecord applicantRecord) {
+        this.coApplicants.add(getApplicantFromRequest(applicantRecord));
+    }
+
+    public void addDealerDetails(DealerRecord dealerRecord) {
+        this.dealerDetails = DealerDetails.builder()
+            .dealerId(dealerRecord.dealerId())
+            .branchCode(dealerRecord.branchCode())
+            .salesPersonId(dealerRecord.salesPersonId())
+            .channel(dealerRecord.channel())
+            .capturedAt(Instant.now())
             .build();
+    }
 
-        ApplicantDetails.Employment newEmployment = ApplicantDetails.Employment.builder()
+    private ApplicantDetails.Employment getEmploymentFromApplicant(ApplicantRecord  applicantRecord) {
+        return ApplicantDetails.Employment.builder()
             .employmentStatus(applicantRecord.employment().employmentStatus())
             .employerName(applicantRecord.employment().employerName())
             .employerPhone(applicantRecord.employment().employerPhone())
@@ -93,18 +102,30 @@ public class ApplicationDocument {
             .statedGrossMonthlyIncome(applicantRecord.employment().statedGrossMonthlyIncome())
             .otherMonthlyIncome(applicantRecord.employment().otherMonthlyIncome())
             .build();
+    }
 
-        this.primaryApplicant = ApplicantDetails.builder()
+    private ApplicantDetails.Address getAddressFromApplicant(ApplicantRecord applicantRecord) {
+        return ApplicantDetails.Address.builder()
+            .addressLine1(applicantRecord.currentAddress().addressLine1())
+            .addressLine2(applicantRecord.currentAddress().addressLine2())
+            .city(applicantRecord.currentAddress().city())
+            .state(applicantRecord.currentAddress().state())
+            .country(applicantRecord.currentAddress().country())
+            .postalCode(applicantRecord.currentAddress().postalCode())
+            .build();
+    }
+
+    private ApplicantDetails getApplicantFromRequest(ApplicantRecord applicantRecord) {
+        return ApplicantDetails.builder()
             .firstName(applicantRecord.firstName())
             .lastName(applicantRecord.lastName())
             .dateOfBirth(applicantRecord.dateOfBirth())
             .email(applicantRecord.email())
             .mobileNumber(applicantRecord.mobileNumber())
-            .address(newAddress)
-            .employment(newEmployment)
+            .address(getAddressFromApplicant(applicantRecord))
+            .employment(getEmploymentFromApplicant(applicantRecord))
             .build();
     }
-
 
 
 
