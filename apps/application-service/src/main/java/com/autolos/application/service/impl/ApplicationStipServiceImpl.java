@@ -8,15 +8,17 @@ import com.autolos.application.service.ApplicationContractService;
 import com.autolos.application.service.ApplicationStipService;
 import com.autolos.contracts.enums.ApplicationStatus;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 
 @Service
-@Slf4j
 @RequiredArgsConstructor
 public class ApplicationStipServiceImpl implements ApplicationStipService {
+
+    private static final Logger log = LoggerFactory.getLogger(ApplicationStipServiceImpl.class);
 
     private final ApplicationRepository  repository;
     private final ApplicationMapper          mapper;

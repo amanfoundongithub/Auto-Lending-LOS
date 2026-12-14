@@ -4,12 +4,15 @@ import com.autolos.contracts.events.ApplicationReadyForContractPayload;
 import com.autolos.contracts.events.ContractGeneratedPayload;
 import com.autolos.contracts.events.DomainEvent;
 import com.autolos.contracts.dto.TilaDealDetails;
+import com.autolos.contracts.dto.TilaContractRequest;
 import com.autolos.contracts.dto.TilaFeeDto;
 import com.autolos.document.storage.StoragePort;
+import com.autolos.document.service.TilaContractPdfRenderer;
 import com.autolos.logging.CorrelationIdFilter;
 import com.autolos.messaging.EventPublisher;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -25,17 +28,24 @@ public class ContractGenerationService {
     private final StoragePort storagePort;
     private final EventPublisher eventPublisher;
     private final TilaDisclosureCalculator calculator;
+    private final TilaContractPdfRenderer pdfRenderer;
 
-    public ContractGenerationService(StoragePort storagePort, EventPublisher eventPublisher, TilaDisclosureCalculator calculator) {
+    public ContractGenerationService(
+            StoragePort storagePort,
+            EventPublisher eventPublisher,
+            TilaDisclosureCalculator calculator,
+            TilaContractPdfRenderer pdfRenderer) {
         this.storagePort = storagePort;
         this.eventPublisher = eventPublisher;
         this.calculator = calculator;
+        this.pdfRenderer = pdfRenderer;
     }
 
     public void generateContract(ApplicationReadyForContractPayload payload) {
         String contractId = "CTR-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         String documentId = "DOC-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-        String storageKey = payload.applicationId() + "/" + contractId + "_promissory_note.json";
+        String jsonStorageKey = payload.applicationId() + "/" + contractId + "_promissory_note.json";
+        String pdfStorageKey = payload.applicationId() + "/" + documentId + ".pdf";
 
         TilaDisclosureCalculator.TilaSchedule schedule = calculator.calculate(
                 payload.amountFinanced(),
@@ -82,16 +92,20 @@ public class ContractGenerationService {
         );
 
         byte[] contractBytes = contractJson.getBytes(StandardCharsets.UTF_8);
-        storagePort.store(storageKey, new ByteArrayInputStream(contractBytes), contractBytes.length, "application/json");
+        storagePort.store(jsonStorageKey, new ByteArrayInputStream(contractBytes), contractBytes.length, "application/json");
 
-        log.info("[CONTRACT GENERATED] AppId='{}', ContractId='{}', DocId='{}', MonthlyPayment='${}'",
-                payload.applicationId(), contractId, documentId, schedule.monthlyPayment());
+        TilaContractRequest pdfRequest = toPdfRequest(payload, schedule);
+        byte[] pdfBytes = pdfRenderer.renderContractPdf(pdfRequest);
+        storagePort.store(pdfStorageKey, new ByteArrayInputStream(pdfBytes), pdfBytes.length, "application/pdf");
+
+        log.info("[CONTRACT GENERATED] AppId='{}', ContractId='{}', PdfDocId='{}', Size='{} bytes', MonthlyPayment='${}'",
+                payload.applicationId(), contractId, documentId, pdfBytes.length, schedule.monthlyPayment());
 
         ContractGeneratedPayload eventPayload = new ContractGeneratedPayload(
                 contractId,
                 payload.applicationId(),
                 documentId,
-                storageKey,
+                pdfStorageKey,
                 Instant.now()
         );
 
@@ -104,6 +118,31 @@ public class ContractGenerationService {
         );
 
         eventPublisher.publish(event);
+    }
+
+    private TilaContractRequest toPdfRequest(
+            ApplicationReadyForContractPayload payload,
+            TilaDisclosureCalculator.TilaSchedule schedule) {
+        TilaContractRequest template = payload.tilaContractRequest();
+        if (template == null) {
+            template = new TilaContractRequest(
+                    payload.applicationId(), "Auto-LOS Dealer", null, payload.customerName(), null, null,
+                    payload.vin(), payload.vin(), 0, payload.contractApr(), null, payload.amountFinanced(),
+                    null, payload.tenorMonths(), null, null, payload.amountFinanced(), BigDecimal.ZERO,
+                    BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, null, null, null, null, null, null,
+                    payload.tilaDealDetails());
+        }
+        return new TilaContractRequest(
+                template.applicationId(), template.dealerName(), template.dealerAddress(),
+                template.primaryBuyerName(), template.coBuyerName(), template.buyerAddress(),
+                template.vin(), template.vehicleDescription(), template.mileage(),
+                schedule.contractApr(), schedule.financeCharge(), schedule.amountFinanced(),
+                schedule.totalOfPayments(), schedule.tenorMonths(), schedule.monthlyPayment(),
+                template.firstPaymentDate(), template.cashPrice(), template.downPayment(),
+                template.netTradeAllowance(), template.gapInsuranceAmount(), template.warrantyAmount(),
+                template.primarySignatureId(), template.primarySignatureTimestamp(), template.primarySignatureIp(),
+                template.coBuyerSignatureId(), template.coBuyerSignatureTimestamp(), template.coBuyerSignatureIp(),
+                template.dealDetails());
     }
 
     private String itemizationJson(TilaDealDetails details) {

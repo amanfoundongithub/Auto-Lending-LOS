@@ -148,7 +148,7 @@ public class TilaContractPdfRenderer {
             signTable.setWidthPercentage(100);
             signTable.setWidths(new float[]{50f, 50f});
             signTable.addCell(createSignatureCell("PRIMARY BUYER SIGNATURE", req.primaryBuyerName(), req.primarySignatureId(), req.primarySignatureTimestamp(), req.primarySignatureIp()));
-            signTable.addCell(createSignatureCell("CO-BUYER SIGNATURE", req.coBuyerName(), req.coBuyerSignatureId(), req.coBuyerSignatureTimestamp(), req.coBuyerSignatureIp()));
+            signTable.addCell(createCoBuyerSignatureCell(req));
             document.add(signTable);
 
             // =========================================================================
@@ -374,6 +374,32 @@ public class TilaContractPdfRenderer {
             cell.addElement(new Paragraph(signerName + " (Pending Signature)", FONT_DISCLOSURE));
         }
 
+        return cell;
+    }
+
+    private PdfPCell createCoBuyerSignatureCell(TilaContractRequest req) {
+        String names = req.coBuyerName();
+        if (names == null || names.isBlank()) {
+            return createSignatureCell("CO-BUYER SIGNATURE", null, null, null, null);
+        }
+        PdfPCell cell = new PdfPCell();
+        cell.setBorder(Rectangle.BOX);
+        cell.setBorderWidth(1f);
+        cell.setPadding(5f);
+        String[] coBuyers = names.split("\\s*/\\s*");
+        for (String coBuyer : coBuyers) {
+            cell.addElement(new Paragraph("CO-BUYER SIGNATURE", FONT_HEADER));
+            if (req.coBuyerSignatureId() != null && !req.coBuyerSignatureId().isBlank()) {
+                cell.addElement(new Paragraph("[DIGITALLY SIGNED]", FONT_BODY_BOLD));
+                cell.addElement(new Paragraph("Signer: " + coBuyer, FONT_BODY));
+                cell.addElement(new Paragraph("Audit ID: " + req.coBuyerSignatureId(), FONT_AUDIT));
+                cell.addElement(new Paragraph("Timestamp: " + req.coBuyerSignatureTimestamp(), FONT_AUDIT));
+                cell.addElement(new Paragraph("IP Address: " + (req.coBuyerSignatureIp() != null ? req.coBuyerSignatureIp() : "127.0.0.1"), FONT_AUDIT));
+            } else {
+                cell.addElement(new Paragraph("\n\nX ____________________________________", FONT_BODY_BOLD));
+                cell.addElement(new Paragraph(coBuyer + " (Pending Signature)", FONT_DISCLOSURE));
+            }
+        }
         return cell;
     }
 }

@@ -9,7 +9,8 @@ import com.autolos.application.service.ApplicationContractService;
 import com.autolos.application.service.ApplicationLifecycleService;
 import com.autolos.contracts.dto.DealerReserveDetails;
 import com.autolos.contracts.enums.ApplicationStatus;
-import lombok.extern.slf4j.Slf4j;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -20,8 +21,9 @@ import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 
 @Service
-@Slf4j
 public class ApplicationLifecycleServiceImpl implements ApplicationLifecycleService {
+
+    private static final Logger log = LoggerFactory.getLogger(ApplicationLifecycleServiceImpl.class);
 
     private final ApplicationRepository  repository;
     private final ApplicationMapper          mapper;

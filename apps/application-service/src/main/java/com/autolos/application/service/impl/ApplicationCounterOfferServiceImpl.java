@@ -11,7 +11,8 @@ import com.autolos.contracts.dto.CounterOfferDetails;
 import com.autolos.contracts.dto.DealStructureDto;
 import com.autolos.contracts.enums.ApplicationStatus;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -19,9 +20,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Service
-@Slf4j
 @RequiredArgsConstructor
 public class ApplicationCounterOfferServiceImpl implements ApplicationCounterOfferService {
+
+    private static final Logger log = LoggerFactory.getLogger(ApplicationCounterOfferServiceImpl.class);
 
     private final ApplicationRepository  repository;
     private final ApplicationContractService contractService;
