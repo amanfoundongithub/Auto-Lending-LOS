@@ -1,4 +1,56 @@
 package com.autolos.application.service.impl;
 
-public class ApplicationDraftServiceImpl {
+import com.autolos.application.domain.ApplicationDocument;
+import com.autolos.application.models.ApplicationResponse;
+import com.autolos.application.models.NewApplicationRequest;
+import com.autolos.application.repository.ApplicationRepository;
+import com.autolos.application.service.ApplicationDraftService;
+import com.autolos.contracts.new_deal.ApplicantRecord;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
+import java.util.UUID;
+
+@Service
+@Slf4j
+@RequiredArgsConstructor
+public class ApplicationDraftServiceImpl implements ApplicationDraftService {
+
+    private ApplicationRepository repository;
+
+    @Override
+    public ApplicationResponse init(NewApplicationRequest request, String idempotencyKey) {
+
+        String applicationId = generateUniqueApplicationId();
+        log.info("[APPLICATION_INIT] Received request to generate a new application. Generated applicationId={}",
+            applicationId);
+
+        ApplicationDocument newApplication = new ApplicationDocument(applicationId);
+
+        // 1. Add primary applicant details if present
+        if(request.primaryApplicant() != null) {
+            newApplication.addPrimaryApplicant(request.primaryApplicant());
+        }
+
+        // 2. Add co-applicant details if present
+        if(request.coApplicants() != null) {
+            for(ApplicantRecord applicantRecord : request.coApplicants()) {
+                newApplication.addCoApplicant(applicantRecord);
+            }
+        }
+
+        // 3. Add dealer records if present
+        if(request.dealer() != null) {
+            newApplication.addDealerDetails(request.dealer());
+        }
+
+        repository.save(newApplication);
+
+        return null;
+    }
+
+    private String generateUniqueApplicationId() {
+        return "APPLICATION-" + UUID.randomUUID().toString().toUpperCase().substring(0, 8);
+    }
 }
