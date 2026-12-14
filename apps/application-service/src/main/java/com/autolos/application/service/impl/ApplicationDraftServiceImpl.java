@@ -26,17 +26,17 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
 
     @Override
     public ApplicationResponse init(NewApplicationRequest request, String idempotencyKey) {
-//
-//        if(idempotencyKey == null || idempotencyKey.isBlank()) {
-//            log.warn("[APPLICATION_INIT] No idempotencyKey has been found in the request. Aborting the request.");
-//            return null;
-//        }
-//
-//        Optional<ApplicationDocument> documentSearchByIdempotencyKey = repository.findByIdempotencyKey(idempotencyKey);
-//        if(documentSearchByIdempotencyKey.isPresent()) {
-//            log.warn("[APPLICATION_INIT] idempotencyKey duplication detected. Returning the found document");
-//            return null;
-//        }
+
+        if(idempotencyKey == null || idempotencyKey.isBlank()) {
+            log.warn("[APPLICATION_INIT] No idempotencyKey has been found in the request. Aborting the request.");
+            return null;
+        }
+
+        Optional<ApplicationDocument> documentSearchByIdempotencyKey = repository.findByIdempotencyKey(idempotencyKey);
+        if(documentSearchByIdempotencyKey.isPresent()) {
+            log.warn("[APPLICATION_INIT] idempotencyKey duplication detected. Returning the found document");
+            return null;
+        }
 
         String applicationId = generateUniqueApplicationId();
         log.info("[APPLICATION_INIT] Starting request to generate a new application. Generated applicationId={} idempotencyKey={}",
