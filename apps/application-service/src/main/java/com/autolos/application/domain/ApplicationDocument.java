@@ -26,6 +26,8 @@ public class ApplicationDocument {
     @Id
     private String id;
 
+    private String idempotencyKey;
+
     @Version
     private Long version;
 
@@ -67,8 +69,9 @@ public class ApplicationDocument {
     @Indexed
     private Instant expiresAt;
 
-    public ApplicationDocument(String applicationId) {
+    public ApplicationDocument(String applicationId, String idempotencyKey) {
         this.id = applicationId;
+        this.idempotencyKey = idempotencyKey;
         this.status = ApplicationStatus.DRAFT;
         this.expiresAt = Instant.now().plus(14, ChronoUnit.DAYS);
     }
