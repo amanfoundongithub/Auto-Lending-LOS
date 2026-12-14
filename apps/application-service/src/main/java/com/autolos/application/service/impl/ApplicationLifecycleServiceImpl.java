@@ -1,10 +1,12 @@
 package com.autolos.application.service.impl;
 
 import com.autolos.application.domain.LoanApplicationDocument;
+import com.autolos.application.domain.ApplicationDocument;
 import com.autolos.application.domain.UnderwritingSnapshot;
 import com.autolos.application.mapper.ApplicationMapper;
 import com.autolos.application.models.ApplicationResponse;
 import com.autolos.application.repository.LoanApplicationRepository;
+import com.autolos.application.repository.ApplicationRepository;
 import com.autolos.application.service.ApplicationContractService;
 import com.autolos.application.service.ApplicationLifecycleService;
 import com.autolos.contracts.dto.DealerReserveDetails;
@@ -24,6 +26,7 @@ import java.util.Optional;
 public class ApplicationLifecycleServiceImpl implements ApplicationLifecycleService {
 
     private final LoanApplicationRepository  repository;
+    private final ApplicationRepository      applicationRepository;
     private final ApplicationMapper          mapper;
     private final RestClient                 decisionClient;
     private final ApplicationContractService contractService;
@@ -31,11 +34,13 @@ public class ApplicationLifecycleServiceImpl implements ApplicationLifecycleServ
 
     public ApplicationLifecycleServiceImpl(
         LoanApplicationRepository repository,
+        ApplicationRepository applicationRepository,
         ApplicationMapper mapper,
         ApplicationContractService contractService,
         @Qualifier("decisionClient") RestClient decisionClient
     ) {
         this.repository = repository;
+        this.applicationRepository = applicationRepository;
         this.mapper = mapper;
         this.contractService = contractService;
         this.decisionClient = decisionClient;
@@ -43,6 +48,8 @@ public class ApplicationLifecycleServiceImpl implements ApplicationLifecycleServ
 
     @Override
     public Optional<ApplicationResponse> getById(String applicationId) {
+        Optional<ApplicationDocument> draft = applicationRepository.findById(applicationId);
+        if (draft.isPresent()) return draft.map(mapper::toResponse);
         return repository.findById(applicationId).map(this::toRes);
     }
 
@@ -98,7 +105,11 @@ public class ApplicationLifecycleServiceImpl implements ApplicationLifecycleServ
             oldSnap.adverseActionReasons(),
             oldSnap.counterOffer(),
             freshRates.dealerReserve(),
-            Instant.now());
+            oldSnap.complianceCheckResult(),
+            Instant.now(),
+            oldSnap.evaluatedScenarioId(),
+            oldSnap.coApplicantCreditScores(),
+            oldSnap.coApplicantCreditScoreDetails());
 
         doc.setSnapshot(updatedSnapshot);
         doc.setRateLockExpiresAt(Instant.now().plus(14, ChronoUnit.DAYS));

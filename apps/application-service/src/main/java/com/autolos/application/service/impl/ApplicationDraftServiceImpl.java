@@ -3,6 +3,7 @@ package com.autolos.application.service.impl;
 import com.autolos.application.calculator.DeskingCalculator;
 import com.autolos.application.domain.ApplicationDocument;
 import com.autolos.application.domain.DealerOptionDetails;
+import com.autolos.application.mapper.ApplicationMapper;
 import com.autolos.application.models.ApplicationResponse;
 import com.autolos.application.models.NewApplicationRequest;
 import com.autolos.application.models.UpdateApplicationRequest;
@@ -29,6 +30,7 @@ import java.util.UUID;
 public class ApplicationDraftServiceImpl implements ApplicationDraftService {
 
     private final ApplicationRepository repository;
+    private final ApplicationMapper mapper;
     private final DeskingCalculator     deskingCalculator;
 
     @Override
@@ -41,8 +43,9 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
 
         Optional<ApplicationDocument> documentSearchByIdempotencyKey = repository.findByIdempotencyKey(idempotencyKey);
         if(documentSearchByIdempotencyKey.isPresent()) {
-            log.warn("[APPLICATION_INIT] idempotencyKey duplication detected. Returning the found document");
-            return null;
+            log.info("[APPLICATION_INIT] Idempotent retry. Returning existing applicationId={}",
+                documentSearchByIdempotencyKey.get().getId());
+            return mapper.toResponse(documentSearchByIdempotencyKey.get());
         }
 
         String applicationId = generateUniqueApplicationId();
@@ -77,7 +80,7 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
         // 5. Add deal structure records if present
         if(request.dealStructure() != null) {
             for(DealRecord dealRecord : request.dealStructure()) {
-                DealerOptionDetails rawDetails = newApplication.createDealerOptions(dealRecord, false);
+                DealerOptionDetails rawDetails = newApplication.createDealerOptions(dealRecord, dealRecord.selected());
                 rawDetails = deskingCalculator.calculate(rawDetails, newApplication);
                 newApplication.addDealerOptions(rawDetails);
             }
@@ -89,9 +92,8 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
         }
 
         // Save the application
-        repository.save(newApplication);
-
-        return null;
+        ApplicationDocument saved = repository.save(newApplication);
+        return mapper.toResponse(saved);
     }
 
     @Override
@@ -124,7 +126,7 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
         if (request.dealStructure() != null) {
             List<DealerOptionDetails> options = new ArrayList<>();
             for (DealRecord dealRecord : request.dealStructure()) {
-                DealerOptionDetails option = application.createDealerOptions(dealRecord, false);
+                DealerOptionDetails option = application.createDealerOptions(dealRecord, dealRecord.selected());
                 options.add(deskingCalculator.calculate(option, application));
             }
             application.replaceDealerOptions(options);
@@ -150,7 +152,7 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
             null, null, null, null, null, null, null, null, null, null, null, null, null, null,
             document.getExpiresAt(),
             null, null, null, null,
-            document.getCreatedAt(), document.getUpdatedAt());
+            document.getCreatedAt());
     }
 
     private String generateUniqueApplicationId() {

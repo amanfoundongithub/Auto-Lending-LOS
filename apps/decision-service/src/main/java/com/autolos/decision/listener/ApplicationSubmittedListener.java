@@ -39,7 +39,10 @@ public class ApplicationSubmittedListener {
             DomainEvent<ApplicationSubmittedPayload> event,
             @Header(name = CorrelationIdFilter.CORRELATION_ID_HEADER, required = false) String correlationId) {
         log.info("[RABBITMQ CONSUME] CorrelationId: {}", correlationId);
-        log.info("[RABBITMQ CONSUME] Event: {}", event);
+        ApplicationSubmittedPayload submission = event.payload();
+        log.info("[RABBITMQ CONSUME] Type='{}', AppId='{}', CoApplicants={}, Scenarios={}, SelectedScenario='{}'",
+            event.eventType(), event.aggregateId(), submission.coApplicants().size(),
+            submission.dealScenarios().size(), submission.selectedDealScenarioId());
 
         if (correlationId != null) {
             MDC.put(CorrelationIdFilter.MDC_KEY, correlationId);
@@ -50,6 +53,13 @@ public class ApplicationSubmittedListener {
 
             // 1. Run Underwriting Engine
             DecisionRenderedPayload decision = underwritingEngine.evaluate(event.payload());
+            if (decision.decisionStatus() == ApplicationStatus.DECIDED_DECLINED) {
+                log.warn("[UNDERWRITING DECLINED] AppId='{}', Scenario='{}', Reasons={}",
+                    decision.applicationId(), decision.evaluatedScenarioId(), decision.adverseActionReasons());
+            } else {
+                log.info("[UNDERWRITING DECIDED] AppId='{}', Scenario='{}', Status='{}'", decision.applicationId(),
+                    decision.evaluatedScenarioId(), decision.decisionStatus());
+            }
 
             // 2. Publish DECISION_RENDERED back to topic exchange
             DomainEvent<DecisionRenderedPayload> decisionEvent = DomainEvent.of(
@@ -71,7 +81,9 @@ public class ApplicationSubmittedListener {
                         decision.coApplicantCreditScore(),
                         "Experian Automotive Services, Inc.",
                         decision.adverseActionReasons(),
-                        Instant.now());
+                        Instant.now(),
+                        event.payload().coApplicants(),
+                        decision.coApplicantCreditScores());
 
                 DomainEvent<ApplicationDeclinedPayload> declinedEvent = DomainEvent.of(
                         "APPLICATION_DECLINED",
@@ -79,8 +91,8 @@ public class ApplicationSubmittedListener {
                         correlationId,
                         declinedPayload);
                 eventPublisher.publish(declinedEvent);
-                log.info("[APPLICATION_DECLINED EMITTED] AppId='{}', ReasonsCount='{}'",
-                        decision.applicationId(), decision.adverseActionReasons().size());
+                log.info("[APPLICATION_DECLINED EMITTED] AppId='{}', Reasons={}",
+                        decision.applicationId(), decision.adverseActionReasons());
             }
 
         } catch (Exception ex) {

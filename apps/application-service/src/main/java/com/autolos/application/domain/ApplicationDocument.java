@@ -29,6 +29,7 @@ public class ApplicationDocument {
     private String id;
 
     private String idempotencyKey;
+    private String submissionIdempotencyKey;
 
     @Version
     private Long version;
@@ -54,10 +55,11 @@ public class ApplicationDocument {
     private ConsentAuditDetails consentDetails;
 
     private String submittedByUserId;
+    private boolean submissionEventDispatched;
 
     // Loan & lifecycle processing
     private List<StipulationItem> stipulations = new ArrayList<>();
-    private UnderwritingSnap underwritingSnapshot;
+    private UnderwritingSnapshot underwritingSnapshot;
     private List<SignatureRecord> signatures = new ArrayList<>();
 
     @CreatedDate
@@ -154,10 +156,18 @@ public class ApplicationDocument {
 
     public void addDealerOptions(DealerOptionDetails optionDetails) {
         this.dealerOptions.add(optionDetails);
+        if (optionDetails.isSelected()) {
+            this.selectedDealScenarioId = optionDetails.getScenarioId();
+        }
     }
 
     public void replaceDealerOptions(List<DealerOptionDetails> optionDetails) {
         this.dealerOptions = optionDetails == null ? new ArrayList<>() : new ArrayList<>(optionDetails);
+        this.selectedDealScenarioId = this.dealerOptions.stream()
+            .filter(DealerOptionDetails::isSelected)
+            .map(DealerOptionDetails::getScenarioId)
+            .findFirst()
+            .orElse(null);
     }
 
     public void addConsentDetails(ConsentRecord consentRecord) {
@@ -203,6 +213,7 @@ public class ApplicationDocument {
         return ApplicantDetails.builder()
             .firstName(applicantRecord.firstName())
             .lastName(applicantRecord.lastName())
+            .taxIdentifier(applicantRecord.taxIdentifier())
             .dateOfBirth(applicantRecord.dateOfBirth())
             .email(applicantRecord.email())
             .mobileNumber(applicantRecord.mobileNumber())
@@ -212,6 +223,9 @@ public class ApplicationDocument {
     }
 
     private TradeInDetails getTradeInDetailsFromRecord(TradeInRecord tradeInRecord) {
+        if (tradeInRecord == null) {
+            return null;
+        }
         return TradeInDetails.builder()
             .vehicleIdentifier(tradeInRecord.vehicleIdentifier())
             .year(tradeInRecord.year())
@@ -226,6 +240,9 @@ public class ApplicationDocument {
 
     private List<AncillaryProductDetails> getAncillaryProductFromRecord(List<AnciliaryProductRecord> anciliaryProductRecords) {
         List<AncillaryProductDetails> newList = new ArrayList<>();
+        if (anciliaryProductRecords == null) {
+            return newList;
+        }
         for(AnciliaryProductRecord anciliaryProductRecord : anciliaryProductRecords) {
             newList.add(
                 AncillaryProductDetails.builder()

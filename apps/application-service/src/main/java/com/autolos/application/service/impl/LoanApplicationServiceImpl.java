@@ -191,7 +191,11 @@ public ApplicationResponse verifyPaystubIncome(String applicationId, PaystubVeri
                             + result.verifiedMonthlyIncome() + " (Variance: " + result.variancePercentage() + "%)"),
                     old.counterOffer(),
                     old.dealerReserve(),
-                    Instant.now()
+                    old.complianceCheckResult(),
+                    Instant.now(),
+                    old.evaluatedScenarioId(),
+                    old.coApplicantCreditScores(),
+                    old.coApplicantCreditScoreDetails()
             );
             doc.setSnapshot(updated);
 
@@ -294,7 +298,7 @@ public void generateTilaContractDocument(LoanApplicationDocument doc) {
                 doc.getIncomeVerificationResult(),
                 doc.getLoanId(),
                 doc.getFundedAt(),
-                doc.getCreatedAt(),
-                doc.getUpdatedAt());
+                doc.getCreatedAt()
+        );
     }
 }

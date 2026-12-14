@@ -1,11 +1,13 @@
 package com.autolos.application.service.impl;
 
 import com.autolos.application.domain.LoanApplicationDocument;
+import com.autolos.application.domain.ApplicationDocument;
 import com.autolos.application.domain.StipulationItem;
 import com.autolos.application.domain.UnderwritingSnapshot;
 import com.autolos.application.mapper.ApplicationMapper;
 import com.autolos.application.models.ApplicationResponse;
 import com.autolos.application.repository.LoanApplicationRepository;
+import com.autolos.application.repository.ApplicationRepository;
 import com.autolos.application.service.ApplicationContractService;
 import com.autolos.application.service.ApplicationDecisionService;
 import com.autolos.contracts.dto.ManualUnderwritingDecisionRequest;
@@ -33,6 +35,7 @@ import java.util.List;
 public class ApplicationDecisionServiceImpl implements ApplicationDecisionService {
 
     private final LoanApplicationRepository  repository;
+    private final ApplicationRepository      applicationRepository;
     private final ApplicationContractService contractService;
     private final EventPublisher             eventPublisher;
     private final ApplicationMapper          mapper;
@@ -41,6 +44,12 @@ public class ApplicationDecisionServiceImpl implements ApplicationDecisionServic
     public void updateDecision(String applicationId, DecisionRenderedPayload payload) {
 
         log.info("[APPLICATION_DECISION_UPDATE] Received decision update request for applicationId={}", applicationId);
+        ApplicationDocument draft = applicationRepository.findById(applicationId).orElse(null);
+        if (draft != null) {
+            updateDraftDecision(draft, payload);
+            return;
+        }
+
         LoanApplicationDocument doc = repository.findById(applicationId)
             .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
 
@@ -67,7 +76,9 @@ public class ApplicationDecisionServiceImpl implements ApplicationDecisionServic
             payload.counterOffer(),
             payload.dealerReserve(),
             payload.complianceCheckResult(),
-            Instant.now());
+            Instant.now(),
+            payload.evaluatedScenarioId(),
+            payload.coApplicantCreditScores());
 
         doc.setSnapshot(snapshot);
         doc.setRateLockExpiresAt(Instant.now().plus(14, ChronoUnit.DAYS));
@@ -75,6 +86,51 @@ public class ApplicationDecisionServiceImpl implements ApplicationDecisionServic
         applyRenderedDecision(doc, payload);
         doc.setUpdatedAt(Instant.now());
         repository.save(doc);
+    }
+
+    private void updateDraftDecision(ApplicationDocument draft, DecisionRenderedPayload payload) {
+        if (draft.getStatus() != ApplicationStatus.SUBMITTED && draft.getStatus() != ApplicationStatus.IN_REVIEW) {
+            throw new IllegalStateException("Application must be submitted before applying a decision: " + draft.getStatus());
+        }
+        var selectedOption = draft.getDealerOptions() == null ? null : draft.getDealerOptions().stream()
+            .filter(com.autolos.application.domain.DealerOptionDetails::isSelected)
+            .findFirst().orElse(null);
+        var reserve = payload.dealerReserve();
+        UnderwritingSnapshot snapshot = new UnderwritingSnapshot(
+            payload.decisionStatus() == null ? null : payload.decisionStatus().name(),
+            payload.creditTier() == null ? null : payload.creditTier().name(),
+            payload.creditScore(),
+            payload.primaryCreditScore(),
+            payload.coApplicantCreditScore(),
+            payload.approvedAmount(),
+            payload.buyRate(),
+            payload.contractApr(),
+            payload.ltvRatio(),
+            payload.dtiRatio(),
+            payload.ptiRatio(),
+            payload.requiredStipulations(),
+            payload.adverseActionReasons(),
+            payload.counterOffer(),
+            reserve,
+            payload.complianceCheckResult(),
+            payload.decidedAt(),
+            payload.evaluatedScenarioId(),
+            payload.coApplicantCreditScores(),
+            "AUTO_ENGINE",
+            "SYSTEM",
+            selectedOption == null ? null : selectedOption.getRequestedTermMonths(),
+            reserve == null ? null : reserve.contractMonthlyPayment(),
+            null,
+            draft.getConsentDetails() == null ? "NOT_CAPTURED" : "CAPTURED",
+            List.of());
+
+        draft.setUnderwritingSnapshot(snapshot);
+        List<StipulationItem> stips = payload.requiredStipulations() == null ? List.of()
+            : payload.requiredStipulations().stream().map(StipulationItem::new).toList();
+        draft.setStipulations(new ArrayList<>(stips));
+        if (payload.decisionStatus() != null) draft.setStatus(payload.decisionStatus());
+        draft.setUpdatedAt(Instant.now());
+        applicationRepository.save(draft);
     }
 
     private void applyRenderedDecision(LoanApplicationDocument doc, DecisionRenderedPayload payload) {
@@ -255,7 +311,11 @@ public class ApplicationDecisionServiceImpl implements ApplicationDecisionServic
             List.of(),
             null,
             old.dealerReserve(),
-            Instant.now());
+            old.complianceCheckResult(),
+            Instant.now(),
+            old.evaluatedScenarioId(),
+            old.coApplicantCreditScores(),
+            old.coApplicantCreditScoreDetails());
 
         doc.setSnapshot(refreshedSnap);
         doc.setRateLockExpiresAt(Instant.now().plus(14, ChronoUnit.DAYS));

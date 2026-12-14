@@ -16,6 +16,7 @@ public class ApplicantDetails {
 
     private String firstName;
     private String lastName;
+    private String taxIdentifier;
 
     private LocalDate dateOfBirth;
 

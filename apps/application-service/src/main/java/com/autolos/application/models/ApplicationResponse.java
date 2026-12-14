@@ -14,14 +14,14 @@ import java.time.Instant;
 import java.util.List;
 
 public record ApplicationResponse(
-    String applicationId, 
-    String dealerId, 
-    String customerId, 
+    String applicationId,
+    String dealerId,
+    String customerId,
     ApplicationStatus status,
     ApplicantDto primaryApplicant,
     ApplicantDto coApplicant,
-    VehicleDto vehicle, 
-    DealStructureDto dealStructure, 
+    VehicleDto vehicle,
+    DealStructureDto dealStructure,
     UnderwritingSnapshot snapshot,
     List<StipulationItem> stipulations,
     CounterOfferDetails counterOffer,
@@ -37,6 +37,5 @@ public record ApplicationResponse(
     IncomeVerificationResult incomeVerificationResult,
     String loanId,
     Instant fundedAt,
-    Instant createdAt, 
-    Instant updatedAt
+    Instant createdAt
 ) {}

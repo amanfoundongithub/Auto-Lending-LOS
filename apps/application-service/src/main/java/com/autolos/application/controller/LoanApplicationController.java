@@ -36,9 +36,10 @@ public class LoanApplicationController {
 
     @PostMapping
     public ResponseEntity<ApplicationResponse> createDraft(
+        @RequestHeader("Idempotency-Key") String idempotencyKey,
         @Valid @RequestBody NewApplicationRequest request
     ) {
-        ApplicationResponse created = draftService.init(request, "");
+        ApplicationResponse created = draftService.init(request, idempotencyKey);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
@@ -52,9 +53,10 @@ public class LoanApplicationController {
 
     @PostMapping("/{id}/submit")
     public ResponseEntity<ApplicationResponse> submit(
-        @PathVariable String id
+        @PathVariable String id,
+        @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey
     ) {
-        return ResponseEntity.ok(submissionService.submit(id));
+        return ResponseEntity.ok(submissionService.submit(id, idempotencyKey));
     }
 
     @GetMapping("/{id}")
