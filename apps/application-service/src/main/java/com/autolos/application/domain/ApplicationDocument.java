@@ -128,6 +128,8 @@ public class ApplicationDocument {
         );
     }
 
+    // ------------------- PRIVATE METHODS ------------------------------------
+
     private ApplicantDetails.Employment getEmploymentFromApplicant(ApplicantRecord  applicantRecord) {
         return ApplicantDetails.Employment.builder()
             .employmentStatus(applicantRecord.employment().employmentStatus())
