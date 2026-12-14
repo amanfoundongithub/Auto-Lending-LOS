@@ -45,6 +45,13 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
             newApplication.addDealerDetails(request.dealer());
         }
 
+        // 4. Add vehicle records if present
+        if(request.vehicle() != null) {
+            newApplication.addVehicleDetails(request.vehicle());
+        }
+
+
+
         repository.save(newApplication);
 
         return null;
