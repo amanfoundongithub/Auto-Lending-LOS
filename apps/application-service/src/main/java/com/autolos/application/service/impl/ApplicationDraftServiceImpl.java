@@ -1,7 +1,6 @@
 package com.autolos.application.service.impl;
 
 import com.autolos.application.domain.ApplicationDocument;
-import com.autolos.application.domain.DealerOptionDetails;
 import com.autolos.application.models.ApplicationResponse;
 import com.autolos.application.models.NewApplicationRequest;
 import com.autolos.application.repository.ApplicationRepository;
@@ -59,7 +58,12 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
             }
         }
 
+        // 6. Finally add the consent details
+        if(request.consentRecord() != null) {
+            newApplication.addConsentDetails(request.consentRecord());
+        }
 
+        // Save the application
         repository.save(newApplication);
 
         return null;
