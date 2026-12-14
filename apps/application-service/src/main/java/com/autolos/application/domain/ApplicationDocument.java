@@ -1,9 +1,7 @@
 package com.autolos.application.domain;
 
 import com.autolos.contracts.enums.ApplicationStatus;
-import com.autolos.contracts.new_deal.ApplicantRecord;
-import com.autolos.contracts.new_deal.DealerRecord;
-import com.autolos.contracts.new_deal.VehicleRecord;
+import com.autolos.contracts.new_deal.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.Setter;
@@ -108,6 +106,28 @@ public class ApplicationDocument {
             .build();
     }
 
+    public void addDealerOptions(DealRecord dealRecord, boolean selected) {
+        this.dealerOptions.add(
+            DealerOptionDetails.builder()
+                .scenarioId(dealRecord.scenarioId())
+                .selected(selected)
+                .vehicleSellingPrice(dealRecord.vehicleSellingPrice())
+                .cashDownPayment(dealRecord.cashDownPayment())
+                .requestedTermMonths(dealRecord.requestedTermMonths())
+                .dealerProposedApr(dealRecord.dealerProposedApr())
+                .dealerMarkupBps(dealRecord.dealerMarkupBps())
+                .documentationFee(dealRecord.documentationFee())
+                .registrationAndTaxFee(dealRecord.registrationAndTaxFee())
+                .tradeInDetails(
+                    getTradeInDetailsFromRecord(dealRecord.tradeInDetails())
+                )
+                .ancillaryProductRecords(
+                    getAncilliaryProductFromRecord(dealRecord.ancillaryProductRecords())
+                )
+                .build()
+        );
+    }
+
     private ApplicantDetails.Employment getEmploymentFromApplicant(ApplicantRecord  applicantRecord) {
         return ApplicantDetails.Employment.builder()
             .employmentStatus(applicantRecord.employment().employmentStatus())
@@ -143,6 +163,31 @@ public class ApplicationDocument {
             .build();
     }
 
+    private TradeInDetails getTradeInDetailsFromRecord(TradeInRecord tradeInRecord) {
+        return TradeInDetails.builder()
+            .vehicleIdentifier(tradeInRecord.vehicleIdentifier())
+            .year(tradeInRecord.year())
+            .manufacturer(tradeInRecord.manufacturer())
+            .model(tradeInRecord.model())
+            .odometerMileage(tradeInRecord.odometerMileage())
+            .allowanceAmount(tradeInRecord.allowanceAmount())
+            .payoffAmount(tradeInRecord.payoffAmount())
+            .lienholderName(tradeInRecord.lienholderName())
+            .build();
+    }
 
+    private List<AncillaryProductDetails> getAncilliaryProductFromRecord(List<AnciliaryProductRecord> anciliaryProductRecords) {
+        List<AncillaryProductDetails> newList = new ArrayList<>();
+        for(AnciliaryProductRecord anciliaryProductRecord : anciliaryProductRecords) {
+            newList.add(
+                AncillaryProductDetails.builder()
+                    .code(anciliaryProductRecord.code())
+                    .name(anciliaryProductRecord.name())
+                    .price(anciliaryProductRecord.price())
+                    .build()
+            );
+        }
+        return newList;
+    }
 
 }
