@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -23,11 +24,23 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
     @Override
     public ApplicationResponse init(NewApplicationRequest request, String idempotencyKey) {
 
-        String applicationId = generateUniqueApplicationId();
-        log.info("[APPLICATION_INIT] Received request to generate a new application. Generated applicationId={}",
-            applicationId);
+        if(idempotencyKey == null || idempotencyKey.isBlank()) {
+            log.warn("[APPLICATION_INIT] No idempotencyKey has been found in the request. Aborting the request.");
+            return null;
+        }
 
-        ApplicationDocument newApplication = new ApplicationDocument(applicationId);
+        Optional<ApplicationDocument> documentSearchByIdempotencyKey = repository.findByIdempotencyKey(idempotencyKey);
+        if(documentSearchByIdempotencyKey.isPresent()) {
+            log.warn("[APPLICATION_INIT] idempotencyKey duplication detected. Returning the found document");
+            return null;
+        }
+
+        String applicationId = generateUniqueApplicationId();
+        log.info("[APPLICATION_INIT] Starting request to generate a new application. Generated applicationId={} idempotencyKey={}",
+            applicationId, idempotencyKey);
+
+        ApplicationDocument newApplication =
+            new ApplicationDocument(applicationId, idempotencyKey);
 
         // 1. Add primary applicant details if present
         if(request.primaryApplicant() != null) {
