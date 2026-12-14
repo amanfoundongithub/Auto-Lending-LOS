@@ -2,6 +2,7 @@ package com.autolos.application.domain;
 
 import lombok.*;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 @Getter
@@ -20,6 +21,8 @@ public class ApplicantDetails {
 
     private String email;
     private String mobileNumber;
+
+    private BigDecimal monthlyHousingPayment;
 
     private Address address;
     private Employment employment;
@@ -47,9 +50,9 @@ public class ApplicantDetails {
         private String employerPhone;
         private String designation;
         private int monthsOnJob;
-        private float statedGrossMonthlyIncome;
-        private float otherMonthlyIncome;
-        private float verifiedGrossMonthlyIncome;
+        private BigDecimal statedGrossMonthlyIncome;
+        private BigDecimal otherMonthlyIncome;
+        private BigDecimal verifiedGrossMonthlyIncome;
     }
 
 }
