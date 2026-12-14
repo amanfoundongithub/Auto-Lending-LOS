@@ -8,6 +8,7 @@ import java.time.LocalDate;
 @Setter
 @AllArgsConstructor
 @NoArgsConstructor
+@Builder
 public class ApplicantDetails {
 
     private String customerId;
@@ -26,6 +27,7 @@ public class ApplicantDetails {
     @Getter
     @Setter
     @AllArgsConstructor
+    @Builder
     public static class Address {
         private String addressLine1;
         private String addressLine2;
@@ -38,6 +40,7 @@ public class ApplicantDetails {
     @Getter
     @Setter
     @AllArgsConstructor
+    @Builder
     public static class Employment {
         private String employmentStatus;
         private String employerName;
