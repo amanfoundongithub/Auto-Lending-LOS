@@ -1,6 +1,7 @@
 package com.autolos.application.domain;
 
 import com.autolos.contracts.enums.ApplicationStatus;
+import com.autolos.contracts.new_deal.ApplicantRecord;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.Setter;
@@ -66,9 +67,42 @@ public class ApplicationDocument {
     @Indexed
     private Instant expiresAt;
 
-    public ApplicationDocument() {
+    public ApplicationDocument(String applicationId) {
+        this.id = applicationId;
         this.status = ApplicationStatus.DRAFT;
         this.expiresAt = Instant.now().plus(14, ChronoUnit.DAYS);
+    }
+
+    public void addPrimaryApplicant(ApplicantRecord applicantRecord) {
+
+        ApplicantDetails.Address newAddress = ApplicantDetails.Address.builder()
+            .addressLine1(applicantRecord.currentAddress().addressLine1())
+            .addressLine2(applicantRecord.currentAddress().addressLine2())
+            .city(applicantRecord.currentAddress().city())
+            .state(applicantRecord.currentAddress().state())
+            .country(applicantRecord.currentAddress().country())
+            .postalCode(applicantRecord.currentAddress().postalCode())
+            .build();
+
+        ApplicantDetails.Employment newEmployment = ApplicantDetails.Employment.builder()
+            .employmentStatus(applicantRecord.employment().employmentStatus())
+            .employerName(applicantRecord.employment().employerName())
+            .employerPhone(applicantRecord.employment().employerPhone())
+            .designation(applicantRecord.employment().designation())
+            .monthsOnJob(applicantRecord.employment().monthsOnJob())
+            .statedGrossMonthlyIncome(applicantRecord.employment().statedGrossMonthlyIncome())
+            .otherMonthlyIncome(applicantRecord.employment().otherMonthlyIncome())
+            .build();
+
+        this.primaryApplicant = ApplicantDetails.builder()
+            .firstName(applicantRecord.firstName())
+            .lastName(applicantRecord.lastName())
+            .dateOfBirth(applicantRecord.dateOfBirth())
+            .email(applicantRecord.email())
+            .mobileNumber(applicantRecord.mobileNumber())
+            .address(newAddress)
+            .employment(newEmployment)
+            .build();
     }
 
 
