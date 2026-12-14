@@ -128,6 +128,16 @@ public class ApplicationDocument {
         );
     }
 
+    public void addConsentDetails(ConsentRecord consentRecord) {
+        this.consentDetails = ConsentAuditDetails.builder()
+            .creditPullConsentGranted(consentRecord.creditPullConsentGranted())
+            .eSignConsentGranted(consentRecord.eSignConsentGranted())
+            .capturedAt(consentRecord.consentTimestamp())
+            .consentIpAddress(consentRecord.consentIpAddress())
+            .capturedByUserId(consentRecord.consentRecordedBy())
+            .build();
+    }
+
     // ------------------- PRIVATE METHODS ------------------------------------
 
     private ApplicantDetails.Employment getEmploymentFromApplicant(ApplicantRecord  applicantRecord) {
