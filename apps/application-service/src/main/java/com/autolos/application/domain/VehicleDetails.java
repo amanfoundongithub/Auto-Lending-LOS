@@ -2,6 +2,7 @@ package com.autolos.application.domain;
 
 import lombok.*;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 
 @Getter
@@ -19,13 +20,13 @@ public class VehicleDetails {
     private String model;
     private String trim;
 
-    private float odometerMileage;
+    private BigDecimal odometerMileage;
     private String mileageUnit;
 
     private String exteriorColor;
-    private float msrp;
+    private BigDecimal msrp;
 
-    private float verifiedBookValue;
+    private BigDecimal verifiedBookValue;
 
     private Instant valuationCapturedAt;
 

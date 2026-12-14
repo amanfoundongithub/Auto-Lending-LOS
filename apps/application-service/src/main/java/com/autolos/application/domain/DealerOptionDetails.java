@@ -2,6 +2,7 @@ package com.autolos.application.domain;
 
 import lombok.*;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @Getter
@@ -14,25 +15,24 @@ public class DealerOptionDetails {
     private String scenarioId;
     private boolean selected;
 
-    private float vehicleSellingPrice;
-    private float cashDownPayment;
+    private BigDecimal vehicleSellingPrice;
+    private BigDecimal cashDownPayment;
     private int requestedTermMonths;
-    private float dealerProposedApr;
+    private BigDecimal dealerProposedApr;
     private int dealerMarkupBps;
-    private float documentationFee;
-    private float registrationAndTaxFee;
+    private BigDecimal documentationFee;
+    private BigDecimal registrationAndTaxFee;
 
     private TradeInDetails tradeInDetails;
     private List<AncillaryProductDetails> ancillaryProductRecords;
 
     // Server calculated
-    private float netTradeInEquity;       // allowanceAmount - payoffAmount
-    private float totalAncillaryAmount;   // Sum of ancillaryProducts
-    private float netAmountFinanced;      // sellingPrice + fees + ancillary - downPayment - netTradeEquity
-    private float estimatedMonthlyPayment;
-    private float preliminaryLtvPercent;
-    private float preliminaryPtiPercent;
-    private float preliminaryDtiPercent;
-
+    private BigDecimal netTradeInEquity;       // allowanceAmount - payoffAmount
+    private BigDecimal totalAncillaryAmount;   // Sum of ancillaryProducts
+    private BigDecimal netAmountFinanced;      // sellingPrice + fees + ancillary - downPayment - netTradeEquity
+    private BigDecimal estimatedMonthlyPayment;
+    private BigDecimal preliminaryLtvPercent;
+    private BigDecimal preliminaryPtiPercent;
+    private BigDecimal preliminaryDtiPercent;
 
 }

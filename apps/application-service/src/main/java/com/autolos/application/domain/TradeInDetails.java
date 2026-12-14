@@ -2,6 +2,8 @@ package com.autolos.application.domain;
 
 import lombok.*;
 
+import java.math.BigDecimal;
+
 @Getter
 @Setter
 @AllArgsConstructor
@@ -13,9 +15,9 @@ public class TradeInDetails {
     private int year;
     private String manufacturer;
     private String model;
-    private float odometerMileage;
-    private float allowanceAmount;
-    private float payoffAmount;
+    private BigDecimal odometerMileage;
+    private BigDecimal allowanceAmount;
+    private BigDecimal payoffAmount;
     private String lienholderName;
 
 }

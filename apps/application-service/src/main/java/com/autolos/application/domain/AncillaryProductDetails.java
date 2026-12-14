@@ -2,6 +2,8 @@ package com.autolos.application.domain;
 
 import lombok.*;
 
+import java.math.BigDecimal;
+
 @Getter
 @Setter
 @RequiredArgsConstructor
@@ -10,5 +12,5 @@ import lombok.*;
 public class AncillaryProductDetails {
     private String code;
     private String name;
-    private float price;
+    private BigDecimal price;
 }

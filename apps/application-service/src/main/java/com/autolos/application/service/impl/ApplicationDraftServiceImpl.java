@@ -1,6 +1,8 @@
 package com.autolos.application.service.impl;
 
+import com.autolos.application.calculator.DeskingCalculator;
 import com.autolos.application.domain.ApplicationDocument;
+import com.autolos.application.domain.DealerOptionDetails;
 import com.autolos.application.models.ApplicationResponse;
 import com.autolos.application.models.NewApplicationRequest;
 import com.autolos.application.repository.ApplicationRepository;
@@ -20,27 +22,28 @@ import java.util.UUID;
 public class ApplicationDraftServiceImpl implements ApplicationDraftService {
 
     private final ApplicationRepository repository;
+    private final DeskingCalculator     deskingCalculator;
 
     @Override
     public ApplicationResponse init(NewApplicationRequest request, String idempotencyKey) {
-
-        if(idempotencyKey == null || idempotencyKey.isBlank()) {
-            log.warn("[APPLICATION_INIT] No idempotencyKey has been found in the request. Aborting the request.");
-            return null;
-        }
-
-        Optional<ApplicationDocument> documentSearchByIdempotencyKey = repository.findByIdempotencyKey(idempotencyKey);
-        if(documentSearchByIdempotencyKey.isPresent()) {
-            log.warn("[APPLICATION_INIT] idempotencyKey duplication detected. Returning the found document");
-            return null;
-        }
+//
+//        if(idempotencyKey == null || idempotencyKey.isBlank()) {
+//            log.warn("[APPLICATION_INIT] No idempotencyKey has been found in the request. Aborting the request.");
+//            return null;
+//        }
+//
+//        Optional<ApplicationDocument> documentSearchByIdempotencyKey = repository.findByIdempotencyKey(idempotencyKey);
+//        if(documentSearchByIdempotencyKey.isPresent()) {
+//            log.warn("[APPLICATION_INIT] idempotencyKey duplication detected. Returning the found document");
+//            return null;
+//        }
 
         String applicationId = generateUniqueApplicationId();
         log.info("[APPLICATION_INIT] Starting request to generate a new application. Generated applicationId={} idempotencyKey={}",
             applicationId, idempotencyKey);
 
         ApplicationDocument newApplication =
-            new ApplicationDocument(applicationId, idempotencyKey);
+            new ApplicationDocument(applicationId, "");
 
         // 1. Add primary applicant details if present
         if(request.primaryApplicant() != null) {
@@ -67,7 +70,9 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
         // 5. Add deal structure records if present
         if(request.dealStructure() != null) {
             for(DealRecord dealRecord : request.dealStructure()) {
-                newApplication.addDealerOptions(dealRecord, false);
+                DealerOptionDetails rawDetails = newApplication.createDealerOptions(dealRecord, false);
+                rawDetails = deskingCalculator.calculate(rawDetails, newApplication);
+                newApplication.addDealerOptions(rawDetails);
             }
         }
 

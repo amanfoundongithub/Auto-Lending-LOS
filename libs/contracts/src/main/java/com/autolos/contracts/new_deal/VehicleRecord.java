@@ -1,5 +1,7 @@
 package com.autolos.contracts.new_deal;
 
+import java.math.BigDecimal;
+
 public record VehicleRecord(
     String condition,
     String vehicleIdentifier,
@@ -7,7 +9,7 @@ public record VehicleRecord(
     String manufacturer,
     String model,
     String trim,
-    float odometerReading,
+    BigDecimal odometerReading,
     String exteriorColor,
-    float msrp
+    BigDecimal msrp
 ) {}

@@ -1,17 +1,18 @@
 package com.autolos.contracts.new_deal;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 public record DealRecord(
     String scenarioId,
     boolean selected,
-    float vehicleSellingPrice,
-    float cashDownPayment,
+    BigDecimal vehicleSellingPrice,
+    BigDecimal cashDownPayment,
     int requestedTermMonths,
-    float dealerProposedApr,
+    BigDecimal dealerProposedApr,
     int dealerMarkupBps,
-    float documentationFee,
-    float registrationAndTaxFee,
+    BigDecimal documentationFee,
+    BigDecimal registrationAndTaxFee,
     TradeInRecord tradeInDetails,
     List<AnciliaryProductRecord> ancillaryProductRecords
 ) {

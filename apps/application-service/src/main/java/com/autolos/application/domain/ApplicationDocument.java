@@ -109,26 +109,28 @@ public class ApplicationDocument {
             .build();
     }
 
-    public void addDealerOptions(DealRecord dealRecord, boolean selected) {
-        this.dealerOptions.add(
-            DealerOptionDetails.builder()
-                .scenarioId(dealRecord.scenarioId())
-                .selected(selected)
-                .vehicleSellingPrice(dealRecord.vehicleSellingPrice())
-                .cashDownPayment(dealRecord.cashDownPayment())
-                .requestedTermMonths(dealRecord.requestedTermMonths())
-                .dealerProposedApr(dealRecord.dealerProposedApr())
-                .dealerMarkupBps(dealRecord.dealerMarkupBps())
-                .documentationFee(dealRecord.documentationFee())
-                .registrationAndTaxFee(dealRecord.registrationAndTaxFee())
-                .tradeInDetails(
-                    getTradeInDetailsFromRecord(dealRecord.tradeInDetails())
-                )
-                .ancillaryProductRecords(
-                    getAncillaryProductFromRecord(dealRecord.ancillaryProductRecords())
-                )
-                .build()
-        );
+    public DealerOptionDetails createDealerOptions(DealRecord dealRecord, boolean selected) {
+        return DealerOptionDetails.builder()
+            .scenarioId(dealRecord.scenarioId())
+            .selected(selected)
+            .vehicleSellingPrice(dealRecord.vehicleSellingPrice())
+            .cashDownPayment(dealRecord.cashDownPayment())
+            .requestedTermMonths(dealRecord.requestedTermMonths())
+            .dealerProposedApr(dealRecord.dealerProposedApr())
+            .dealerMarkupBps(dealRecord.dealerMarkupBps())
+            .documentationFee(dealRecord.documentationFee())
+            .registrationAndTaxFee(dealRecord.registrationAndTaxFee())
+            .tradeInDetails(
+                getTradeInDetailsFromRecord(dealRecord.tradeInDetails())
+            )
+            .ancillaryProductRecords(
+                getAncillaryProductFromRecord(dealRecord.ancillaryProductRecords())
+            )
+            .build();
+    }
+
+    public void addDealerOptions(DealerOptionDetails optionDetails) {
+        this.dealerOptions.add(optionDetails);
     }
 
     public void addConsentDetails(ConsentRecord consentRecord) {
