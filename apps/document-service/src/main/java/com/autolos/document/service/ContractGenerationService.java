@@ -142,7 +142,8 @@ public class ContractGenerationService {
                 template.netTradeAllowance(), template.gapInsuranceAmount(), template.warrantyAmount(),
                 template.primarySignatureId(), template.primarySignatureTimestamp(), template.primarySignatureIp(),
                 template.coBuyerSignatureId(), template.coBuyerSignatureTimestamp(), template.coBuyerSignatureIp(),
-                template.dealDetails());
+                template.dealDetails(), template.coBuyerSignatures(), template.dealerSignatureIp(),
+                template.dealerSignatureId(), template.dealerSignatureTimestamp());
     }
 
     private String itemizationJson(TilaDealDetails details) {

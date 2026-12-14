@@ -94,8 +94,10 @@ public class LoanApplicationController {
     ) {
         String role = (request != null && request.signerRole() != null) ? request.signerRole() : "PRIMARY";
         String signer = (request != null && request.signerName() != null) ? request.signerName() : "Aman Raj";
-        String ip = (request != null && request.ipAddress() != null) ? request.ipAddress()
-                : httpRequest.getRemoteAddr();
+        String forwardedFor = httpRequest.getHeader("X-Forwarded-For");
+        String ip = forwardedFor != null && !forwardedFor.isBlank()
+                ? forwardedFor.split(",")[0].trim()
+                : (request != null && request.ipAddress() != null) ? request.ipAddress() : httpRequest.getRemoteAddr();
         return ResponseEntity.ok(contractService.signContract(id, role, signer, ip));
     }
 

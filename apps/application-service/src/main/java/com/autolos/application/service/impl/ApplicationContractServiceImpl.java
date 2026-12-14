@@ -11,6 +11,7 @@ import com.autolos.contracts.dto.TilaContractRequest;
 import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.events.ApplicationReadyForContractPayload;
 import com.autolos.contracts.dto.TilaDealDetails;
+import com.autolos.contracts.dto.TilaSignerSignature;
 import com.autolos.contracts.events.DomainEvent;
 import com.autolos.logging.CorrelationIdFilter;
 import com.autolos.messaging.EventPublisher;
@@ -45,6 +46,10 @@ public class ApplicationContractServiceImpl implements ApplicationContractServic
 
     @Override
     public void publishReadyForContract(ApplicationDocument doc) {
+        if (doc.getDealerSignatureRecord() == null) {
+            doc.setDealerSignatureRecord(new SignatureRecord("DEALER", "SYSTEM_AUTOMATED",
+                "SYSTEM_AUTOMATED", "AUTOMATIC_APPROVAL", Instant.now()));
+        }
         var deal = doc.getDealStructure();
         var vehicle = doc.getVehicle();
         var primary = doc.getPrimaryApplicant();
@@ -86,8 +91,14 @@ public class ApplicationContractServiceImpl implements ApplicationContractServic
             netTradeEquity,
             deal.gapInsuranceAmount(),
             deal.warrantyAmount(),
-            null, null, null, null, null, null,
-            dealDetails);
+            doc.getPrimarySignatureRecord() == null ? null : "PRIMARY-" + doc.getPrimarySignatureRecord().signedAt(),
+            doc.getPrimarySignatureRecord() == null ? null : doc.getPrimarySignatureRecord().signedAt().toString(),
+            doc.getPrimarySignatureRecord() == null ? null : doc.getPrimarySignatureRecord().ipAddress(),
+            null, null, null,
+            dealDetails, coBuyerSignatures(doc),
+            doc.getDealerSignatureRecord() == null ? "SYSTEM_AUTOMATED" : doc.getDealerSignatureRecord().ipAddress(),
+            doc.getDealerSignatureRecord() == null ? null : "DEALER-" + doc.getDealerSignatureRecord().signedAt(),
+            doc.getDealerSignatureRecord() == null ? null : doc.getDealerSignatureRecord().signedAt().toString());
 
         ApplicationReadyForContractPayload payload = new ApplicationReadyForContractPayload(
             doc.getId(),
@@ -135,15 +146,18 @@ public class ApplicationContractServiceImpl implements ApplicationContractServic
         ApplicationDocument doc = repository.findById(applicationId)
             .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
 
+        String role = (signerRole != null && !signerRole.isBlank()) ? signerRole.toUpperCase() : "PRIMARY";
+        boolean dealerSigning = "DEALER".equals(role);
         if (doc.getStatus() != ApplicationStatus.CONTRACT_GENERATED
-            && doc.getStatus() != ApplicationStatus.PARTIALLY_SIGNED) {
+            && doc.getStatus() != ApplicationStatus.PARTIALLY_SIGNED
+            && !(dealerSigning && doc.getStatus() == ApplicationStatus.CONTRACT_SIGNED)) {
             throw new IllegalStateException(
                 "Only CONTRACT_GENERATED or PARTIALLY_SIGNED applications can be signed. Current: "
                     + doc.getStatus());
         }
 
-        String role = (signerRole != null && !signerRole.isBlank()) ? signerRole.toUpperCase() : "PRIMARY";
-        String effectiveIp = (ipAddress != null && !ipAddress.isBlank()) ? ipAddress : "127.0.0.1";
+        String effectiveIp = (ipAddress != null && !ipAddress.isBlank()) ? ipAddress
+            : dealerSigning ? "SYSTEM_AUTOMATED" : "UNKNOWN";
 
         SignatureRecord sig = new SignatureRecord(
             role,
@@ -152,27 +166,67 @@ public class ApplicationContractServiceImpl implements ApplicationContractServic
             "CLICK_TO_SIGN_DOCUSIGN_SIM",
             Instant.now());
 
-        if ("CO_APPLICANT".equals(role)) {
+        if ("DEALER".equals(role)) {
+            doc.setDealerSignatureRecord(sig);
+            log.info("[DEALER COUNTERSIGNED] AppId='{}', Signer='{}'", applicationId, signerName);
+        } else if (role.startsWith("CO_APPLICANT")) {
             if (!doc.hasCoApplicant()) {
                 throw new IllegalArgumentException("Cannot sign as CO_APPLICANT on an individual application");
             }
-            doc.setCoApplicantSignatureRecord(sig);
+            int coApplicantNumber = "CO_APPLICANT".equals(role) ? 1 : parseCoApplicantNumber(role);
+            if (coApplicantNumber < 1 || coApplicantNumber > doc.getCoApplicants().size()) {
+                throw new IllegalArgumentException("Unknown co-applicant signer role: " + role);
+            }
+            String coApplicantRole = "CO_APPLICANT_" + coApplicantNumber;
+            sig = new SignatureRecord(coApplicantRole, signerName,
+                effectiveIp, "CLICK_TO_SIGN_DOCUSIGN_SIM", Instant.now());
+            if (doc.getSignatures() == null) doc.setSignatures(new java.util.ArrayList<>());
+            doc.getSignatures().removeIf(existing -> coApplicantRole.equals(existing.role()));
+            doc.getSignatures().add(sig);
+            if (coApplicantNumber == 1) doc.setCoApplicantSignatureRecord(sig);
             log.info("[CO-APPLICANT SIGNED] AppId='{}', Signer='{}'", applicationId, signerName);
-        } else {
+        } else if (!"DEALER".equals(role)) {
             doc.setPrimarySignatureRecord(sig);
             log.info("[PRIMARY SIGNED] AppId='{}', Signer='{}'", applicationId, signerName);
         }
 
-        if (doc.isFullySigned()) {
-            doc.setStatus(ApplicationStatus.CONTRACT_SIGNED);
-            log.info("[ALL PARTIES SIGNED] AppId='{}' -> Status is CONTRACT_SIGNED", applicationId);
-        } else {
-            doc.setStatus(ApplicationStatus.PARTIALLY_SIGNED);
-            log.info("[PARTIAL SIGNATURE] AppId='{}' -> Status is PARTIALLY_SIGNED", applicationId);
+        if (!dealerSigning) {
+            if (doc.isFullySigned()) {
+                doc.setStatus(ApplicationStatus.CONTRACT_SIGNED);
+                log.info("[ALL PARTIES SIGNED] AppId='{}' -> Status is CONTRACT_SIGNED", applicationId);
+            } else {
+                doc.setStatus(ApplicationStatus.PARTIALLY_SIGNED);
+                log.info("[PARTIAL SIGNATURE] AppId='{}' -> Status is PARTIALLY_SIGNED", applicationId);
+            }
         }
 
         doc.setUpdatedAt(Instant.now());
         return mapper.toResponse(repository.save(doc));
+    }
+
+    private int parseCoApplicantNumber(String role) {
+        try {
+            return Integer.parseInt(role.substring("CO_APPLICANT_".length()));
+        } catch (RuntimeException ex) {
+            throw new IllegalArgumentException("Unknown co-applicant signer role: " + role, ex);
+        }
+    }
+
+    private java.util.List<TilaSignerSignature> coBuyerSignatures(ApplicationDocument doc) {
+        if (doc.getCoApplicants() == null) return java.util.List.of();
+        return java.util.stream.IntStream.range(0, doc.getCoApplicants().size())
+            .mapToObj(index -> {
+                var applicant = doc.getCoApplicants().get(index);
+                String name = applicant.getFirstName() + " " + applicant.getLastName();
+                String role = "CO_APPLICANT_" + (index + 1);
+                SignatureRecord signature = doc.getSignatures() == null ? null : doc.getSignatures().stream()
+                    .filter(record -> role.equals(record.role())).findFirst().orElse(null);
+                if (signature == null && index == 0) signature = doc.getCoApplicantSignatureRecord();
+                return signature == null
+                    ? new TilaSignerSignature(name, null, null, null)
+                    : new TilaSignerSignature(name, role + "-" + signature.signedAt(),
+                        signature.signedAt().toString(), signature.ipAddress());
+            }).toList();
     }
 
 }

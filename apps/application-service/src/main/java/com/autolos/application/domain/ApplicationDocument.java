@@ -92,6 +92,7 @@ public class ApplicationDocument {
     private IncomeVerificationResult incomeVerificationResult;
     private SignatureRecord primarySignatureRecord;
     private SignatureRecord coApplicantSignatureRecord;
+    private SignatureRecord dealerSignatureRecord;
     private com.autolos.contracts.dto.DealStructureDto dealStructure;
     private com.autolos.contracts.dto.VehicleDto vehicle;
 
@@ -183,8 +184,15 @@ public class ApplicationDocument {
     }
     public boolean hasCoApplicant() { return coApplicants != null && !coApplicants.isEmpty(); }
     public boolean isFullySigned() {
-        return !hasCoApplicant() ? primarySignatureRecord != null
-            : primarySignatureRecord != null && coApplicantSignatureRecord != null;
+        if (primarySignatureRecord == null) return false;
+        if (!hasCoApplicant()) return true;
+        for (int i = 1; i <= coApplicants.size(); i++) {
+            final String role = "CO_APPLICANT_" + i;
+            boolean signed = signatures != null && signatures.stream().anyMatch(sig -> role.equals(sig.role()));
+            if (!signed && i == 1) signed = coApplicantSignatureRecord != null;
+            if (!signed) return false;
+        }
+        return true;
     }
     public boolean areAllStipulationsCleared() {
         return stipulations == null || stipulations.isEmpty() || stipulations.stream().allMatch(
