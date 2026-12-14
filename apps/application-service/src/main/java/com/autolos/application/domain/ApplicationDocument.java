@@ -122,7 +122,7 @@ public class ApplicationDocument {
                     getTradeInDetailsFromRecord(dealRecord.tradeInDetails())
                 )
                 .ancillaryProductRecords(
-                    getAncilliaryProductFromRecord(dealRecord.ancillaryProductRecords())
+                    getAncillaryProductFromRecord(dealRecord.ancillaryProductRecords())
                 )
                 .build()
         );
@@ -176,7 +176,7 @@ public class ApplicationDocument {
             .build();
     }
 
-    private List<AncillaryProductDetails> getAncilliaryProductFromRecord(List<AnciliaryProductRecord> anciliaryProductRecords) {
+    private List<AncillaryProductDetails> getAncillaryProductFromRecord(List<AnciliaryProductRecord> anciliaryProductRecords) {
         List<AncillaryProductDetails> newList = new ArrayList<>();
         for(AnciliaryProductRecord anciliaryProductRecord : anciliaryProductRecords) {
             newList.add(
