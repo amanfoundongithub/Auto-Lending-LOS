@@ -2,6 +2,7 @@ package com.autolos.application.controller;
 
 import com.autolos.application.models.ApplicationResponse;
 import com.autolos.application.models.CreateApplicationRequest;
+import com.autolos.application.models.NewApplicationRequest;
 import com.autolos.application.models.SignContractRequest;
 import com.autolos.application.service.*;
 import com.autolos.contracts.dto.ManualUnderwritingDecisionRequest;
@@ -30,12 +31,13 @@ public class LoanApplicationController {
     private final ApplicationFundingService      fundingService;
     private final ApplicationDecisionService     decisionService;
     private final ApplicationCounterOfferService counterOfferService;
+    private final ApplicationDraftService        draftService;
 
     @PostMapping
     public ResponseEntity<ApplicationResponse> createDraft(
-        @Valid @RequestBody CreateApplicationRequest request
+        @Valid @RequestBody NewApplicationRequest request
     ) {
-        ApplicationResponse created = submissionService.createDraft(request);
+        ApplicationResponse created = draftService.init(request, "");
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
