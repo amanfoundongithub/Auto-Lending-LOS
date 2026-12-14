@@ -43,7 +43,7 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
             applicationId, idempotencyKey);
 
         ApplicationDocument newApplication =
-            new ApplicationDocument(applicationId, "");
+            new ApplicationDocument(applicationId, idempotencyKey);
 
         // 1. Add primary applicant details if present
         if(request.primaryApplicant() != null) {
