@@ -3,6 +3,7 @@ package com.autolos.application.domain;
 import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.new_deal.ApplicantRecord;
 import com.autolos.contracts.new_deal.DealerRecord;
+import com.autolos.contracts.new_deal.VehicleRecord;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.Setter;
@@ -89,6 +90,21 @@ public class ApplicationDocument {
             .salesPersonId(dealerRecord.salesPersonId())
             .channel(dealerRecord.channel())
             .capturedAt(Instant.now())
+            .build();
+    }
+
+    public void addVehicleDetails(VehicleRecord vehicleRecord) {
+        this.vehicleDetails = VehicleDetails.builder()
+            .condition(vehicleRecord.condition())
+            .vin(vehicleRecord.vehicleIdentifier())
+            .year(vehicleRecord.year())
+            .manufacturer(vehicleRecord.manufacturer())
+            .model(vehicleRecord.model())
+            .trim(vehicleRecord.trim())
+            .odometerMileage(vehicleRecord.odometerReading())
+            .mileageUnit("KM")
+            .exteriorColor(vehicleRecord.exteriorColor())
+            .msrp(vehicleRecord.msrp())
             .build();
     }
 
