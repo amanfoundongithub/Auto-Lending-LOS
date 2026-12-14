@@ -1,9 +1,6 @@
 package com.autolos.application.domain;
 
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
 
 import java.util.List;
 
@@ -11,6 +8,7 @@ import java.util.List;
 @Setter
 @AllArgsConstructor
 @NoArgsConstructor
+@Builder
 public class DealerOptionDetails {
 
     private String scenarioId;
@@ -25,7 +23,7 @@ public class DealerOptionDetails {
     private float registrationAndTaxFee;
 
     private TradeInDetails tradeInDetails;
-    private List<AnciliaryProductDetails> ancillaryProductRecords;
+    private List<AncillaryProductDetails> ancillaryProductRecords;
 
     // Server calculated
     private float netTradeInEquity;       // allowanceAmount - payoffAmount
