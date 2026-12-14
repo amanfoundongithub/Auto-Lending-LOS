@@ -1,11 +1,13 @@
 package com.autolos.application.service.impl;
 
 import com.autolos.application.domain.ApplicationDocument;
+import com.autolos.application.domain.DealerOptionDetails;
 import com.autolos.application.models.ApplicationResponse;
 import com.autolos.application.models.NewApplicationRequest;
 import com.autolos.application.repository.ApplicationRepository;
 import com.autolos.application.service.ApplicationDraftService;
 import com.autolos.contracts.new_deal.ApplicantRecord;
+import com.autolos.contracts.new_deal.DealRecord;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -50,6 +52,12 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
             newApplication.addVehicleDetails(request.vehicle());
         }
 
+        // 5. Add deal structure records if present
+        if(request.dealStructure() != null) {
+            for(DealRecord dealRecord : request.dealStructure()) {
+                newApplication.addDealerOptions(dealRecord, false);
+            }
+        }
 
 
         repository.save(newApplication);
