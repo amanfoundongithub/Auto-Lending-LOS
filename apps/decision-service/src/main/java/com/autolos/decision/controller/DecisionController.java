@@ -45,6 +45,7 @@ public class DecisionController {
     }
 
     public record RateRefreshRequest(
+            String applicationId,
             String dealerId,
             String creditTier,
             int tenorMonths,
@@ -60,6 +61,7 @@ public class DecisionController {
     public ResponseEntity<RateRefreshResponse> refreshRate(@RequestBody RateRefreshRequest req) {
         CreditTier tier = CreditTier.valueOf(req.creditTier());
         DealerReserveDetails reserve = engine.calculateDealerReserve(
+                req.applicationId() != null ? req.applicationId() : "RATE-REFRESH-" + req.dealerId(),
                 req.dealerId(),
                 tier,
                 req.tenorMonths(),

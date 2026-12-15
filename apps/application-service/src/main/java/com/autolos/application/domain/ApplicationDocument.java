@@ -156,7 +156,7 @@ public class ApplicationDocument {
             trade == null ? null : trade.getPayoffAmount(), tradeDto, option.getRequestedTermMonths(), gap, warranty,
             BigDecimal.valueOf(option.getDealerMarkupBps()).movePointLeft(2), fees);
     }
-    public void setDealStructure(com.autolos.contracts.dto.DealStructureDto dealStructure) { this.dealStructure = dealStructure; }
+
     public com.autolos.contracts.dto.VehicleDto getVehicle() {
         if (vehicle != null) return vehicle;
         if (vehicleDetails == null) return null;
@@ -168,7 +168,7 @@ public class ApplicationDocument {
         return new VehicleDto(vehicleDetails.getVin(), vehicleDetails.getManufacturer(), vehicleDetails.getModel(),
             vehicleDetails.getYear(), vehicleDetails.getTrim(), vehicleDetails.getOdometerMileage() == null ? 0 : vehicleDetails.getOdometerMileage().intValue(), condition, price);
     }
-    public void setVehicle(com.autolos.contracts.dto.VehicleDto vehicle) { this.vehicle = vehicle; }
+
     public ApplicantDto getCoApplicant() { return coApplicants == null || coApplicants.isEmpty() ? null : applicantDto(coApplicants.get(0)); }
     private DealerOptionDetails selectedOption() {
         return dealerOptions == null ? null : dealerOptions.stream().filter(DealerOptionDetails::isSelected).findFirst().orElse(null);

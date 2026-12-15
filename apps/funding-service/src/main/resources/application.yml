@@ -4,11 +4,17 @@ server:
 spring:
   application:
     name: funding-service
+  mongodb:
+    uri:
   rabbitmq:
     host: localhost
     port: 5672
     username: guest
     password: guest
+
+services:
+  dealer:
+    url: http://localhost:8073
 
 management:
   endpoints:

@@ -17,5 +17,10 @@ public class ExternalServiceClientsConfig {
     RestClient creditClient(@Value("${services.credit.url:http://localhost:8086}") String url) {
         return RestClient.builder().baseUrl(url).build();
     }
+
+    @Bean
+    RestClient dealerClient(@Value("${services.dealer.url:http://localhost:8073}") String url) {
+        return RestClient.builder().baseUrl(url).build();
+    }
     
 }

@@ -10,6 +10,10 @@ spring:
     username: guest
     password: guest
 
+services:
+  dealer:
+    url: http://localhost:8073
+
 underwriting:
   max-ltv-percentage: 125.00
   max-dti-percentage: 50.00
