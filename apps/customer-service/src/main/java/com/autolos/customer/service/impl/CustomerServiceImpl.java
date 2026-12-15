@@ -12,6 +12,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.*;
@@ -26,64 +27,155 @@ public class CustomerServiceImpl implements CustomerService {
 
     @Override
     public Customer resolveOrGet(ApplicantDto applicantDetails) {
+        if (applicantDetails == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Applicant details are required");
+        }
+        if (!hasText(applicantDetails.firstName())
+            || !hasText(applicantDetails.lastName())
+            || applicantDetails.dateOfBirth() == null
+            || !hasText(applicantDetails.taxId())
+            || !hasText(applicantDetails.email())
+            || !hasText(applicantDetails.phoneNumber())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Name, date of birth, tax identifier, email, and phone number are required to resolve a customer");
+        }
 
-        log.info("[RESOLVE_CUSTOMER_INFO] Received request to resolve or get details for customerId={}",
-            applicantDetails.customerId());
+        String taxIdentifier = normalizeTaxIdentifier(applicantDetails.taxId());
+        if (!hasText(taxIdentifier)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tax identifier is invalid");
+        }
+        String normalizedLastName = normalizeName(applicantDetails.lastName());
+        String mobileNumber = normalizeMobile(applicantDetails.phoneNumber());
+        Customer customer;
 
-        if(applicantDetails.customerId() == null) {
-            log.warn("[RESOLVE_CUSTOMER_INFO] No customer information was provided, so using taxIdentifier for search.");
-            Optional<Customer> resolvedCustomerByTaxId = customerRepository.findByTaxIdentifier(applicantDetails.taxId());
+        if (hasText(applicantDetails.customerId())) {
+            customer = customerRepository.findById(applicantDetails.customerId().trim())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                    "No customer found with the supplied customer ID"));
+            ensureResolvable(customer);
+            String existingTaxIdentifier = normalizeTaxIdentifier(customer.getTaxIdentifier());
+            if (existingTaxIdentifier != null && !existingTaxIdentifier.equals(taxIdentifier)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "The customer ID is associated with a different tax identifier");
+            }
+            if (existingTaxIdentifier == null) {
+                customer.setTaxIdentifier(taxIdentifier);
+            }
+        } else {
+            customer = customerRepository.findByTaxIdentifierIgnoreCase(taxIdentifier)
+                .or(() -> customerRepository.findByTaxIdentifierIgnoreCase(applicantDetails.taxId().trim()))
+                .orElseGet(() -> findFuzzyMatch(mobileNumber,
+                    applicantDetails.dateOfBirth().toString(), normalizedLastName));
 
-            if(resolvedCustomerByTaxId.isEmpty()) {
-                log.info("[RESOLVE_CUSTOMER_INFO] No existing customer with current taxIdentifier. Creating new one...");
+            if (customer == null) {
                 CustomerRequest request = new CustomerRequest(
-                    applicantDetails.firstName(),
-                    applicantDetails.lastName(),
-                    applicantDetails.email(),
-                    applicantDetails.phoneNumber(),
+                    applicantDetails.firstName().trim(),
+                    applicantDetails.lastName().trim(),
+                    normalizeEmail(applicantDetails.email()),
+                    mobileNumber,
                     applicantDetails.dateOfBirth(),
-                    applicantDetails.taxId(),
+                    taxIdentifier,
                     null
                 );
-                Customer savedCustomer = customerRepository.save(customerMapper.toCustomer(request));
-                log.info("[RESOLVE_CUSTOMER_INFO] Generated new customer with customerId={}", savedCustomer.getId());
-                return savedCustomer;
+                Customer newCustomer = customerMapper.toCustomer(request);
+                newCustomer.initialize();
+                try {
+                    return customerRepository.save(newCustomer);
+                } catch (DuplicateKeyException duplicateTaxIdentifier) {
+                    Customer concurrentlyCreated = customerRepository.findByTaxIdentifierIgnoreCase(taxIdentifier)
+                        .or(() -> customerRepository.findByTaxIdentifierIgnoreCase(applicantDetails.taxId().trim()))
+                        .orElseThrow(() -> duplicateTaxIdentifier);
+                    ensureResolvable(concurrentlyCreated);
+                    updateContactInfo(concurrentlyCreated, applicantDetails, mobileNumber);
+                    return customerRepository.save(concurrentlyCreated);
+                }
             }
 
-            Customer resolvedCustomerDoc = resolvedCustomerByTaxId.get();
-            log.info("[RESOLVE_CUSTOMER_INFO] Found an existing customer with given taxIdentifier. customerId={}",
-                resolvedCustomerDoc.getId());
-
-            return updateContactInfo(resolvedCustomerDoc, applicantDetails);
+            ensureResolvable(customer);
+            String existingTaxIdentifier = normalizeTaxIdentifier(customer.getTaxIdentifier());
+            if (existingTaxIdentifier != null && !existingTaxIdentifier.equals(taxIdentifier)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "The applicant details match a customer with a different tax identifier");
+            }
+            if (existingTaxIdentifier == null) {
+                customer.setTaxIdentifier(taxIdentifier);
+            }
         }
 
-        Customer resolvedCustomerById = customerRepository.findById(applicantDetails.customerId())
-            .orElseThrow( () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No customer found with given customerId:" + applicantDetails.customerId()));
-
-        log.info("[RESOLVE_CUSTOMER_INFO] Found the customerId in the database.");
-
-        if(!Objects.equals(resolvedCustomerById.getTaxIdentifier(), applicantDetails.taxId())) {
-            log.warn("[RESOLVE_CUSTOMER_INFO] Customer's database taxId and given taxId differs. This could be case of fraud. Aborting.");
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "The customerId has a different associated taxId. Please check the taxId before applying.");
-        }
-
-        return updateContactInfo(resolvedCustomerById, applicantDetails);
+        updateContactInfo(customer, applicantDetails, mobileNumber);
+        return customerRepository.save(customer);
     }
 
-    private Customer updateContactInfo(Customer customer, ApplicantDto applicantDetails) {
-        String email = applicantDetails.email().trim().toLowerCase(Locale.ROOT);
-        if (customer.getEmail().stream()
-            .noneMatch(existing -> existing != null && existing.equalsIgnoreCase(email))) {
+    private Customer findFuzzyMatch(String mobileNumber, String dateOfBirth, String normalizedLastName) {
+        List<Customer> candidates = customerRepository.findCandidatesByPhoneAndDateOfBirth(mobileNumber, dateOfBirth)
+            .stream()
+            .filter(candidate -> normalizedLastName.equals(
+                candidate.getNormalizedLastName() == null
+                    ? normalizeName(candidate.getLastName())
+                    : normalizeName(candidate.getNormalizedLastName())))
+            .toList();
+
+        if (candidates.size() > 1) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Applicant details match multiple customer profiles; manual resolution is required");
+        }
+        return candidates.isEmpty() ? null : candidates.get(0);
+    }
+
+    private void updateContactInfo(Customer customer, ApplicantDto applicantDetails, String mobileNumber) {
+        if (customer.getEmail() == null) customer.setEmail(new ArrayList<>());
+        if (customer.getPhoneNumber() == null) customer.setPhoneNumber(new ArrayList<>());
+
+        String email = normalizeEmail(applicantDetails.email());
+        if (customer.getEmail().stream().noneMatch(existing -> email.equalsIgnoreCase(existing))) {
             customer.getEmail().add(email);
         }
 
-        String phone = applicantDetails.phoneNumber().trim();
-        if (customer.getPhoneNumber().stream()
-            .noneMatch(existing -> existing != null && existing.equals(phone))) {
-            customer.getPhoneNumber().add(phone);
+        if (customer.getPhoneNumber().stream().noneMatch(existing -> mobileNumber.equals(existing))) {
+            customer.getPhoneNumber().add(mobileNumber);
         }
 
-        return customerRepository.save(customer);
+        if (!hasText(customer.getFirstName())) customer.setFirstName(applicantDetails.firstName().trim());
+        if (!hasText(customer.getLastName())) customer.setLastName(applicantDetails.lastName().trim());
+        if (!hasText(customer.getNormalizedLastName())) {
+            customer.setNormalizedLastName(normalizeName(customer.getLastName()));
+        }
+        if (!hasText(customer.getDateOfBirth())) customer.setDateOfBirth(applicantDetails.dateOfBirth().toString());
+    }
+
+    private void ensureResolvable(Customer customer) {
+        if (customer.getStatus() == CustomerStatus.MERGED) {
+            String survivingId = hasText(customer.getMergedIntoCustomerId())
+                ? " " + customer.getMergedIntoCustomerId()
+                : "";
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Customer profile was merged; re-query the surviving record" + survivingId);
+        }
+        if (customer.getStatus() == CustomerStatus.INACTIVE) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Inactive customer profiles cannot be resolved for a new application");
+        }
+    }
+
+    private static String normalizeTaxIdentifier(String value) {
+        if (!hasText(value)) return null;
+        return value.trim().replaceAll("[^A-Za-z0-9]", "").toUpperCase(Locale.ROOT);
+    }
+
+    private static String normalizeName(String value) {
+        return value == null ? "" : value.trim().replaceAll("\\s+", " ").toUpperCase(Locale.ROOT);
+    }
+
+    private static String normalizeMobile(String value) {
+        return value == null ? null : value.trim();
+    }
+
+    private static String normalizeEmail(String value) {
+        return value == null ? null : value.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static boolean hasText(String value) {
+        return value != null && !value.isBlank();
     }
 
 
