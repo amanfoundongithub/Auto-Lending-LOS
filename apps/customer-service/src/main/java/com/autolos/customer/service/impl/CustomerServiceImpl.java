@@ -1,8 +1,11 @@
 package com.autolos.customer.service.impl;
 
 import com.autolos.contracts.dto.ApplicantDto;
+import com.autolos.contracts.dto.LinkRelationshipsRequest;
+import com.autolos.contracts.enums.CustomerRelationshipType;
 import com.autolos.customer.domain.Customer;
 import com.autolos.customer.domain.CustomerStatus;
+import com.autolos.customer.domain.Relationship;
 import com.autolos.customer.mapper.CustomerMapper;
 import com.autolos.customer.model.CustomerRequest;
 import com.autolos.customer.repository.CustomerRepository;
@@ -15,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Instant;
 import java.util.*;
 
 @Service
@@ -104,6 +108,65 @@ public class CustomerServiceImpl implements CustomerService {
 
         updateContactInfo(customer, applicantDetails, mobileNumber);
         return customerRepository.save(customer);
+    }
+
+    @Override
+    public void linkHouseholdRelationships(LinkRelationshipsRequest request) {
+        if (request == null || !hasText(request.primaryCustomerId()) || !hasText(request.applicationId())
+            || request.coApplicants() == null || request.coApplicants().isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Primary customer, application ID, and co-applicants are required");
+        }
+
+        Customer primary = customerRepository.findById(request.primaryCustomerId().trim())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                "Primary customer not found"));
+        ensureResolvable(primary);
+
+        Map<String, LinkRelationshipsRequest.LinkEntry> uniqueEntries = new LinkedHashMap<>();
+        for (LinkRelationshipsRequest.LinkEntry entry : request.coApplicants()) {
+            if (entry == null || !hasText(entry.coCustomerId())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Co-applicant customer ID is required");
+            }
+            String coCustomerId = entry.coCustomerId().trim();
+            if (!coCustomerId.equals(primary.getId())) {
+                uniqueEntries.put(coCustomerId, entry);
+            }
+        }
+
+        Instant now = Instant.now();
+        List<Customer> coCustomers = new ArrayList<>();
+        for (Map.Entry<String, LinkRelationshipsRequest.LinkEntry> item : uniqueEntries.entrySet()) {
+            Customer coApplicant = customerRepository.findById(item.getKey())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                    "Co-applicant not found: " + item.getKey()));
+            ensureResolvable(coApplicant);
+
+            CustomerRelationshipType type = item.getValue().relationshipType();
+            if (type == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Relationship type is required for co-applicant " + item.getKey());
+            }
+
+            primary.upsertRelationship(new Relationship(
+                coApplicant.getId(), type, request.applicationId(), true, now));
+            coApplicant.upsertRelationship(new Relationship(
+                primary.getId(), inverseOf(type), request.applicationId(), true, now));
+            coApplicant.setUpdatedAt(now);
+            coCustomers.add(coApplicant);
+        }
+
+        primary.setUpdatedAt(now);
+        customerRepository.saveAll(coCustomers);
+        customerRepository.save(primary);
+    }
+
+    private CustomerRelationshipType inverseOf(CustomerRelationshipType type) {
+        return switch (type) {
+            case PARENT -> CustomerRelationshipType.CHILD;
+            case CHILD -> CustomerRelationshipType.PARENT;
+            case SPOUSE, SIBLING, CO_SIGNER, OTHER -> type;
+        };
     }
 
     private Customer findFuzzyMatch(String mobileNumber, String dateOfBirth, String normalizedLastName) {
