@@ -1,5 +1,5 @@
 server:
-  port: 8084
+  port: 18084
 
 spring:
   application:
@@ -11,10 +11,14 @@ spring:
     password: guest
 
 services:
+  collateral:
+    url: http://localhost:18085
+  credit:
+    url: http://localhost:18086
   dealer:
-    url: http://localhost:8073
+    url: http://localhost:18073
   customer:
-    url: http://localhost:8132
+    url: http://localhost:18132
 
 underwriting:
   max-ltv-percentage: 125.00
