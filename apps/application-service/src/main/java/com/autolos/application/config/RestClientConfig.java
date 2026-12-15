@@ -17,6 +17,9 @@ public class RestClientConfig {
     @Value("${services.customer.url}")
     private String customerServiceUrl;
 
+    @Value("${services.dealer.url}")
+    private String dealerServiceUrl;
+
     @Bean("decisionClient")
     RestClient decisionClient() {
         return RestClient.builder()
@@ -35,6 +38,13 @@ public class RestClientConfig {
     RestClient customerClient() {
         return RestClient.builder()
             .baseUrl(customerServiceUrl)
+            .build();
+    }
+
+    @Bean("dealerClient")
+    RestClient dealerClient() {
+        return RestClient.builder()
+            .baseUrl(dealerServiceUrl)
             .build();
     }
 
