@@ -61,7 +61,6 @@ http-client:
     permitted-number-of-calls-in-half-open-state: 3
 
 jwt:
-  secret-key: <secret key>
   public-paths:
     - "/api/v1/auth/"
     - "/actuator/health"

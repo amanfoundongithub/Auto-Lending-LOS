@@ -2,6 +2,8 @@ server:
   port: 18085
 
 spring:
+  profiles:
+    default: local
   application:
     name: collateral-service
 

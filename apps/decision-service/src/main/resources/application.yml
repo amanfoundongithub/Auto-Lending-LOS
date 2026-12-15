@@ -2,13 +2,10 @@ server:
   port: 18084
 
 spring:
+  profiles:
+    default: local
   application:
     name: decision-service
-  rabbitmq:
-    host: localhost
-    port: 5672
-    username: guest
-    password: guest
 
 services:
   collateral:

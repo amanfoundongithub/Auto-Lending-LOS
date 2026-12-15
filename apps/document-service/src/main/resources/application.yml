@@ -2,20 +2,14 @@ server:
   port: 18087
 
 spring:
+  profiles:
+    default: local
   application:
     name: document-service
-  mongodb:
-    uri: mongodb+srv://amanrajmathematics_db_user:d0rS5oaFmFC4xXKS@rms.pwyl7m6.mongodb.net/AutoLOS?retryWrites=true&w=majority
   servlet:
     multipart:
       max-file-size: 10MB
       max-request-size: 10MB
-  rabbitmq:
-    host: localhost
-    port: 5672
-    username: guest
-    password: guest
-
 storage:
   local:
     base-dir: ./data/documents

@@ -2,6 +2,8 @@ server:
   port: 18086
 
 spring:
+  profiles:
+    default: local
   application:
     name: credit-service
 
