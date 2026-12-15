@@ -1,7 +1,7 @@
 package com.autolos.dealer.service;
 
-import com.autolos.dealer.domain.DealerDocument;
+import com.autolos.contracts.dto.DealerOriginationProfileDto;
 
 public interface DealerProfileService {
-    DealerDocument getOriginationProfile(String dealerId, String rooftopId);
+    DealerOriginationProfileDto getOriginationProfile(String dealerId, String rooftopId);
 }
