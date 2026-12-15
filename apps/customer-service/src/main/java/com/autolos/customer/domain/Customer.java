@@ -45,6 +45,11 @@ public class Customer {
     @Indexed
     private String normalizedLastName;
     private String mergedIntoCustomerId;
+    private Instant mergedAt;
+    private String mergeAuditReason;
+
+    @Builder.Default
+    private Set<String> applicationIds = new HashSet<>();
 
     @Builder.Default
     private Set<String> activeLoanIds = new HashSet<>();
@@ -154,6 +159,22 @@ public class Customer {
             }
         }
         relationships.add(relationship);
+    }
+
+    public void mergeRelationshipsFrom(List<Relationship> otherRelationships, String duplicateCustomerId) {
+        if (otherRelationships == null) return;
+        for (Relationship relationship : otherRelationships) {
+            if (relationship == null || !hasText(relationship.getRelatedToCustomerId())
+                || relationship.getRelatedToCustomerId().equals(id)
+                || relationship.getRelatedToCustomerId().equals(duplicateCustomerId)) {
+                continue;
+            }
+            upsertRelationship(relationship);
+        }
+    }
+
+    private static boolean hasText(String value) {
+        return value != null && !value.isBlank();
     }
 
 }
