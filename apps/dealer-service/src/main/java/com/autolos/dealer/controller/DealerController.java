@@ -2,11 +2,13 @@ package com.autolos.dealer.controller;
 
 import com.autolos.contracts.dto.DealerProfileDto;
 import com.autolos.dealer.domain.DealerDocument;
+import com.autolos.dealer.models.AddRooftopRequest;
 import com.autolos.dealer.models.OnboardDealerRequest;
 import com.autolos.dealer.service.DealerOnboardingService;
 import com.autolos.dealer.service.DealerProgramRegistry;
 import java.util.List;
 
+import com.autolos.dealer.service.DealerRooftopService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -20,6 +22,7 @@ public class DealerController {
 
     private final DealerProgramRegistry registry;
     private final DealerOnboardingService dealerOnboardingService;
+    private final DealerRooftopService    dealerRooftopService;
 
     @PostMapping
     public ResponseEntity<DealerDocument> onboard(
@@ -27,6 +30,15 @@ public class DealerController {
     ) {
         return ResponseEntity.status(HttpStatus.CREATED)
             .body(dealerOnboardingService.onboard(request));
+    }
+
+    @PostMapping("/rooftop")
+    public ResponseEntity<DealerDocument> newRooftop(
+        @RequestParam("dealerId") String dealerId,
+        @Valid @RequestBody AddRooftopRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+            .body(dealerRooftopService.addRooftop(dealerId, request));
     }
 
     @GetMapping("/{dealerId}")
