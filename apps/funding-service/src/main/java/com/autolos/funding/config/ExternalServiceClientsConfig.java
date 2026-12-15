@@ -9,7 +9,7 @@ import org.springframework.web.client.RestClient;
 public class ExternalServiceClientsConfig {
 
     @Bean("dealerClient")
-    RestClient dealerClient(@Value("${services.dealer.url:http://localhost:8073}") String dealerServiceUrl) {
+    RestClient dealerClient(@Value("${services.dealer.url:http://localhost:18073}") String dealerServiceUrl) {
         return RestClient.builder().baseUrl(dealerServiceUrl).build();
     }
 }

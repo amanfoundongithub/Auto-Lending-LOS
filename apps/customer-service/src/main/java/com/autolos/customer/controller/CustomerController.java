@@ -1,8 +1,11 @@
 package com.autolos.customer.controller;
 
 import com.autolos.contracts.dto.ApplicantDto;
+import com.autolos.contracts.dto.CustomerExposureResponse;
+import com.autolos.contracts.dto.LinkRelationshipsRequest;
 import com.autolos.customer.domain.Customer;
 import com.autolos.customer.model.CustomerRequest;
+import com.autolos.customer.model.MergeCustomersRequest;
 import com.autolos.customer.service.CustomerService;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -27,6 +30,19 @@ public class CustomerController {
         return ResponseEntity.ok(resolvedCustomer);
     }
 
+    @PostMapping("/relationships/link")
+    public ResponseEntity<Void> linkRelationships(
+        @Valid @RequestBody LinkRelationshipsRequest request
+    ) {
+        service.linkHouseholdRelationships(request);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/merge")
+    public ResponseEntity<Customer> merge(@Valid @RequestBody MergeCustomersRequest request) {
+        return ResponseEntity.ok(service.mergeCustomers(request));
+    }
+
     @PostMapping
     public ResponseEntity<Customer> create(@Valid @RequestBody CustomerRequest request) {
         Customer customer=service.create(request);
@@ -41,6 +57,11 @@ public class CustomerController {
     @GetMapping("/{id}")
     public Customer get(@PathVariable String id) {
         return service.getById(id);
+    }
+
+    @GetMapping("/{id}/exposure")
+    public CustomerExposureResponse getExposure(@PathVariable String id) {
+        return service.getExposure(id);
     }
 
     @PutMapping("/{id}")

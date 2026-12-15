@@ -9,17 +9,22 @@ import org.springframework.web.client.RestClient;
 public class ExternalServiceClientsConfig {
 
     @Bean
-    RestClient collateralClient(@Value("${services.collateral.url:http://localhost:8085}") String url) {
+    RestClient collateralClient(@Value("${services.collateral.url:http://localhost:18085}") String url) {
         return RestClient.builder().baseUrl(url).build();
     }
 
     @Bean
-    RestClient creditClient(@Value("${services.credit.url:http://localhost:8086}") String url) {
+    RestClient creditClient(@Value("${services.credit.url:http://localhost:18086}") String url) {
         return RestClient.builder().baseUrl(url).build();
     }
 
     @Bean
-    RestClient dealerClient(@Value("${services.dealer.url:http://localhost:8073}") String url) {
+    RestClient dealerClient(@Value("${services.dealer.url:http://localhost:18073}") String url) {
+        return RestClient.builder().baseUrl(url).build();
+    }
+
+    @Bean
+    RestClient customerClient(@Value("${services.customer.url:http://localhost:18132}") String url) {
         return RestClient.builder().baseUrl(url).build();
     }
     

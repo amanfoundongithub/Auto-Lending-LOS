@@ -1,9 +1,16 @@
 server:
-  port: 8111
+  port: 18073
 
 spring:
   application:
     name: dealer-service
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
+  mongodb:
+    uri: mongodb+srv://amanrajmathematics_db_user:d0rS5oaFmFC4xXKS@rms.pwyl7m6.mongodb.net/AutoLOS?retryWrites=true&w=majority
 
 management:
   endpoints:

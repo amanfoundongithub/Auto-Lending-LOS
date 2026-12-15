@@ -1,5 +1,5 @@
 server:
-  port: 8132
+  port: 18132
 
 spring:
   profiles:

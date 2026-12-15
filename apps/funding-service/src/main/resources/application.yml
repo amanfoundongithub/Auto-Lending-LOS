@@ -1,11 +1,11 @@
 server:
-  port: 8088
+  port: 18088
 
 spring:
   application:
     name: funding-service
   mongodb:
-    uri:
+    uri: mongodb+srv://amanrajmathematics_db_user:d0rS5oaFmFC4xXKS@rms.pwyl7m6.mongodb.net/AutoLOS?retryWrites=true&w=majority
   rabbitmq:
     host: localhost
     port: 5672
@@ -14,7 +14,7 @@ spring:
 
 services:
   dealer:
-    url: http://localhost:8073
+    url: http://localhost:18073
 
 management:
   endpoints:

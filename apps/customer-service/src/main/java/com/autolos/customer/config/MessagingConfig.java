@@ -39,6 +39,18 @@ public class MessagingConfig {
     }
 
     @Bean
+    Queue customerExposureUpdatedQueue() {
+        return new Queue(MessagingConstants.QUEUE_CUSTOMER_EXPOSURE_UPDATED, true);
+    }
+
+    @Bean
+    Binding customerExposureUpdatedBinding(Queue customerExposureUpdatedQueue, TopicExchange autoLosTopicExchange) {
+        return BindingBuilder.bind(customerExposureUpdatedQueue)
+            .to(autoLosTopicExchange)
+            .with(MessagingConstants.ROUTING_KEY_CUSTOMER_EXPOSURE_UPDATED);
+    }
+
+    @Bean
     EventPublisher eventPublisher(RabbitTemplate rabbitTemplate) {
         return new RabbitEventPublisher(rabbitTemplate, MessagingConstants.AUTO_LOS_TOPIC_EXCHANGE);
     }

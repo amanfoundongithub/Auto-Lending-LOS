@@ -43,5 +43,23 @@ public record ApplicantDto(
 	
 	String employerName,
 	
-	Integer employmentDurationMonths
-) {}
+	Integer employmentDurationMonths,
+
+	String applicationId
+) {
+	public ApplicantDto(
+		String customerId,
+		String firstName,
+		String lastName,
+		LocalDate dateOfBirth,
+		String taxId,
+		String email,
+		String phoneNumber,
+		BigDecimal monthlyGrossIncome,
+		BigDecimal monthlyHousingExpense,
+		String employerName,
+		Integer employmentDurationMonths) {
+		this(customerId, firstName, lastName, dateOfBirth, taxId, email, phoneNumber,
+			monthlyGrossIncome, monthlyHousingExpense, employerName, employmentDurationMonths, null);
+	}
+}

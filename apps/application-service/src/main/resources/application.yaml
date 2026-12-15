@@ -1,5 +1,5 @@
 server:
-  port: 8083
+  port: 18083
 
 spring:
   profiles:
@@ -25,13 +25,13 @@ management:
 
 services:
   decision:
-    url: http://localhost:8084
+    url: http://localhost:18084
   docs:
-    url: http://localhost:8087
+    url: http://localhost:18087
   customer:
-    url: http://localhost:8132
+    url: http://localhost:18132
   dealer:
-    url: http://localhost:8073
+    url: http://localhost:18073
 
 logging:
   structured:

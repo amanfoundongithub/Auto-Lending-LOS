@@ -14,6 +14,8 @@ public interface ApplicationRepository extends MongoRepository<ApplicationDocume
     List<ApplicationDocument> findByDealerDetailsDealerId(String dealerId);
     List<ApplicationDocument> findByDealerDetailsDealerIdAndStatus(String dealerId, ApplicationStatus status);
     List<ApplicationDocument> findByStatus(ApplicationStatus status);
+    List<ApplicationDocument> findByPrimaryApplicantCustomerIdOrCoApplicantsCustomerId(
+        String primaryCustomerId, String coApplicantCustomerId);
 
     Optional<ApplicationDocument> findFirstByPrimaryApplicantTaxIdentifierAndVehicleDetailsVinAndDealerDetailsDealerIdAndStatusIn(
         String taxIdentifier, String vin, String dealerId, Collection<ApplicationStatus> statuses);

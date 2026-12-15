@@ -40,6 +40,11 @@ public class ApplicationMessagingConfig {
     }
 
     @Bean
+    Queue applicationCustomerMergedQueue() {
+        return new Queue(MessagingConstants.QUEUE_CUSTOMER_MERGED_APPLICATION, true);
+    }
+
+    @Bean
     Binding applicationDecisionBinding(Queue applicationDecisionQueue, TopicExchange autoLosTopicExchange) {
         return BindingBuilder.bind(applicationDecisionQueue)
                 .to(autoLosTopicExchange)
@@ -72,6 +77,13 @@ public class ApplicationMessagingConfig {
         return BindingBuilder.bind(applicationAdverseActionGeneratedQueue)
                 .to(autoLosTopicExchange)
                 .with(MessagingConstants.ROUTING_KEY_ADVERSE_ACTION_GENERATED);
+    }
+
+    @Bean
+    Binding applicationCustomerMergedBinding(Queue applicationCustomerMergedQueue, TopicExchange autoLosTopicExchange) {
+        return BindingBuilder.bind(applicationCustomerMergedQueue)
+            .to(autoLosTopicExchange)
+            .with(MessagingConstants.ROUTING_KEY_CUSTOMER_MERGED);
     }
 
     @Bean
