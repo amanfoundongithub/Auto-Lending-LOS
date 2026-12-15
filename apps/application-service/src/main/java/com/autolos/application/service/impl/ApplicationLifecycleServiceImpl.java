@@ -1,15 +1,16 @@
 package com.autolos.application.service.impl;
 
-import com.autolos.application.domain.LoanApplicationDocument;
+import com.autolos.application.domain.ApplicationDocument;
 import com.autolos.application.domain.UnderwritingSnapshot;
 import com.autolos.application.mapper.ApplicationMapper;
 import com.autolos.application.models.ApplicationResponse;
-import com.autolos.application.repository.LoanApplicationRepository;
+import com.autolos.application.repository.ApplicationRepository;
 import com.autolos.application.service.ApplicationContractService;
 import com.autolos.application.service.ApplicationLifecycleService;
 import com.autolos.contracts.dto.DealerReserveDetails;
 import com.autolos.contracts.enums.ApplicationStatus;
-import lombok.extern.slf4j.Slf4j;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -20,17 +21,18 @@ import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 
 @Service
-@Slf4j
 public class ApplicationLifecycleServiceImpl implements ApplicationLifecycleService {
 
-    private final LoanApplicationRepository  repository;
+    private static final Logger log = LoggerFactory.getLogger(ApplicationLifecycleServiceImpl.class);
+
+    private final ApplicationRepository  repository;
     private final ApplicationMapper          mapper;
     private final RestClient                 decisionClient;
     private final ApplicationContractService contractService;
 
 
     public ApplicationLifecycleServiceImpl(
-        LoanApplicationRepository repository,
+        ApplicationRepository repository,
         ApplicationMapper mapper,
         ApplicationContractService contractService,
         @Qualifier("decisionClient") RestClient decisionClient
@@ -48,7 +50,7 @@ public class ApplicationLifecycleServiceImpl implements ApplicationLifecycleServ
 
     @Override
     public ApplicationResponse reRateApplication(String applicationId) {
-        LoanApplicationDocument doc = repository.findById(applicationId)
+        ApplicationDocument doc = repository.findById(applicationId)
             .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
 
         if (doc.getStatus() != ApplicationStatus.RATE_EXPIRED) {
@@ -98,7 +100,11 @@ public class ApplicationLifecycleServiceImpl implements ApplicationLifecycleServ
             oldSnap.adverseActionReasons(),
             oldSnap.counterOffer(),
             freshRates.dealerReserve(),
-            Instant.now());
+            oldSnap.complianceCheckResult(),
+            Instant.now(),
+            oldSnap.evaluatedScenarioId(),
+            oldSnap.coApplicantCreditScores(),
+            oldSnap.coApplicantCreditScoreDetails());
 
         doc.setSnapshot(updatedSnapshot);
         doc.setRateLockExpiresAt(Instant.now().plus(14, ChronoUnit.DAYS));
@@ -111,7 +117,7 @@ public class ApplicationLifecycleServiceImpl implements ApplicationLifecycleServ
         }
 
         doc.setUpdatedAt(Instant.now());
-        LoanApplicationDocument saved = repository.save(doc);
+        ApplicationDocument saved = repository.save(doc);
 
         log.info("[RATE RE-LOCKED] AppId='{}' -> New BuyRate='{}%', ContractApr='{}%', NewLockExpiry='{}'",
             applicationId, freshRates.buyRate(), freshRates.contractApr(), saved.getRateLockExpiresAt());
@@ -132,7 +138,7 @@ public class ApplicationLifecycleServiceImpl implements ApplicationLifecycleServ
         DealerReserveDetails dealerReserve) {
     }
 
-    private ApplicationResponse toRes(LoanApplicationDocument doc) {
+    private ApplicationResponse toRes(ApplicationDocument doc) {
         return mapper.toResponse(doc);
     }
 

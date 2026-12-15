@@ -1,0 +1,161 @@
+package com.autolos.application.service.impl;
+
+import com.autolos.application.calculator.DeskingCalculator;
+import com.autolos.application.domain.ApplicationDocument;
+import com.autolos.application.domain.DealerOptionDetails;
+import com.autolos.application.mapper.ApplicationMapper;
+import com.autolos.application.models.ApplicationResponse;
+import com.autolos.application.models.NewApplicationRequest;
+import com.autolos.application.models.UpdateApplicationRequest;
+import com.autolos.application.repository.ApplicationRepository;
+import com.autolos.application.service.ApplicationDraftService;
+import com.autolos.contracts.enums.ApplicationStatus;
+import com.autolos.contracts.new_deal.ApplicantRecord;
+import com.autolos.contracts.new_deal.DealRecord;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+@Service
+@Slf4j
+@RequiredArgsConstructor
+public class ApplicationDraftServiceImpl implements ApplicationDraftService {
+
+    private final ApplicationRepository repository;
+    private final ApplicationMapper mapper;
+    private final DeskingCalculator     deskingCalculator;
+
+    @Override
+    public ApplicationResponse init(NewApplicationRequest request, String idempotencyKey) {
+
+        if(idempotencyKey == null || idempotencyKey.isBlank()) {
+            log.warn("[APPLICATION_INIT] No idempotencyKey has been found in the request. Aborting the request.");
+            return null;
+        }
+
+        Optional<ApplicationDocument> documentSearchByIdempotencyKey = repository.findByIdempotencyKey(idempotencyKey);
+        if(documentSearchByIdempotencyKey.isPresent()) {
+            log.info("[APPLICATION_INIT] Idempotent retry. Returning existing applicationId={}",
+                documentSearchByIdempotencyKey.get().getId());
+            return mapper.toResponse(documentSearchByIdempotencyKey.get());
+        }
+
+        String applicationId = generateUniqueApplicationId();
+        log.info("[APPLICATION_INIT] Starting request to generate a new application. Generated applicationId={} idempotencyKey={}",
+            applicationId, idempotencyKey);
+
+        ApplicationDocument newApplication =
+            new ApplicationDocument(applicationId, idempotencyKey);
+
+        // 1. Add primary applicant details if present
+        if(request.primaryApplicant() != null) {
+            newApplication.addPrimaryApplicant(request.primaryApplicant());
+        }
+
+        // 2. Add co-applicant details if present
+        if(request.coApplicants() != null) {
+            for(ApplicantRecord applicantRecord : request.coApplicants()) {
+                newApplication.addCoApplicant(applicantRecord);
+            }
+        }
+
+        // 3. Add dealer records if present
+        if(request.dealer() != null) {
+            newApplication.addDealerDetails(request.dealer());
+        }
+
+        // 4. Add vehicle records if present
+        if(request.vehicle() != null) {
+            newApplication.addVehicleDetails(request.vehicle());
+        }
+
+        // 5. Add deal structure records if present
+        if(request.dealStructure() != null) {
+            for(DealRecord dealRecord : request.dealStructure()) {
+                DealerOptionDetails rawDetails = newApplication.createDealerOptions(dealRecord, dealRecord.selected());
+                rawDetails = deskingCalculator.calculate(rawDetails, newApplication);
+                newApplication.addDealerOptions(rawDetails);
+            }
+        }
+
+        // 6. Finally add the consent details
+        if(request.consentRecord() != null) {
+            newApplication.addConsentDetails(request.consentRecord());
+        }
+
+        // Save the application
+        ApplicationDocument saved = repository.save(newApplication);
+        return mapper.toResponse(saved);
+    }
+
+    @Override
+    public ApplicationResponse patch(UpdateApplicationRequest request, String applicationId) {
+        if (request == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Request body is required");
+        }
+
+        ApplicationDocument application = repository.findById(applicationId)
+            .orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND, "Application not found: " + applicationId));
+
+        if (application.getStatus() != ApplicationStatus.DRAFT) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT, "Only draft applications can be updated: " + applicationId);
+        }
+
+        if (request.primaryApplicant() != null) {
+            application.updatePrimaryApplicant(request.primaryApplicant());
+        }
+        if (request.coApplicants() != null) {
+            application.replaceCoApplicants(request.coApplicants());
+        }
+        if (request.dealer() != null) {
+            application.updateDealerDetails(request.dealer());
+        }
+        if (request.vehicle() != null) {
+            application.updateVehicleDetails(request.vehicle());
+        }
+        if (request.dealStructure() != null) {
+            List<DealerOptionDetails> options = new ArrayList<>();
+            for (DealRecord dealRecord : request.dealStructure()) {
+                DealerOptionDetails option = application.createDealerOptions(dealRecord, dealRecord.selected());
+                options.add(deskingCalculator.calculate(option, application));
+            }
+            application.replaceDealerOptions(options);
+        }
+        if (request.consentRecord() != null) {
+            application.updateConsentDetails(request.consentRecord());
+        }
+
+        application.setUpdatedAt(Instant.now());
+        ApplicationDocument saved = repository.save(application);
+        log.info("[APPLICATION_PATCH] Updated draft applicationId={}", applicationId);
+        return toResponse(saved);
+    }
+
+    private ApplicationResponse toResponse(ApplicationDocument document) {
+        // The current response contract is based on the submitted-loan document model.
+        // Populate the fields shared by the draft model until that response contract is unified.
+        return new ApplicationResponse(
+            document.getId(),
+            document.getDealerDetails() == null ? null : document.getDealerDetails().getDealerId(),
+            null,
+            document.getStatus(),
+            null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+            document.getExpiresAt(),
+            null, null, null, null,
+            document.getCreatedAt());
+    }
+
+    private String generateUniqueApplicationId() {
+        return "APPLICATION-" + UUID.randomUUID().toString().toUpperCase().substring(0, 8);
+    }
+}

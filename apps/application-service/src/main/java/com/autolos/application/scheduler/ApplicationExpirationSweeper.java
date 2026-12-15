@@ -1,7 +1,7 @@
 package com.autolos.application.scheduler;
 
-import com.autolos.application.domain.LoanApplicationDocument;
-import com.autolos.application.repository.LoanApplicationRepository;
+import com.autolos.application.domain.ApplicationDocument;
+import com.autolos.application.repository.ApplicationRepository;
 import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.events.ApplicationExpiredPayload;
 import com.autolos.contracts.events.DomainEvent;
@@ -19,7 +19,7 @@ public class ApplicationExpirationSweeper {
 
     private static final Logger log = LoggerFactory.getLogger(ApplicationExpirationSweeper.class);
 
-    private final LoanApplicationRepository repository;
+    private final ApplicationRepository repository;
     private final EventPublisher eventPublisher;
 
     private static final Set<ApplicationStatus> RATE_LOCK_ELIGIBLE_STATUSES = Set.of(
@@ -41,7 +41,7 @@ public class ApplicationExpirationSweeper {
             ApplicationStatus.RATE_EXPIRED
     );
 
-    public ApplicationExpirationSweeper(LoanApplicationRepository repository, EventPublisher eventPublisher) {
+    public ApplicationExpirationSweeper(ApplicationRepository repository, EventPublisher eventPublisher) {
         this.repository = repository;
         this.eventPublisher = eventPublisher;
     }
@@ -57,8 +57,8 @@ public class ApplicationExpirationSweeper {
     }
 
     private void sweepRateLocks(Instant now) {
-        List<LoanApplicationDocument> apps = repository.findAll();
-        for (LoanApplicationDocument doc : apps) {
+        List<ApplicationDocument> apps = repository.findAll();
+        for (ApplicationDocument doc : apps) {
             if (RATE_LOCK_ELIGIBLE_STATUSES.contains(doc.getStatus())
                     && doc.getRateLockExpiresAt() != null
                     && doc.getRateLockExpiresAt().isBefore(now)) {
@@ -74,8 +74,8 @@ public class ApplicationExpirationSweeper {
     }
 
     private void sweepTotalExpirations(Instant now) {
-        List<LoanApplicationDocument> apps = repository.findAll();
-        for (LoanApplicationDocument doc : apps) {
+        List<ApplicationDocument> apps = repository.findAll();
+        for (ApplicationDocument doc : apps) {
             if (NON_TERMINAL_STATUSES.contains(doc.getStatus())
                     && doc.getApplicationExpiresAt() != null
                     && doc.getApplicationExpiresAt().isBefore(now)) {

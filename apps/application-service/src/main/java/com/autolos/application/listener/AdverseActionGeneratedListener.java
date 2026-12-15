@@ -1,7 +1,7 @@
 package com.autolos.application.listener;
 
-import com.autolos.application.domain.LoanApplicationDocument;
-import com.autolos.application.repository.LoanApplicationRepository;
+import com.autolos.application.domain.ApplicationDocument;
+import com.autolos.application.repository.ApplicationRepository;
 import com.autolos.contracts.events.AdverseActionGeneratedPayload;
 import com.autolos.contracts.events.DomainEvent;
 import com.autolos.logging.CorrelationIdFilter;
@@ -18,9 +18,9 @@ public class AdverseActionGeneratedListener {
 
     private static final Logger log = LoggerFactory.getLogger(AdverseActionGeneratedListener.class);
 
-    private final LoanApplicationRepository repository;
+    private final ApplicationRepository repository;
 
-    public AdverseActionGeneratedListener(LoanApplicationRepository repository) {
+    public AdverseActionGeneratedListener(ApplicationRepository repository) {
         this.repository = repository;
     }
 
@@ -32,7 +32,7 @@ public class AdverseActionGeneratedListener {
         }
         try {
             AdverseActionGeneratedPayload payload = event.payload();
-            LoanApplicationDocument doc = repository.findById(payload.applicationId()).orElse(null);
+            ApplicationDocument doc = repository.findById(payload.applicationId()).orElse(null);
             if (doc != null) {
                 doc.setAdverseActionNoticeId(payload.adverseActionNoticeId());
                 doc.setAdverseActionGeneratedAt(payload.generatedAt());

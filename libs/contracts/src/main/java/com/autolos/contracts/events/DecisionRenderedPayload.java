@@ -27,8 +27,38 @@ public record DecisionRenderedPayload(
         CounterOfferDetails counterOffer,
         DealerReserveDetails dealerReserve,
         ComplianceCheckResult complianceCheckResult,
-        Instant decidedAt
+        Instant decidedAt,
+        String evaluatedScenarioId,
+        java.util.List<CoApplicantCreditScore> coApplicantCreditScores
 ) {
+        public DecisionRenderedPayload {
+            coApplicantCreditScores = coApplicantCreditScores == null ? java.util.List.of() : java.util.List.copyOf(coApplicantCreditScores);
+        }
+
+        public DecisionRenderedPayload(
+            String applicationId,
+            ApplicationStatus decisionStatus,
+            CreditTier creditTier,
+            Integer creditScore,
+            Integer primaryCreditScore,
+            Integer coApplicantCreditScore,
+            BigDecimal approvedAmount,
+            BigDecimal buyRate,
+            BigDecimal contractApr,
+            BigDecimal ltvRatio,
+            BigDecimal dtiRatio,
+            BigDecimal ptiRatio,
+            java.util.List<String> requiredStipulations,
+            java.util.List<String> adverseActionReasons,
+            CounterOfferDetails counterOffer,
+            DealerReserveDetails dealerReserve,
+            ComplianceCheckResult complianceCheckResult,
+            Instant decidedAt) {
+        this(applicationId, decisionStatus, creditTier, creditScore, primaryCreditScore, coApplicantCreditScore,
+                approvedAmount, buyRate, contractApr, ltvRatio, dtiRatio, ptiRatio, requiredStipulations,
+                adverseActionReasons, counterOffer, dealerReserve, complianceCheckResult, decidedAt, null, java.util.List.of());
+        }
+
         public DecisionRenderedPayload(
             String applicationId,
             ApplicationStatus decisionStatus,
@@ -49,6 +79,6 @@ public record DecisionRenderedPayload(
             Instant decidedAt) {
         this(applicationId, decisionStatus, creditTier, creditScore, primaryCreditScore, coApplicantCreditScore,
                 approvedAmount, buyRate, contractApr, ltvRatio, dtiRatio, ptiRatio,
-                requiredStipulations, adverseActionReasons, counterOffer, dealerReserve, null, decidedAt);
+                requiredStipulations, adverseActionReasons, counterOffer, dealerReserve, null, decidedAt, null, java.util.List.of());
     }
 }

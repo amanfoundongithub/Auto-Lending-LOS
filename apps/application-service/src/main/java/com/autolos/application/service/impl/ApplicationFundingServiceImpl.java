@@ -1,9 +1,9 @@
 package com.autolos.application.service.impl;
 
-import com.autolos.application.domain.LoanApplicationDocument;
+import com.autolos.application.domain.ApplicationDocument;
 import com.autolos.application.mapper.ApplicationMapper;
 import com.autolos.application.models.ApplicationResponse;
-import com.autolos.application.repository.LoanApplicationRepository;
+import com.autolos.application.repository.ApplicationRepository;
 import com.autolos.application.service.ApplicationFundingService;
 import com.autolos.contracts.constants.ApplicationEvents;
 import com.autolos.contracts.dto.DealerReserveDetails;
@@ -26,13 +26,13 @@ import java.time.Instant;
 @RequiredArgsConstructor
 public class ApplicationFundingServiceImpl implements ApplicationFundingService {
 
-    private final LoanApplicationRepository repository;
+    private final ApplicationRepository repository;
     private final EventPublisher            eventPublisher;
     private final ApplicationMapper         mapper;
 
     @Override
     public ApplicationResponse requestFunding(String applicationId) {
-        LoanApplicationDocument doc = repository.findById(applicationId)
+        ApplicationDocument doc = repository.findById(applicationId)
             .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
 
         if (doc.getStatus() != ApplicationStatus.CONTRACT_SIGNED) {
@@ -42,7 +42,7 @@ public class ApplicationFundingServiceImpl implements ApplicationFundingService 
 
         doc.setStatus(ApplicationStatus.FUNDING_PENDING);
         doc.setUpdatedAt(Instant.now());
-        LoanApplicationDocument saved = repository.save(doc);
+        ApplicationDocument saved = repository.save(doc);
 
         TradeInDetailsDto tradeDetails = saved.getDealStructure().tradeInDetails();
         BigDecimal priorPayoff = saved.getDealStructure().tradeInPayoff();
@@ -92,7 +92,7 @@ public class ApplicationFundingServiceImpl implements ApplicationFundingService 
 
     @Override
     public void recordLoanFunded(String applicationId, String loanId, Instant fundedAt) {
-        LoanApplicationDocument doc = repository.findById(applicationId)
+        ApplicationDocument doc = repository.findById(applicationId)
             .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
 
         doc.setLoanId(loanId);

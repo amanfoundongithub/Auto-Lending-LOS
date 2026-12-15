@@ -2,6 +2,8 @@ package com.autolos.application.controller;
 
 import com.autolos.application.models.ApplicationResponse;
 import com.autolos.application.models.CreateApplicationRequest;
+import com.autolos.application.models.NewApplicationRequest;
+import com.autolos.application.models.UpdateApplicationRequest;
 import com.autolos.application.models.SignContractRequest;
 import com.autolos.application.service.*;
 import com.autolos.contracts.dto.ManualUnderwritingDecisionRequest;
@@ -22,7 +24,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/applications")
 public class LoanApplicationController {
 
-    private final LoanApplicationService service;
+    private final ApplicationIncomeVerificationService incomeVerificationService;
     private final ApplicationSubmissionService   submissionService;
     private final ApplicationLifecycleService    lifecycleService;
     private final ApplicationStipService         stipService;
@@ -30,20 +32,31 @@ public class LoanApplicationController {
     private final ApplicationFundingService      fundingService;
     private final ApplicationDecisionService     decisionService;
     private final ApplicationCounterOfferService counterOfferService;
+    private final ApplicationDraftService        draftService;
 
     @PostMapping
     public ResponseEntity<ApplicationResponse> createDraft(
-        @Valid @RequestBody CreateApplicationRequest request
+        @RequestHeader("Idempotency-Key") String idempotencyKey,
+        @Valid @RequestBody NewApplicationRequest request
     ) {
-        ApplicationResponse created = submissionService.createDraft(request);
+        ApplicationResponse created = draftService.init(request, idempotencyKey);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    @PatchMapping("/{id}")
+    public ResponseEntity<ApplicationResponse> patchDraft(
+        @PathVariable String id,
+        @Valid @RequestBody UpdateApplicationRequest request
+    ) {
+        return ResponseEntity.ok(draftService.patch(request, id));
     }
 
     @PostMapping("/{id}/submit")
     public ResponseEntity<ApplicationResponse> submit(
-        @PathVariable String id
+        @PathVariable String id,
+        @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey
     ) {
-        return ResponseEntity.ok(submissionService.submit(id));
+        return ResponseEntity.ok(submissionService.submit(id, idempotencyKey));
     }
 
     @GetMapping("/{id}")
@@ -81,8 +94,10 @@ public class LoanApplicationController {
     ) {
         String role = (request != null && request.signerRole() != null) ? request.signerRole() : "PRIMARY";
         String signer = (request != null && request.signerName() != null) ? request.signerName() : "Aman Raj";
-        String ip = (request != null && request.ipAddress() != null) ? request.ipAddress()
-                : httpRequest.getRemoteAddr();
+        String forwardedFor = httpRequest.getHeader("X-Forwarded-For");
+        String ip = forwardedFor != null && !forwardedFor.isBlank()
+                ? forwardedFor.split(",")[0].trim()
+                : (request != null && request.ipAddress() != null) ? request.ipAddress() : httpRequest.getRemoteAddr();
         return ResponseEntity.ok(contractService.signContract(id, role, signer, ip));
     }
 
@@ -136,7 +151,7 @@ public class LoanApplicationController {
     public ResponseEntity<ApplicationResponse> verifyIncomePaystub(
             @PathVariable String id,
             @Valid @RequestBody PaystubVerificationRequest request) {
-        return ResponseEntity.ok(service.verifyPaystubIncome(id, request));
+        return ResponseEntity.ok(incomeVerificationService.verifyPaystubIncome(id, request));
     }
 
     public record AcceptCounterRequest(

@@ -48,6 +48,13 @@ public class AdverseActionNoticeService {
         noticeText.append("Date: ").append(Instant.now()).append("\n");
         noticeText.append("Applicant: ").append(payload.primaryApplicant().firstName()).append(" ")
                   .append(payload.primaryApplicant().lastName()).append("\n");
+        if (payload.coApplicants() != null && !payload.coApplicants().isEmpty()) {
+            noticeText.append("Co-applicant(s): ");
+            noticeText.append(payload.coApplicants().stream()
+                .map(applicant -> applicant.firstName() + " " + applicant.lastName())
+                .collect(java.util.stream.Collectors.joining(", ")))
+                .append("\n");
+        }
         noticeText.append("Application Reference: ").append(payload.applicationId()).append("\n\n");
 
         noticeText.append("SECTION 1: PRINCIPAL REASON(S) FOR CREDIT ADVERSE ACTION\n");

@@ -1,7 +1,6 @@
 package com.autolos.application.listener;
 
 import com.autolos.application.service.ApplicationFundingService;
-import com.autolos.application.service.LoanApplicationService;
 import com.autolos.contracts.events.DomainEvent;
 import com.autolos.contracts.events.LoanFundedPayload;
 import com.autolos.messaging.MessagingConstants;

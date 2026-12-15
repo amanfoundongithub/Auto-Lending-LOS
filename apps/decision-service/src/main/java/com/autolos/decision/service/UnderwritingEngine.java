@@ -9,12 +9,16 @@ import com.autolos.contracts.dto.ComplianceCheckResult;
 import com.autolos.contracts.dto.CounterOfferDetails;
 import com.autolos.contracts.dto.DealerProfileDto;
 import com.autolos.contracts.dto.DealerReserveDetails;
+import com.autolos.contracts.dto.DealStructureDto;
 import com.autolos.contracts.dto.ManualUnderwritingDecisionRequest;
 import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.enums.CreditTier;
 import com.autolos.contracts.enums.DealerTier;
 import com.autolos.contracts.events.ApplicationSubmittedPayload;
+import com.autolos.contracts.events.CoApplicantCreditScore;
 import com.autolos.contracts.events.DecisionRenderedPayload;
+import com.autolos.contracts.events.SubmissionApplicantDetails;
+import com.autolos.contracts.events.SubmissionDealScenario;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
@@ -52,9 +56,13 @@ public class UnderwritingEngine {
         List<String> adverseReasons = new ArrayList<>();
         List<String> stips = new ArrayList<>();
         List<String> manualReviewReasons = new ArrayList<>();
+        List<ApplicantDto> coApplicants = app.coApplicants() == null ? new ArrayList<>() : new ArrayList<>(app.coApplicants());
+        if (coApplicants.isEmpty() && app.coApplicant() != null) coApplicants.add(app.coApplicant());
+        DealStructureDto dealStructure = selectedDealStructure(app);
 
         // 0. Federal Compliance & Red Flags Pre-Screen
-        ComplianceCheckResult compliance = complianceEngine.screen(app.primaryApplicant(), app.coApplicant());
+        ComplianceCheckResult compliance = complianceEngine.screen(
+            app.primaryApplicant(), coApplicants, app.primaryApplicantDetails(), app.coApplicantDetails());
         if (!compliance.passed()) {
             adverseReasons.addAll(compliance.complianceDisqualifications());
 
@@ -77,7 +85,9 @@ public class UnderwritingEngine {
                     null,
                     null,
                     compliance,
-                    Instant.now()
+                Instant.now(),
+                app.selectedDealScenarioId(),
+                List.of()
             );
         }
 
@@ -131,12 +141,11 @@ public class UnderwritingEngine {
         }
 
         // 3. Co-Applicant Credit Pull & Score Blending
-        ApplicantDto coApp = app.coApplicant();
-        Integer coScore = null;
         BigDecimal coBureauDebt = BigDecimal.ZERO;
-        boolean hasCoApplicant = (coApp != null && coApp.taxId() != null && !coApp.taxId().isBlank());
-
-        if (hasCoApplicant) {
+        List<CoApplicantCreditScore> coApplicantCreditScores = new ArrayList<>();
+        List<Integer> availableCoScores = new ArrayList<>();
+        for (ApplicantDto coApp : coApplicants) {
+            if (coApp == null || coApp.taxId() == null || coApp.taxId().isBlank()) continue;
             CreditBureauPullRequest coCredReq = new CreditBureauPullRequest(
                     coApp.taxId(),
                     coApp.firstName(),
@@ -150,24 +159,31 @@ public class UnderwritingEngine {
                     .retrieve()
                     .body(CreditBureauReportResponse.class);
 
-            if (coCredit != null) {
-                coScore = coCredit.creditScore();
-                coBureauDebt = coCredit.totalMonthlyDebtObligations() != null ? coCredit.totalMonthlyDebtObligations() : BigDecimal.ZERO;
-                if (coCredit.hasBankruptcy()) {
-                    adverseReasons.add("BANKRUPTCY_DISQUALIFICATION: Co-applicant has active/recent bankruptcy");
-                }
+            Integer score = coCredit == null ? null : coCredit.creditScore();
+            BigDecimal debt = coCredit == null || coCredit.totalMonthlyDebtObligations() == null
+                ? BigDecimal.ZERO : coCredit.totalMonthlyDebtObligations();
+            boolean bankruptcy = coCredit != null && coCredit.hasBankruptcy();
+            coBureauDebt = coBureauDebt.add(debt);
+            if (score != null) availableCoScores.add(score);
+            coApplicantCreditScores.add(new CoApplicantCreditScore(
+                coApp.customerId(), coApp.firstName(), coApp.lastName(), score, debt, bankruptcy));
+            if (bankruptcy) {
+                adverseReasons.add("BANKRUPTCY_DISQUALIFICATION: Co-applicant " + coApp.firstName()
+                    + " " + coApp.lastName() + " has active/recent bankruptcy");
             }
         }
 
-        int effectiveScore = hasCoApplicant && coScore != null
-                ? (int) Math.round((primaryScore + coScore) / 2.0)
-                : primaryScore;
+        int effectiveScore = availableCoScores.isEmpty()
+            ? primaryScore
+            : (int) Math.round((primaryScore + availableCoScores.stream().mapToInt(Integer::intValue).sum())
+                / (double) (availableCoScores.size() + 1));
+        Integer coScore = availableCoScores.isEmpty() ? null : availableCoScores.get(0);
 
         CreditTier tier = determineCreditTier(effectiveScore);
 
         // 4. Trade-In & Negative Equity
-        BigDecimal tradeAllowance = app.dealStructure().tradeInAllowance() != null ? app.dealStructure().tradeInAllowance() : BigDecimal.ZERO;
-        BigDecimal tradePayoff = app.dealStructure().tradeInPayoff() != null ? app.dealStructure().tradeInPayoff() : BigDecimal.ZERO;
+        BigDecimal tradeAllowance = dealStructure.tradeInAllowance() != null ? dealStructure.tradeInAllowance() : BigDecimal.ZERO;
+        BigDecimal tradePayoff = dealStructure.tradeInPayoff() != null ? dealStructure.tradeInPayoff() : BigDecimal.ZERO;
 
         BigDecimal netTradeEquity = tradeAllowance.subtract(tradePayoff);
         BigDecimal negativeEquity = netTradeEquity.compareTo(BigDecimal.ZERO) < 0 ? netTradeEquity.abs() : BigDecimal.ZERO;
@@ -185,30 +201,35 @@ public class UnderwritingEngine {
 
         if (negativeEquity.compareTo(BigDecimal.ZERO) > 0) {
             stips.add("PRIOR_LIENHOLDER_PAYOFF_LETTER");
-            if (app.dealStructure().gapInsuranceAmount() == null || app.dealStructure().gapInsuranceAmount().compareTo(BigDecimal.ZERO) == 0) {
+            if (dealStructure.gapInsuranceAmount() == null || dealStructure.gapInsuranceAmount().compareTo(BigDecimal.ZERO) == 0) {
                 stips.add("MANDATORY_GAP_INSURANCE_ELECTION");
             }
         }
 
         // 5. Total Financed & Financial Ratios
-        BigDecimal totalFinanced = app.dealStructure().requestedLoanAmount()
+        BigDecimal totalFinanced = dealStructure.requestedLoanAmount()
                 .add(negativeEquity)
-                .add(app.dealStructure().gapInsuranceAmount() != null ? app.dealStructure().gapInsuranceAmount() : BigDecimal.ZERO)
-                .add(app.dealStructure().warrantyAmount() != null ? app.dealStructure().warrantyAmount() : BigDecimal.ZERO);
+                .add(dealStructure.gapInsuranceAmount() != null ? dealStructure.gapInsuranceAmount() : BigDecimal.ZERO)
+                .add(dealStructure.warrantyAmount() != null ? dealStructure.warrantyAmount() : BigDecimal.ZERO);
 
+        BigDecimal documentedBookValue = app.vehicleDetails() == null ? null : app.vehicleDetails().verifiedBookValue();
+        BigDecimal documentedMsrp = app.vehicleDetails() == null ? null : app.vehicleDetails().msrp();
         BigDecimal collateralBase = (valuation != null && valuation.wholesaleValue().compareTo(BigDecimal.ZERO) > 0)
                 ? valuation.wholesaleValue()
-                : app.vehicle().purchasePrice();
+                : documentedBookValue != null && documentedBookValue.compareTo(BigDecimal.ZERO) > 0
+                    ? documentedBookValue
+                    : documentedMsrp != null && documentedMsrp.compareTo(BigDecimal.ZERO) > 0
+                        ? documentedMsrp : app.vehicle().purchasePrice();
 
         BigDecimal ltv = totalFinanced
                 .divide(collateralBase, 4, RoundingMode.HALF_UP)
                 .multiply(BigDecimal.valueOf(100))
                 .setScale(2, RoundingMode.HALF_UP);
 
-        int tenor = app.dealStructure().tenorMonths();
+        int tenor = dealStructure.tenorMonths();
 
         // 6. Pricing & Dynamic Dealer Tier Reserve Split
-        BigDecimal requestedMarkup = app.dealStructure().dealerMarkupRate() != null ? app.dealStructure().dealerMarkupRate() : BigDecimal.ZERO;
+        BigDecimal requestedMarkup = dealStructure.dealerMarkupRate() != null ? dealStructure.dealerMarkupRate() : BigDecimal.ZERO;
         DealerReserveDetails dealerReserve = calculateDealerReserve(
                 app.dealerId(),
                 tier,
@@ -222,11 +243,17 @@ public class UnderwritingEngine {
         BigDecimal contractMonthlyPayment = dealerReserve.contractMonthlyPayment();
 
         // 7. Capacity Ratios
-        BigDecimal grossHouseholdIncome = app.primaryApplicant().monthlyGrossIncome()
-                .add(hasCoApplicant && coApp.monthlyGrossIncome() != null ? coApp.monthlyGrossIncome() : BigDecimal.ZERO);
-
-        BigDecimal householdHousingExpense = app.primaryApplicant().monthlyHousingExpense()
-                .add(hasCoApplicant && coApp.monthlyHousingExpense() != null ? coApp.monthlyHousingExpense() : BigDecimal.ZERO);
+        BigDecimal grossHouseholdIncome = monthlyGrossIncome(app.primaryApplicant(), app.primaryApplicantDetails());
+        BigDecimal householdHousingExpense = monthlyHousingExpense(app.primaryApplicant(), app.primaryApplicantDetails());
+        List<SubmissionApplicantDetails> coApplicantDetails = app.coApplicantDetails() == null
+            ? List.of() : app.coApplicantDetails();
+        for (int i = 0; i < coApplicants.size(); i++) {
+            ApplicantDto coApplicant = coApplicants.get(i);
+            if (coApplicant == null) continue;
+            SubmissionApplicantDetails details = i < coApplicantDetails.size() ? coApplicantDetails.get(i) : null;
+            grossHouseholdIncome = grossHouseholdIncome.add(monthlyGrossIncome(coApplicant, details));
+            householdHousingExpense = householdHousingExpense.add(monthlyHousingExpense(coApplicant, details));
+        }
 
         BigDecimal totalMonthlyDebt = householdHousingExpense.add(primaryBureauDebt).add(coBureauDebt).add(contractMonthlyPayment);
 
@@ -306,12 +333,12 @@ public class UnderwritingEngine {
             status = ApplicationStatus.DECIDED_COUNTER_OFFER;
             BigDecimal maxAllowedAdvance = collateralBase.multiply(maxLtvPolicy).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
             BigDecimal requiredExcess = totalFinanced.subtract(maxAllowedAdvance);
-            BigDecimal currentDown = app.dealStructure().downPayment() != null ? app.dealStructure().downPayment() : BigDecimal.ZERO;
+            BigDecimal currentDown = dealStructure.downPayment() != null ? dealStructure.downPayment() : BigDecimal.ZERO;
             BigDecimal requiredTotalDown = currentDown.add(requiredExcess);
 
             counterOffer = new CounterOfferDetails(
                     "CTR-OFR-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(),
-                    app.dealStructure().requestedLoanAmount(),
+                    dealStructure.requestedLoanAmount(),
                     maxAllowedAdvance,
                     currentDown,
                     requiredTotalDown,
@@ -354,7 +381,9 @@ public class UnderwritingEngine {
                 counterOffer,
                 dealerReserve,
                 compliance,
-                Instant.now()
+                Instant.now(),
+                app.selectedDealScenarioId(),
+                coApplicantCreditScores
         );
     }
 
@@ -388,7 +417,9 @@ public class UnderwritingEngine {
                     null,
                     null,
                     currentSnapshot.complianceCheckResult(),
-                    Instant.now()
+                    Instant.now(),
+                    currentSnapshot.evaluatedScenarioId(),
+                    currentSnapshot.coApplicantCreditScores()
             );
         }
 
@@ -437,8 +468,50 @@ public class UnderwritingEngine {
                 null,
                 freshReserve,
                 currentSnapshot.complianceCheckResult(),
-                Instant.now()
+                Instant.now(),
+                currentSnapshot.evaluatedScenarioId(),
+                currentSnapshot.coApplicantCreditScores()
         );
+    }
+
+    private DealStructureDto selectedDealStructure(ApplicationSubmittedPayload application) {
+        List<SubmissionDealScenario> scenarios = application.dealScenarios();
+        if (scenarios != null && !scenarios.isEmpty()) {
+            SubmissionDealScenario selected = scenarios.stream()
+                .filter(scenario -> application.selectedDealScenarioId() != null
+                    ? application.selectedDealScenarioId().equals(scenario.scenarioId())
+                    : scenario.selected())
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(
+                    "No selected deal scenario in submission " + application.applicationId()));
+            if (selected.underwritingInputs() == null) {
+                throw new IllegalArgumentException("Selected deal scenario has no underwriting inputs: " + selected.scenarioId());
+            }
+            return selected.underwritingInputs();
+        }
+        if (application.dealStructure() == null) {
+            throw new IllegalArgumentException("Submission has no deal structure: " + application.applicationId());
+        }
+        return application.dealStructure();
+    }
+
+    private BigDecimal zeroIfNull(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
+    }
+
+    private BigDecimal monthlyGrossIncome(ApplicantDto applicant, SubmissionApplicantDetails details) {
+        if (details != null && details.employment() != null) {
+            BigDecimal verified = details.employment().verifiedGrossMonthlyIncome();
+            if (verified != null) return verified;
+            return zeroIfNull(details.employment().statedGrossMonthlyIncome())
+                .add(zeroIfNull(details.employment().otherMonthlyIncome()));
+        }
+        return applicant == null ? BigDecimal.ZERO : zeroIfNull(applicant.monthlyGrossIncome());
+    }
+
+    private BigDecimal monthlyHousingExpense(ApplicantDto applicant, SubmissionApplicantDetails details) {
+        if (details != null && details.monthlyHousingPayment() != null) return details.monthlyHousingPayment();
+        return applicant == null ? BigDecimal.ZERO : zeroIfNull(applicant.monthlyHousingExpense());
     }
 
     public BigDecimal determineBuyRate(CreditTier tier) {
