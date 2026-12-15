@@ -3,6 +3,7 @@ package com.autolos.customer.domain;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -60,6 +61,7 @@ public class Customer {
 
     private CustomerStatus status;
 
+    @Builder.Default
     private boolean isIdentityVerified = false;
 
     @Builder.Default
@@ -120,6 +122,21 @@ public class Customer {
             Instant.now()
         );
         this.relationships.add(relationship);
+    }
+
+    public void upsertRelationship(Relationship relationship) {
+        if (relationships == null) {
+            relationships = new ArrayList<>();
+        }
+        for (int i = 0; i < relationships.size(); i++) {
+            Relationship existing = relationships.get(i);
+            if (Objects.equals(existing.getRelatedToCustomerId(), relationship.getRelatedToCustomerId())
+                && Objects.equals(existing.getApplicationId(), relationship.getApplicationId())) {
+                relationships.set(i, relationship);
+                return;
+            }
+        }
+        relationships.add(relationship);
     }
 
 }
