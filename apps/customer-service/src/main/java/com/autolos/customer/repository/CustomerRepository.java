@@ -24,6 +24,9 @@ public interface CustomerRepository extends MongoRepository<Customer, String> {
     @Query("{ 'phoneNumber': ?0, 'dateOfBirth': ?1 }")
     List<Customer> findCandidatesByPhoneAndDateOfBirth(String phoneNumber, String dateOfBirth);
 
+    @Query("{ 'relationships.relatedToCustomerId': ?0 }")
+    List<Customer> findByRelationshipToCustomerId(String customerId);
+
     List<Customer> findByStatusAndFirstNameContainingIgnoreCaseOrStatusAndLastNameContainingIgnoreCaseOrStatusAndEmailContainingIgnoreCase(
         CustomerStatus status1, String firstName,
         CustomerStatus status2, String lastName,
