@@ -9,6 +9,7 @@ import com.autolos.application.models.NewApplicationRequest;
 import com.autolos.application.models.UpdateApplicationRequest;
 import com.autolos.application.repository.ApplicationRepository;
 import com.autolos.application.service.ApplicationDraftService;
+import com.autolos.application.service.CustomerResolveClient;
 import com.autolos.application.service.DealerOriginationProfileClient;
 import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.new_deal.ApplicantRecord;
@@ -34,6 +35,7 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
     private final ApplicationMapper mapper;
     private final DeskingCalculator     deskingCalculator;
     private final DealerOriginationProfileClient dealerProfileClient;
+    private final CustomerResolveClient customerResolveClient;
 
     @Override
     public ApplicationResponse init(NewApplicationRequest request, String idempotencyKey) {
@@ -59,13 +61,15 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
 
         // 1. Add primary applicant details if present
         if(request.primaryApplicant() != null) {
-            newApplication.addPrimaryApplicant(request.primaryApplicant());
+            String customerId = customerResolveClient.resolveCustomerId(request.primaryApplicant());
+            newApplication.addPrimaryApplicant(request.primaryApplicant(), customerId);
         }
 
         // 2. Add co-applicant details if present
         if(request.coApplicants() != null) {
             for(ApplicantRecord applicantRecord : request.coApplicants()) {
-                newApplication.addCoApplicant(applicantRecord);
+                String customerId = customerResolveClient.resolveCustomerId(applicantRecord);
+                newApplication.addCoApplicant(applicantRecord, customerId);
             }
         }
 
@@ -115,10 +119,14 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
         }
 
         if (request.primaryApplicant() != null) {
-            application.updatePrimaryApplicant(request.primaryApplicant());
+            String customerId = customerResolveClient.resolveCustomerId(request.primaryApplicant());
+            application.updatePrimaryApplicant(request.primaryApplicant(), customerId);
         }
         if (request.coApplicants() != null) {
-            application.replaceCoApplicants(request.coApplicants());
+            List<String> customerIds = request.coApplicants().stream()
+                .map(customerResolveClient::resolveCustomerId)
+                .toList();
+            application.replaceCoApplicants(request.coApplicants(), customerIds);
         }
         if (request.dealer() != null) {
             application.updateDealerDetails(request.dealer());
