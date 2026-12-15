@@ -1,9 +1,12 @@
 package com.autolos.customer.domain;
 
 import java.time.Instant;
+import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -42,6 +45,20 @@ public class Customer {
     @Indexed
     private String normalizedLastName;
     private String mergedIntoCustomerId;
+
+    @Builder.Default
+    private Set<String> activeLoanIds = new HashSet<>();
+
+    @Builder.Default
+    private BigDecimal totalActiveExposure = BigDecimal.ZERO;
+
+    private Instant exposureUpdatedAt;
+
+    @Builder.Default
+    private String identityVerificationStatus = "PENDING";
+
+    @Builder.Default
+    private String ofacSanctionsStatus = "PENDING";
 
     @Builder.Default
     private List<String> email = new ArrayList<>();
