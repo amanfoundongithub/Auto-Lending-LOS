@@ -5,6 +5,7 @@ import com.autolos.contracts.dto.CustomerExposureResponse;
 import com.autolos.contracts.dto.LinkRelationshipsRequest;
 import com.autolos.customer.domain.Customer;
 import com.autolos.customer.model.CustomerRequest;
+import com.autolos.customer.model.MergeCustomersRequest;
 import com.autolos.customer.service.CustomerService;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -35,6 +36,11 @@ public class CustomerController {
     ) {
         service.linkHouseholdRelationships(request);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/merge")
+    public ResponseEntity<Customer> merge(@Valid @RequestBody MergeCustomersRequest request) {
+        return ResponseEntity.ok(service.mergeCustomers(request));
     }
 
     @PostMapping
