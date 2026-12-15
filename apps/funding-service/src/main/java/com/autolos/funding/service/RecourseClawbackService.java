@@ -2,8 +2,11 @@ package com.autolos.funding.service;
 
 import com.autolos.contracts.dto.EarlyPayoffRequest;
 import com.autolos.contracts.dto.EarlyPayoffResult;
+import com.autolos.contracts.events.DomainEvent;
+import com.autolos.contracts.events.RecourseClawbackPayload;
 import com.autolos.funding.domain.FundedLoanDocument;
 import com.autolos.funding.repository.FundedLoanRepository;
+import com.autolos.messaging.EventPublisher;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -19,9 +22,11 @@ public class RecourseClawbackService {
     private static final long STATUTORY_RECOURSE_DAYS = 90;
 
     private final FundedLoanRepository repository;
+    private final EventPublisher eventPublisher;
 
-    public RecourseClawbackService(FundedLoanRepository repository) {
+    public RecourseClawbackService(FundedLoanRepository repository, EventPublisher eventPublisher) {
         this.repository = repository;
+        this.eventPublisher = eventPublisher;
     }
 
     public FundedLoanDocument registerFundedLoan(FundedLoanDocument doc) {
@@ -79,6 +84,16 @@ public class RecourseClawbackService {
         loan.setUpdatedAt(Instant.now());
 
         repository.save(loan);
+
+        if (clawbackAmount.compareTo(BigDecimal.ZERO) > 0) {
+            Instant triggeredAt = Instant.now();
+            eventPublisher.publish(DomainEvent.of(
+                "funding.recourse.clawback.triggered",
+                loan.getDealerId(),
+                null,
+                new RecourseClawbackPayload(loan.getId(), loan.getDealerId(), clawbackAmount, triggeredAt)
+            ));
+        }
 
         return new EarlyPayoffResult(
                 loan.getId(),
