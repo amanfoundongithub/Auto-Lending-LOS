@@ -7,13 +7,12 @@ import com.autolos.contracts.credit.CreditBureauReportResponse;
 import com.autolos.contracts.dto.ApplicantDto;
 import com.autolos.contracts.dto.ComplianceCheckResult;
 import com.autolos.contracts.dto.CounterOfferDetails;
-import com.autolos.contracts.dto.DealerProfileDto;
+import com.autolos.contracts.dto.DealerReserveCalculationRequest;
 import com.autolos.contracts.dto.DealerReserveDetails;
 import com.autolos.contracts.dto.DealStructureDto;
 import com.autolos.contracts.dto.ManualUnderwritingDecisionRequest;
 import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.enums.CreditTier;
-import com.autolos.contracts.enums.DealerTier;
 import com.autolos.contracts.events.ApplicationSubmittedPayload;
 import com.autolos.contracts.events.CoApplicantCreditScore;
 import com.autolos.contracts.events.DecisionRenderedPayload;
@@ -29,6 +28,7 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.web.client.RestClient;
 
 @Service
@@ -39,17 +39,17 @@ public class UnderwritingEngine {
     private final RestClient collateralClient;
     private final RestClient creditClient;
     private final ComplianceScreeningEngine complianceEngine;
-    private final DealerProgramRegistry dealerRegistry;
+    private final RestClient dealerClient;
 
     public UnderwritingEngine(
-            RestClient collateralClient,
-            RestClient creditClient,
-            ComplianceScreeningEngine complianceEngine,
-            DealerProgramRegistry dealerRegistry) {
+            @Qualifier("collateralClient") RestClient collateralClient,
+            @Qualifier("creditClient") RestClient creditClient,
+            @Qualifier("dealerClient") RestClient dealerClient,
+            ComplianceScreeningEngine complianceEngine) {
         this.collateralClient = collateralClient;
         this.creditClient = creditClient;
+        this.dealerClient = dealerClient;
         this.complianceEngine = complianceEngine;
-        this.dealerRegistry = dealerRegistry;
     }
 
     public DecisionRenderedPayload evaluate(ApplicationSubmittedPayload app) {
@@ -231,6 +231,7 @@ public class UnderwritingEngine {
         // 6. Pricing & Dynamic Dealer Tier Reserve Split
         BigDecimal requestedMarkup = dealStructure.dealerMarkupRate() != null ? dealStructure.dealerMarkupRate() : BigDecimal.ZERO;
         DealerReserveDetails dealerReserve = calculateDealerReserve(
+                app.applicationId(),
                 app.dealerId(),
                 tier,
                 tenor,
@@ -433,6 +434,7 @@ public class UnderwritingEngine {
                 : BigDecimal.ZERO;
 
         DealerReserveDetails freshReserve = calculateDealerReserve(
+                currentSnapshot.applicationId(),
                 dealerId,
                 currentSnapshot.creditTier(),
                 tenor,
@@ -524,6 +526,7 @@ public class UnderwritingEngine {
     }
 
     public DealerReserveDetails calculateDealerReserve(
+            String applicationId,
             String dealerId,
             CreditTier tier,
             int tenor,
@@ -531,62 +534,32 @@ public class UnderwritingEngine {
             BigDecimal requestedMarkup,
             BigDecimal discretionaryDiscount) {
 
-        // 1. Fetch dealer commercial profile and tier
-        DealerProfileDto dealerProfile = dealerRegistry.getProfile(dealerId);
-        DealerTier dealerTier = dealerProfile.tier();
-
-        // 2. Base buy rate adjusted by dealer tier concession (-0.25% for Platinum, +0.50% for Restricted) and discretionary discounts
-        BigDecimal standardBaseBuyRate = determineBuyRate(tier);
-        BigDecimal effectiveBuyRate = standardBaseBuyRate
-                .add(dealerTier.getBuyRateAdjustment())
-                .subtract(discretionaryDiscount != null ? discretionaryDiscount : BigDecimal.ZERO)
-                .max(BigDecimal.valueOf(2.00)); // Statutory/policy floor
-
-        // 3. Tenor-based statutory markup cap vs Dealer tier markup cap (Restricted dealers get 0.00%)
-        BigDecimal tenorMaxMarkup = switch (tenor) {
-            case 12, 24, 36, 48, 60 -> BigDecimal.valueOf(2.00);
-            case 72 -> BigDecimal.valueOf(1.50);
-            default -> BigDecimal.valueOf(1.00);
-        };
-        BigDecimal maxAllowedMarkup = tenorMaxMarkup.min(dealerTier.getMaxMarkupCap());
-
-        BigDecimal markupToApply = (requestedMarkup != null ? requestedMarkup : BigDecimal.ZERO).max(BigDecimal.ZERO);
-        BigDecimal effectiveMarkup = markupToApply.min(maxAllowedMarkup);
-        BigDecimal contractApr = effectiveBuyRate.add(effectiveMarkup);
-
-        // 4. Calculate Amortized Monthly Payments
-        BigDecimal contractMonthlyRate = contractApr.divide(BigDecimal.valueOf(1200), 8, RoundingMode.HALF_UP);
-        BigDecimal buyMonthlyRate = effectiveBuyRate.divide(BigDecimal.valueOf(1200), 8, RoundingMode.HALF_UP);
-
-        BigDecimal contractPayment = calculateMonthlyPayment(principal, contractMonthlyRate, tenor);
-        BigDecimal buyPayment = calculateMonthlyPayment(principal, buyMonthlyRate, tenor);
-
-        // 5. Total Spread & Dynamic Dealer Reserve Split (e.g., 80% for Platinum, 75% for Gold, 0% for Restricted)
-        BigDecimal monthlySpread = contractPayment.subtract(buyPayment).max(BigDecimal.ZERO);
-        BigDecimal totalInterestSpread = monthlySpread.multiply(BigDecimal.valueOf(tenor)).setScale(2, RoundingMode.HALF_UP);
-
-        BigDecimal splitRatio = dealerTier.getDealerSplitRatio(); // e.g. 0.80, 0.75, 0.70, 0.00
-        BigDecimal dealerReserveAmount = totalInterestSpread.multiply(splitRatio).setScale(2, RoundingMode.HALF_UP);
-        BigDecimal lenderRetainedAmount = totalInterestSpread.subtract(dealerReserveAmount).setScale(2, RoundingMode.HALF_UP);
-        boolean subjectToNinetyDayRecourse = dealerReserveAmount.compareTo(BigDecimal.ZERO) > 0;
-
-        return new DealerReserveDetails(
-                dealerId,
-                dealerTier,
-                standardBaseBuyRate,
-                effectiveBuyRate,
-                effectiveMarkup,
-                contractApr,
+        int requestedMarkupBps = toBasisPoints(requestedMarkup);
+        int discountBps = toBasisPoints(discretionaryDiscount);
+        DealerReserveCalculationRequest request = new DealerReserveCalculationRequest(
+                applicationId,
                 principal,
                 tenor,
-                buyPayment,
-                contractPayment,
-                totalInterestSpread,
-                splitRatio,
-                dealerReserveAmount,
-                lenderRetainedAmount,
-                subjectToNinetyDayRecourse
+                determineBuyRate(tier),
+                requestedMarkupBps,
+                discountBps
         );
+        DealerReserveDetails reserve = dealerClient.post()
+                .uri("/api/v1/dealers/{dealerId}/reserve", dealerId)
+                .body(request)
+                .retrieve()
+                .body(DealerReserveDetails.class);
+        if (reserve == null) {
+            throw new IllegalStateException("Dealer service returned an empty reserve calculation");
+        }
+        return reserve;
+    }
+
+    private int toBasisPoints(BigDecimal rate) {
+        return (rate == null ? BigDecimal.ZERO : rate.max(BigDecimal.ZERO))
+                .movePointRight(2)
+                .setScale(0, RoundingMode.HALF_UP)
+                .intValueExact();
     }
 
     public BigDecimal calculateMonthlyPayment(BigDecimal principal, BigDecimal monthlyRate, int months) {
