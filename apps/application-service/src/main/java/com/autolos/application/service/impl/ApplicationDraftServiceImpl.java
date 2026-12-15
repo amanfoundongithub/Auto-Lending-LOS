@@ -154,17 +154,7 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
     }
 
     private ApplicationResponse toResponse(ApplicationDocument document) {
-        // The current response contract is based on the submitted-loan document model.
-        // Populate the fields shared by the draft model until that response contract is unified.
-        return new ApplicationResponse(
-            document.getId(),
-            document.getDealerDetails() == null ? null : document.getDealerDetails().getDealerId(),
-            null,
-            document.getStatus(),
-            null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-            document.getExpiresAt(),
-            null, null, null, null,
-            document.getCreatedAt());
+        return mapper.toResponse(document);
     }
 
     private void refreshDealerProfile(ApplicationDocument application, String dealerId, String rooftopId) {
