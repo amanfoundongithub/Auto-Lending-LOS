@@ -57,6 +57,9 @@ public class Customer {
     @Builder.Default
     private BigDecimal totalActiveExposure = BigDecimal.ZERO;
 
+    @Builder.Default
+    private Set<String> processedExposureEventIds = new HashSet<>();
+
     private Instant exposureUpdatedAt;
 
     @Builder.Default
