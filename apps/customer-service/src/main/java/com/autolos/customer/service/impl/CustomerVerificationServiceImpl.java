@@ -70,9 +70,9 @@ public class CustomerVerificationServiceImpl implements CustomerVerificationServ
             completion.verificationResult(),
             completion.storageKey()
         ));
-        if (completion.verificationResult()) {
-            customer.setIdentityVerified(true);
-        }
+        Instant now = Instant.now();
+        customer.setIdentityVerified(customer.getVerificationDetails().stream()
+            .anyMatch(details -> details.isValidAt(now)));
         customerRepository.save(customer);
         log.info("Recorded verification completion for customerId={}, verified={}",
             completion.verifyCustomerId(), completion.verificationResult());
