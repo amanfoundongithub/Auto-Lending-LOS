@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -31,6 +32,7 @@ public class LoanServicingService {
         this(repository, null);
     }
 
+    @Autowired
     public LoanServicingService(LoanAccountRepository repository, EventPublisher eventPublisher) {
         this.repository = repository;
         this.eventPublisher = eventPublisher;
