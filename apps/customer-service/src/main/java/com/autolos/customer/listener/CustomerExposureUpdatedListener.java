@@ -21,6 +21,6 @@ public class CustomerExposureUpdatedListener {
         CustomerExposureUpdatedPayload payload = event.payload();
         log.info("Applying loan exposure snapshot for customerId={}, activeLoans={}",
             payload.customerId(), payload.activeLoanIds().size());
-        customerService.applyExposureSnapshot(payload);
+        customerService.applyExposureSnapshot(event.eventId(), payload);
     }
 }
