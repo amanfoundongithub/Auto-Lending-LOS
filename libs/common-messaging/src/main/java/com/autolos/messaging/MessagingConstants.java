@@ -20,6 +20,7 @@ public final class MessagingConstants {
     public static final String ROUTING_KEY_CUSTOMER_IDENTITY_VERIFICATION = "autolos.event.customer_identity_verification";
     public static final String ROUTING_KEY_CUSTOMER_IDENTITY_VERIFICATION_COMPLETED = "autolos.event.customer_identity_verification_completed";
     public static final String ROUTING_KEY_CUSTOMER_EXPOSURE_UPDATED = "autolos.event.customer_exposure_updated";
+    public static final String ROUTING_KEY_CUSTOMER_MERGED = "autolos.event.customer_merged";
     public static final String ROUTING_KEY_FUNDING_TITLE_SLA_BREACHED = "autolos.event.funding.title.sla.breached";
     public static final String ROUTING_KEY_FUNDING_RECOURSE_CLAWBACK_TRIGGERED = "autolos.event.funding.recourse.clawback.triggered";
     public static final String ROUTING_KEY_DEALER_GOVERNANCE_UPDATED = "autolos.event.dealer.governance.updated";
@@ -39,6 +40,8 @@ public final class MessagingConstants {
     public static final String QUEUE_CUSTOMER_IDENTITY_VERIFICATION = "autolos.customer.customer_identity_verification";
     public static final String QUEUE_CUSTOMER_IDENTITY_VERIFICATION_COMPLETED = "autolos.customer.customer_identity_verification_completed";
     public static final String QUEUE_CUSTOMER_EXPOSURE_UPDATED = "autolos.customer.customer_exposure_updated";
+    public static final String QUEUE_CUSTOMER_MERGED_SERVICING = "autolos.servicing.customer_merged";
+    public static final String QUEUE_CUSTOMER_MERGED_APPLICATION = "autolos.application.customer_merged";
     public static final String QUEUE_DEALER_TITLE_SLA_BREACHED = "autolos.dealer.title-sla-breached";
     public static final String QUEUE_DEALER_RECOURSE_CLAWBACK_TRIGGERED = "autolos.dealer.recourse-clawback-triggered";
 

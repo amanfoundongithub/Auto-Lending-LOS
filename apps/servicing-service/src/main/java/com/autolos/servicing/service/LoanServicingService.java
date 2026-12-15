@@ -2,6 +2,7 @@ package com.autolos.servicing.service;
 
 import com.autolos.contracts.events.LoanFundedPayload;
 import com.autolos.contracts.events.CustomerExposureUpdatedPayload;
+import com.autolos.contracts.events.CustomerMergedPayload;
 import com.autolos.contracts.events.DomainEvent;
 import com.autolos.messaging.EventPublisher;
 import com.autolos.servicing.domain.LoanAccount;
@@ -105,6 +106,17 @@ public class LoanServicingService {
         LoanAccount saved = repository.save(account);
         publishCustomerExposureSnapshot(saved.getCustomerId());
         return saved;
+    }
+
+    public void reassignCustomerLoans(CustomerMergedPayload merge) {
+        if (merge == null || merge.duplicateCustomerId() == null || merge.survivingCustomerId() == null) return;
+        for (LoanAccount account : repository.findByCustomerId(merge.duplicateCustomerId())) {
+            account.setCustomerId(merge.survivingCustomerId());
+            account.setUpdatedAt(Instant.now());
+            repository.save(account);
+        }
+        publishCustomerExposureSnapshot(merge.survivingCustomerId());
+        publishCustomerExposureSnapshot(merge.duplicateCustomerId());
     }
 
     private void publishCustomerExposureSnapshot(String customerId) {

@@ -25,6 +25,18 @@ public class ServicingMessagingConfig {
     }
 
     @Bean
+    Queue servicingCustomerMergedQueue() {
+        return new Queue(MessagingConstants.QUEUE_CUSTOMER_MERGED_SERVICING, true);
+    }
+
+    @Bean
+    Binding servicingCustomerMergedBinding(Queue servicingCustomerMergedQueue, TopicExchange autoLosTopicExchange) {
+        return BindingBuilder.bind(servicingCustomerMergedQueue)
+            .to(autoLosTopicExchange)
+            .with(MessagingConstants.ROUTING_KEY_CUSTOMER_MERGED);
+    }
+
+    @Bean
     EventPublisher eventPublisher(RabbitTemplate rabbitTemplate) {
         return new RabbitEventPublisher(rabbitTemplate, MessagingConstants.AUTO_LOS_TOPIC_EXCHANGE);
     }
