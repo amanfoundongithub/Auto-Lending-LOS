@@ -9,6 +9,7 @@ import com.autolos.application.models.NewApplicationRequest;
 import com.autolos.application.models.UpdateApplicationRequest;
 import com.autolos.application.repository.ApplicationRepository;
 import com.autolos.application.service.ApplicationDraftService;
+import com.autolos.application.service.CustomerRelationshipClient;
 import com.autolos.application.service.CustomerResolveClient;
 import com.autolos.application.service.DealerOriginationProfileClient;
 import com.autolos.contracts.enums.ApplicationStatus;
@@ -36,6 +37,7 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
     private final DeskingCalculator     deskingCalculator;
     private final DealerOriginationProfileClient dealerProfileClient;
     private final CustomerResolveClient customerResolveClient;
+    private final CustomerRelationshipClient customerRelationshipClient;
 
     @Override
     public ApplicationResponse init(NewApplicationRequest request, String idempotencyKey) {
@@ -47,9 +49,11 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
 
         Optional<ApplicationDocument> documentSearchByIdempotencyKey = repository.findByIdempotencyKey(idempotencyKey);
         if(documentSearchByIdempotencyKey.isPresent()) {
+            ApplicationDocument existing = documentSearchByIdempotencyKey.get();
+            linkHouseholdRelationships(existing);
             log.info("[APPLICATION_INIT] Idempotent retry. Returning existing applicationId={}",
-                documentSearchByIdempotencyKey.get().getId());
-            return mapper.toResponse(documentSearchByIdempotencyKey.get());
+                existing.getId());
+            return mapper.toResponse(existing);
         }
 
         String applicationId = generateUniqueApplicationId();
@@ -100,6 +104,7 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
 
         // Save the application
         ApplicationDocument saved = repository.save(newApplication);
+        linkHouseholdRelationships(saved);
         return mapper.toResponse(saved);
     }
 
@@ -149,12 +154,23 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
 
         application.setUpdatedAt(Instant.now());
         ApplicationDocument saved = repository.save(application);
+        linkHouseholdRelationships(saved);
         log.info("[APPLICATION_PATCH] Updated draft applicationId={}", applicationId);
         return toResponse(saved);
     }
 
     private ApplicationResponse toResponse(ApplicationDocument document) {
         return mapper.toResponse(document);
+    }
+
+    private void linkHouseholdRelationships(ApplicationDocument application) {
+        if (application.getPrimaryApplicant() == null) {
+            return;
+        }
+        customerRelationshipClient.linkCoApplicants(
+            application.getId(),
+            application.getPrimaryApplicant().getCustomerId(),
+            application.getCoApplicants());
     }
 
     private void refreshDealerProfile(ApplicationDocument application, String dealerId, String rooftopId) {
