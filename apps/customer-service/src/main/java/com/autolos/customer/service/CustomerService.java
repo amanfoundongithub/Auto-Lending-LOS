@@ -15,7 +15,7 @@ public interface CustomerService {
     Customer       resolveOrGet(ApplicantDto applicantDetails);
     void           linkHouseholdRelationships(LinkRelationshipsRequest request);
     CustomerExposureResponse getExposure(String customerId);
-    void           applyExposureSnapshot(CustomerExposureUpdatedPayload payload);
+    void           applyExposureSnapshot(String eventId, CustomerExposureUpdatedPayload payload);
     Customer       mergeCustomers(MergeCustomersRequest request);
     Customer       create(CustomerRequest request);
     Customer       getById(String id);

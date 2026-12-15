@@ -233,11 +233,15 @@ public class CustomerServiceImpl implements CustomerService {
     }
 
     @Override
-    public void applyExposureSnapshot(CustomerExposureUpdatedPayload payload) {
+    public void applyExposureSnapshot(String eventId, CustomerExposureUpdatedPayload payload) {
         if (payload == null || !hasText(payload.customerId())) return;
         Customer customer = customerRepository.findById(payload.customerId())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                 "Customer not found for exposure update"));
+        if (hasText(eventId) && customer.getProcessedExposureEventIds() != null
+            && customer.getProcessedExposureEventIds().contains(eventId)) {
+            return;
+        }
         if (payload.snapshotAt() != null && customer.getExposureUpdatedAt() != null
             && payload.snapshotAt().isBefore(customer.getExposureUpdatedAt())) {
             return;
@@ -247,6 +251,12 @@ public class CustomerServiceImpl implements CustomerService {
             ? new HashSet<>() : new HashSet<>(payload.activeLoanIds()));
         customer.setTotalActiveExposure(nonNegativeOrZero(payload.totalActiveExposure()));
         customer.setExposureUpdatedAt(payload.snapshotAt() == null ? Instant.now() : payload.snapshotAt());
+        if (hasText(eventId)) {
+            if (customer.getProcessedExposureEventIds() == null) {
+                customer.setProcessedExposureEventIds(new HashSet<>());
+            }
+            customer.getProcessedExposureEventIds().add(eventId);
+        }
         customerRepository.save(customer);
     }
 
