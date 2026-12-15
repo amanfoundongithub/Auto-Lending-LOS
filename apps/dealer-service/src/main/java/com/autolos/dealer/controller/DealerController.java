@@ -6,7 +6,10 @@ import com.autolos.contracts.dto.DealerReserveDetails;
 import com.autolos.contracts.dto.DealerSettlementInstructionsDto;
 import com.autolos.dealer.domain.DealerDocument;
 import com.autolos.dealer.models.AddRooftopRequest;
+import com.autolos.dealer.models.DealerResponse;
 import com.autolos.dealer.models.OnboardDealerRequest;
+import com.autolos.dealer.models.UpdateGovernanceRequest;
+import com.autolos.dealer.service.DealerGovernanceService;
 import com.autolos.dealer.service.DealerOnboardingService;
 import com.autolos.dealer.service.DealerProfileService;
 
@@ -29,6 +32,7 @@ public class DealerController {
     private final DealerProfileService    dealerProfileService;
     private final DealerReserveService    dealerReserveService;
     private final DealerSettlementService dealerSettlementService;
+    private final DealerGovernanceService dealerGovernanceService;
 
     @PostMapping
     public ResponseEntity<DealerDocument> onboard(
@@ -69,6 +73,14 @@ public class DealerController {
         @PathVariable String dealerId
     ) {
         return ResponseEntity.ok(dealerSettlementService.getSettlementInstructions(dealerId));
+    }
+
+    @PatchMapping("/{dealerId}/governance")
+    public ResponseEntity<DealerResponse> updateGovernance(
+        @PathVariable String dealerId,
+        @Valid @RequestBody UpdateGovernanceRequest request
+    ) {
+        return ResponseEntity.ok(DealerResponse.from(dealerGovernanceService.updateGovernance(dealerId, request)));
     }
 
 }
