@@ -200,22 +200,39 @@ public class ApplicationDocument {
     }
 
     public void addPrimaryApplicant(ApplicantRecord applicantRecord) {
-        this.primaryApplicant = getApplicantFromRequest(applicantRecord);
+        addPrimaryApplicant(applicantRecord, null);
+    }
+
+    public void addPrimaryApplicant(ApplicantRecord applicantRecord, String customerId) {
+        this.primaryApplicant = getApplicantFromRequest(applicantRecord, customerId);
     }
 
     public void updatePrimaryApplicant(ApplicantRecord applicantRecord) {
-        addPrimaryApplicant(applicantRecord);
+        updatePrimaryApplicant(applicantRecord, null);
+    }
+
+    public void updatePrimaryApplicant(ApplicantRecord applicantRecord, String customerId) {
+        addPrimaryApplicant(applicantRecord, customerId);
     }
 
     public void addCoApplicant(ApplicantRecord applicantRecord) {
-        this.coApplicants.add(getApplicantFromRequest(applicantRecord));
+        addCoApplicant(applicantRecord, null);
+    }
+
+    public void addCoApplicant(ApplicantRecord applicantRecord, String customerId) {
+        this.coApplicants.add(getApplicantFromRequest(applicantRecord, customerId));
     }
 
     public void replaceCoApplicants(List<ApplicantRecord> applicantRecords) {
+        replaceCoApplicants(applicantRecords, null);
+    }
+
+    public void replaceCoApplicants(List<ApplicantRecord> applicantRecords, List<String> customerIds) {
         this.coApplicants = new ArrayList<>();
         if (applicantRecords != null) {
-            for (ApplicantRecord applicantRecord : applicantRecords) {
-                addCoApplicant(applicantRecord);
+            for (int i = 0; i < applicantRecords.size(); i++) {
+                String customerId = customerIds != null && i < customerIds.size() ? customerIds.get(i) : null;
+                addCoApplicant(applicantRecords.get(i), customerId);
             }
         }
     }
@@ -306,6 +323,9 @@ public class ApplicationDocument {
     // ------------------- PRIVATE METHODS ------------------------------------
 
     private ApplicantDetails.Employment getEmploymentFromApplicant(ApplicantRecord  applicantRecord) {
+        if (applicantRecord.employment() == null) {
+            return null;
+        }
         return ApplicantDetails.Employment.builder()
             .employmentStatus(applicantRecord.employment().employmentStatus())
             .employerName(applicantRecord.employment().employerName())
@@ -318,6 +338,9 @@ public class ApplicationDocument {
     }
 
     private ApplicantDetails.Address getAddressFromApplicant(ApplicantRecord applicantRecord) {
+        if (applicantRecord.currentAddress() == null) {
+            return null;
+        }
         return ApplicantDetails.Address.builder()
             .addressLine1(applicantRecord.currentAddress().addressLine1())
             .addressLine2(applicantRecord.currentAddress().addressLine2())
@@ -328,14 +351,16 @@ public class ApplicationDocument {
             .build();
     }
 
-    private ApplicantDetails getApplicantFromRequest(ApplicantRecord applicantRecord) {
+    private ApplicantDetails getApplicantFromRequest(ApplicantRecord applicantRecord, String customerId) {
         return ApplicantDetails.builder()
+            .customerId(customerId)
             .firstName(applicantRecord.firstName())
             .lastName(applicantRecord.lastName())
             .taxIdentifier(applicantRecord.taxIdentifier())
             .dateOfBirth(applicantRecord.dateOfBirth())
             .email(applicantRecord.email())
             .mobileNumber(applicantRecord.mobileNumber())
+            .monthlyHousingPayment(applicantRecord.monthlyHousingExpense())
             .address(getAddressFromApplicant(applicantRecord))
             .employment(getEmploymentFromApplicant(applicantRecord))
             .build();
