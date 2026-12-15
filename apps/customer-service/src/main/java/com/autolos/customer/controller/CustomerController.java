@@ -1,6 +1,7 @@
 package com.autolos.customer.controller;
 
 import com.autolos.contracts.dto.ApplicantDto;
+import com.autolos.contracts.dto.CustomerExposureResponse;
 import com.autolos.contracts.dto.LinkRelationshipsRequest;
 import com.autolos.customer.domain.Customer;
 import com.autolos.customer.model.CustomerRequest;
@@ -50,6 +51,11 @@ public class CustomerController {
     @GetMapping("/{id}")
     public Customer get(@PathVariable String id) {
         return service.getById(id);
+    }
+
+    @GetMapping("/{id}/exposure")
+    public CustomerExposureResponse getExposure(@PathVariable String id) {
+        return service.getExposure(id);
     }
 
     @PutMapping("/{id}")
