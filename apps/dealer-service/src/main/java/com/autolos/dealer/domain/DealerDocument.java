@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 @Getter
 @Setter
@@ -57,6 +58,17 @@ public class DealerDocument {
 
     public void addRooftopBranch(RooftopBranch branch) {
         this.rooftops.add(branch);
+    }
+
+    public RooftopBranch getRooftopBranch(String rooftopId) {
+        List<RooftopBranch> filteredList = this.rooftops
+            .stream()
+            .filter(rooftop -> Objects.equals(rooftop.getRooftopId(), rooftopId))
+            .toList();
+        if(filteredList.isEmpty()) {
+            return null;
+        }
+        return filteredList.getFirst();
     }
 
 }
