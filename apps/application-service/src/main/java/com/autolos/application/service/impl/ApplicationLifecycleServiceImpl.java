@@ -68,6 +68,7 @@ public class ApplicationLifecycleServiceImpl implements ApplicationLifecycleServ
             : doc.getDealStructure().requestedLoanAmount();
 
         RateRefreshRequest refreshReq = new RateRefreshRequest(
+            applicationId,
             doc.getSnapshot().creditTier(),
             doc.getDealStructure().tenorMonths(),
             totalFinanced,
@@ -126,6 +127,7 @@ public class ApplicationLifecycleServiceImpl implements ApplicationLifecycleServ
     }
 
     public record RateRefreshRequest(
+        String applicationId,
         String creditTier,
         int tenorMonths,
         BigDecimal totalFinanced,
