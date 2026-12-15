@@ -1,17 +1,32 @@
 package com.autolos.dealer.controller;
 
 import com.autolos.contracts.dto.DealerProfileDto;
+import com.autolos.dealer.domain.DealerDocument;
+import com.autolos.dealer.models.OnboardDealerRequest;
+import com.autolos.dealer.service.DealerOnboardingService;
 import com.autolos.dealer.service.DealerProgramRegistry;
 import java.util.List;
+
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
+@RequiredArgsConstructor
 @RequestMapping("/api/v1/dealers")
 public class DealerController {
-    private final DealerProgramRegistry registry;
 
-    public DealerController(DealerProgramRegistry registry) {
-        this.registry = registry;
+    private final DealerProgramRegistry registry;
+    private final DealerOnboardingService dealerOnboardingService;
+
+    @PostMapping
+    public ResponseEntity<DealerDocument> onboard(
+        @Valid @RequestBody OnboardDealerRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+            .body(dealerOnboardingService.onboard(request));
     }
 
     @GetMapping("/{dealerId}")
