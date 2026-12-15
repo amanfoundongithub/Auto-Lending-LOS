@@ -2,6 +2,8 @@ package com.autolos.dealer.controller;
 
 import com.autolos.contracts.dto.DealerProfileDto;
 import com.autolos.contracts.dto.DealerOriginationProfileDto;
+import com.autolos.contracts.dto.DealerReserveCalculationRequest;
+import com.autolos.contracts.dto.DealerReserveDetails;
 import com.autolos.dealer.domain.DealerDocument;
 import com.autolos.dealer.models.AddRooftopRequest;
 import com.autolos.dealer.models.OnboardDealerRequest;
@@ -11,6 +13,7 @@ import com.autolos.dealer.service.DealerProgramRegistry;
 import java.util.List;
 
 import com.autolos.dealer.service.DealerRooftopService;
+import com.autolos.dealer.service.DealerReserveService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -26,6 +29,7 @@ public class DealerController {
     private final DealerOnboardingService dealerOnboardingService;
     private final DealerRooftopService    dealerRooftopService;
     private final DealerProfileService    dealerProfileService;
+    private final DealerReserveService    dealerReserveService;
 
     @PostMapping
     public ResponseEntity<DealerDocument> onboard(
@@ -51,6 +55,14 @@ public class DealerController {
     ) {
         return ResponseEntity.status(HttpStatus.OK)
             .body(dealerProfileService.getOriginationProfile(dealerId, rooftopId));
+    }
+
+    @PostMapping("/{dealerId}/reserve")
+    public ResponseEntity<DealerReserveDetails> calculateReserve(
+        @PathVariable String dealerId,
+        @Valid @RequestBody DealerReserveCalculationRequest request
+    ) {
+        return ResponseEntity.ok(dealerReserveService.calculateReserve(dealerId, request));
     }
 
     @GetMapping("/{dealerId}")
