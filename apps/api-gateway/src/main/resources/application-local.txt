@@ -1,2 +1,2 @@
 jwt:
-  secret-key:
+  secret-key: <your-jwt-secret>

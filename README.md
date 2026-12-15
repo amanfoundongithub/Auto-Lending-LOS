@@ -1,7 +1,18 @@
 # Running the backend services
 
 Install Java 25 and make sure `JAVA_HOME` points to it (or `java` on `PATH`
-uses Java 25). Start the services from the repository root with:
+uses Java 25). Before starting, copy each service's
+`src/main/resources/application-local.txt` to `application-local.yml` in the
+same directory and supply the appropriate MongoDB, RabbitMQ, and JWT
+credentials. The `.txt` files are credential-free templates; the `.yml` files
+are ignored by Git. Collateral and credit currently need no local settings.
+Services use the `local` profile by default; select a different profile and
+supply its configuration for non-local environments.
+
+Local configuration under `src/main/resources` is included in built JARs, so
+do not publish or share JARs built with credentials in these files.
+
+Start the services from the repository root with:
 
 ```sh
 bash run-services.sh
@@ -10,8 +21,7 @@ bash run-services.sh
 The script builds and starts each app containing a Spring Boot entry point,
 and skips unfinished app scaffolds. Service logs share the terminal; press
 Ctrl+C to stop all services. If one exits, the script stops the others.
-The application, decision, and document services use RabbitMQ on
-`localhost:5672`; configure MongoDB for the application service as needed.
+Configure MongoDB and RabbitMQ in the local files for the services that use them.
 
 ## Test dealer markup and EPO clawback
 
