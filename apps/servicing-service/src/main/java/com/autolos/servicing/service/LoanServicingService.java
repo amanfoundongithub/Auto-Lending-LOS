@@ -1,6 +1,9 @@
 package com.autolos.servicing.service;
 
 import com.autolos.contracts.events.LoanFundedPayload;
+import com.autolos.contracts.events.CustomerExposureUpdatedPayload;
+import com.autolos.contracts.events.DomainEvent;
+import com.autolos.messaging.EventPublisher;
 import com.autolos.servicing.domain.LoanAccount;
 import com.autolos.servicing.repository.LoanAccountRepository;
 import java.math.BigDecimal;
@@ -8,22 +11,32 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class LoanServicingService {
+    private static final Logger log = LoggerFactory.getLogger(LoanServicingService.class);
     private static final BigDecimal TWELVE_HUNDRED = new BigDecimal("1200");
     private final LoanAccountRepository repository;
+    private final EventPublisher eventPublisher;
 
     public LoanServicingService(LoanAccountRepository repository) {
+        this(repository, null);
+    }
+
+    public LoanServicingService(LoanAccountRepository repository, EventPublisher eventPublisher) {
         this.repository = repository;
+        this.eventPublisher = eventPublisher;
     }
 
     public LoanAccount openAccount(LoanFundedPayload funded) {
-        return repository.findById(funded.loanId()).orElseGet(() -> {
+        LoanAccount account = repository.findById(funded.loanId()).orElseGet(() -> {
             if (funded.amountFinanced() == null || funded.amountFinanced().signum() <= 0
                     || funded.tenorMonths() <= 0 || funded.contractApr() == null
                     || funded.contractApr().signum() < 0) {
@@ -31,24 +44,26 @@ public class LoanServicingService {
             }
             Instant opened = funded.fundedAt() != null ? funded.fundedAt() : Instant.now();
             LocalDate fundedDate = opened.atZone(java.time.ZoneOffset.UTC).toLocalDate();
-            LoanAccount account = new LoanAccount();
-            account.setLoanId(funded.loanId());
-            account.setApplicationId(funded.applicationId());
-            account.setCustomerId(funded.customerId());
-            account.setDealerId(funded.dealerId());
-            account.setVin(funded.vin());
-            account.setOriginalPrincipal(funded.amountFinanced().setScale(2, RoundingMode.HALF_UP));
-            account.setPrincipalBalance(account.getOriginalPrincipal());
-            account.setApr(funded.contractApr());
-            account.setTermMonths(funded.tenorMonths());
-            account.setScheduledPayment(calculatePayment(account.getPrincipalBalance(), account.getApr(), account.getTermMonths()));
-            account.setNextDueDate(fundedDate.plusMonths(1));
-            account.setStatus("ACTIVE");
-            account.setOpenedAt(opened);
-            account.setUpdatedAt(Instant.now());
-            account.setPayments(new ArrayList<>());
-            return repository.save(account);
+            LoanAccount newAccount = new LoanAccount();
+            newAccount.setLoanId(funded.loanId());
+            newAccount.setApplicationId(funded.applicationId());
+            newAccount.setCustomerId(funded.customerId());
+            newAccount.setDealerId(funded.dealerId());
+            newAccount.setVin(funded.vin());
+            newAccount.setOriginalPrincipal(funded.amountFinanced().setScale(2, RoundingMode.HALF_UP));
+            newAccount.setPrincipalBalance(newAccount.getOriginalPrincipal());
+            newAccount.setApr(funded.contractApr());
+            newAccount.setTermMonths(funded.tenorMonths());
+            newAccount.setScheduledPayment(calculatePayment(newAccount.getPrincipalBalance(), newAccount.getApr(), newAccount.getTermMonths()));
+            newAccount.setNextDueDate(fundedDate.plusMonths(1));
+            newAccount.setStatus("ACTIVE");
+            newAccount.setOpenedAt(opened);
+            newAccount.setUpdatedAt(Instant.now());
+            newAccount.setPayments(new ArrayList<>());
+            return repository.save(newAccount);
         });
+        publishCustomerExposureSnapshot(account.getCustomerId());
+        return account;
     }
 
     public LoanAccount getAccount(String loanId) {
@@ -87,7 +102,31 @@ public class LoanServicingService {
             account.setNextDueDate((account.getNextDueDate() != null ? account.getNextDueDate() : effectiveDate).plusMonths(1));
         }
         account.setUpdatedAt(Instant.now());
-        return repository.save(account);
+        LoanAccount saved = repository.save(account);
+        publishCustomerExposureSnapshot(saved.getCustomerId());
+        return saved;
+    }
+
+    private void publishCustomerExposureSnapshot(String customerId) {
+        if (eventPublisher == null || customerId == null || customerId.isBlank()) return;
+
+        List<LoanAccount> activeAccounts = repository.findByCustomerIdAndStatus(customerId, "ACTIVE");
+        BigDecimal exposure = activeAccounts.stream()
+            .map(LoanAccount::getPrincipalBalance)
+            .filter(balance -> balance != null && balance.signum() > 0)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        CustomerExposureUpdatedPayload payload = new CustomerExposureUpdatedPayload(
+            customerId,
+            activeAccounts.stream().map(LoanAccount::getLoanId).toList(),
+            exposure,
+            Instant.now());
+
+        try {
+            eventPublisher.publish(DomainEvent.of("CUSTOMER_EXPOSURE_UPDATED", customerId, null, payload));
+        } catch (RuntimeException exception) {
+            // The servicing write has committed; a messaging outage must not cause a payment retry.
+            log.error("Could not publish exposure snapshot for customerId={}", customerId, exception);
+        }
     }
 
     private BigDecimal calculatePayment(BigDecimal principal, BigDecimal apr, int months) {
