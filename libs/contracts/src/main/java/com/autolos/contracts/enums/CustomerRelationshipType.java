@@ -6,5 +6,6 @@ public enum CustomerRelationshipType {
     CHILD,
     SIBLING,
     CO_SIGNER,
+    GUARANTOR,
     OTHER
 }
