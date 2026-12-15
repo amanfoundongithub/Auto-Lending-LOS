@@ -24,6 +24,8 @@ gateway:
       target-uri: "http://localhost:8085"
     - path-prefix: "/api/v1/servicing"
       target-uri: "http://localhost:8089"
+    - path-prefix: "/api/v1/customers"
+      target-uri: "http://localhost:8132"
 
 management:
   endpoints:
