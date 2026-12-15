@@ -23,7 +23,7 @@ public class CustomerResolveClient {
      * Draft applicants can be incomplete. Resolve once the fields required by the current
      * Customer Service resolve contract are present.
      */
-    public String resolveCustomerId(ApplicantRecord applicant) {
+    public String resolveCustomerId(String applicationId, ApplicantRecord applicant) {
         if (!hasText(applicant.firstName())
             || !hasText(applicant.lastName())
             || applicant.dateOfBirth() == null
@@ -50,7 +50,8 @@ public class CustomerResolveClient {
             monthlyIncome,
             zero(applicant.monthlyHousingExpense()),
             applicant.employment() == null ? null : applicant.employment().employerName(),
-            applicant.employment() == null ? null : applicant.employment().monthsOnJob()
+            applicant.employment() == null ? null : applicant.employment().monthsOnJob(),
+            applicationId
         );
 
         CustomerResolutionResponse response = customerClient.post()
