@@ -13,6 +13,8 @@ spring:
 services:
   dealer:
     url: http://localhost:8073
+  customer:
+    url: http://localhost:8132
 
 underwriting:
   max-ltv-percentage: 125.00
