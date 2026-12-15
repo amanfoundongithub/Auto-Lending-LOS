@@ -14,10 +14,12 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.annotation.Version;
 import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 
 @Document("customers")
+@CompoundIndex(name = "idx_customer_fuzzy_identity", def = "{'phoneNumber': 1, 'dateOfBirth': 1, 'normalizedLastName': 1}")
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -31,11 +33,14 @@ public class Customer {
     @Version
     private Long version;
 
-    @Indexed(unique = true)
+    @Indexed(unique = true, sparse = true)
     private String taxIdentifier;
 
     private String firstName;
     private String lastName;
+    @Indexed
+    private String normalizedLastName;
+    private String mergedIntoCustomerId;
 
     @Builder.Default
     private List<String> email = new ArrayList<>();
@@ -77,6 +82,7 @@ public class Customer {
 
         this.firstName=firstName;
         this.lastName=lastName;
+        this.normalizedLastName=lastName == null ? null : lastName.trim().toUpperCase(java.util.Locale.ROOT);
         this.dateOfBirth=dateOfBirth;
         this.taxIdentifier=taxIdentifier;
         this.updatedAt=Instant.now();
