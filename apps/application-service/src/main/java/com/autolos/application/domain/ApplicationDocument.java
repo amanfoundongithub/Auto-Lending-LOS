@@ -237,6 +237,24 @@ public class ApplicationDocument {
         }
     }
 
+    public boolean replaceCustomerReference(String oldCustomerId, String survivingCustomerId) {
+        boolean changed = false;
+        if (primaryApplicant != null && oldCustomerId.equals(primaryApplicant.getCustomerId())) {
+            primaryApplicant.setCustomerId(survivingCustomerId);
+            changed = true;
+        }
+        if (coApplicants != null) {
+            for (ApplicantDetails coApplicant : coApplicants) {
+                if (coApplicant != null && oldCustomerId.equals(coApplicant.getCustomerId())) {
+                    coApplicant.setCustomerId(survivingCustomerId);
+                    changed = true;
+                }
+            }
+        }
+        if (changed) updatedAt = Instant.now();
+        return changed;
+    }
+
     public void addDealerDetails(DealerRecord dealerRecord) {
         this.dealerDetails = DealerDetails.builder()
             .dealerId(dealerRecord.dealerId())
