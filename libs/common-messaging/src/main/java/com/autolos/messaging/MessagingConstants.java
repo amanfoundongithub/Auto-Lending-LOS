@@ -19,6 +19,10 @@ public final class MessagingConstants {
     public static final String ROUTING_KEY_ADVERSE_ACTION_GENERATED = "autolos.event.adverse_action_generated";
     public static final String ROUTING_KEY_CUSTOMER_IDENTITY_VERIFICATION = "autolos.event.customer_identity_verification";
     public static final String ROUTING_KEY_CUSTOMER_IDENTITY_VERIFICATION_COMPLETED = "autolos.event.customer_identity_verification_completed";
+    public static final String ROUTING_KEY_FUNDING_TITLE_SLA_BREACHED = "autolos.event.funding.title.sla.breached";
+    public static final String ROUTING_KEY_FUNDING_RECOURSE_CLAWBACK_TRIGGERED = "autolos.event.funding.recourse.clawback.triggered";
+    public static final String ROUTING_KEY_DEALER_GOVERNANCE_UPDATED = "autolos.event.dealer.governance.updated";
+    public static final String ROUTING_KEY_DEALER_AUTO_SUSPENDED = "autolos.event.dealer.auto.suspended";
 
     // Dedicated service queues
     public static final String QUEUE_DECISION_APPLICATION_SUBMITTED = "autolos.decision.application-submitted";
@@ -33,5 +37,7 @@ public final class MessagingConstants {
     public static final String QUEUE_APPLICATION_ADVERSE_ACTION_GENERATED = "autolos.application.adverse-action-generated";
     public static final String QUEUE_CUSTOMER_IDENTITY_VERIFICATION = "autolos.customer.customer_identity_verification";
     public static final String QUEUE_CUSTOMER_IDENTITY_VERIFICATION_COMPLETED = "autolos.customer.customer_identity_verification_completed";
+    public static final String QUEUE_DEALER_TITLE_SLA_BREACHED = "autolos.dealer.title-sla-breached";
+    public static final String QUEUE_DEALER_RECOURSE_CLAWBACK_TRIGGERED = "autolos.dealer.recourse-clawback-triggered";
 
 }
