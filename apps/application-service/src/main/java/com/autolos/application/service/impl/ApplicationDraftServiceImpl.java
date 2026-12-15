@@ -9,6 +9,7 @@ import com.autolos.application.models.NewApplicationRequest;
 import com.autolos.application.models.UpdateApplicationRequest;
 import com.autolos.application.repository.ApplicationRepository;
 import com.autolos.application.service.ApplicationDraftService;
+import com.autolos.application.service.DealerOriginationProfileClient;
 import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.new_deal.ApplicantRecord;
 import com.autolos.contracts.new_deal.DealRecord;
@@ -32,6 +33,7 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
     private final ApplicationRepository repository;
     private final ApplicationMapper mapper;
     private final DeskingCalculator     deskingCalculator;
+    private final DealerOriginationProfileClient dealerProfileClient;
 
     @Override
     public ApplicationResponse init(NewApplicationRequest request, String idempotencyKey) {
@@ -70,6 +72,7 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
         // 3. Add dealer records if present
         if(request.dealer() != null) {
             newApplication.addDealerDetails(request.dealer());
+            refreshDealerProfile(newApplication, request.dealer().dealerId(), request.dealer().branchCode());
         }
 
         // 4. Add vehicle records if present
@@ -119,6 +122,7 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
         }
         if (request.dealer() != null) {
             application.updateDealerDetails(request.dealer());
+            refreshDealerProfile(application, request.dealer().dealerId(), request.dealer().branchCode());
         }
         if (request.vehicle() != null) {
             application.updateVehicleDetails(request.vehicle());
@@ -153,6 +157,20 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
             document.getExpiresAt(),
             null, null, null, null,
             document.getCreatedAt());
+    }
+
+    private void refreshDealerProfile(ApplicationDocument application, String dealerId, String rooftopId) {
+        var profile = dealerProfileClient.getProfile(dealerId, rooftopId);
+        if (profile == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                "Dealer service returned an empty origination profile");
+        }
+
+        var dealerDetails = application.getDealerDetails();
+        dealerDetails.setDealerTierAtSubmission(profile.dealerTier() == null ? null : profile.dealerTier().name());
+        dealerDetails.setMaxMarkupBpsAtSubmission((float) profile.maxMarkupBpsStandard());
+        dealerDetails.setReserveSplitPercentAtSubmission(profile.reserveSplitPercent() == null
+            ? 0f : profile.reserveSplitPercent().floatValue());
     }
 
     private String generateUniqueApplicationId() {
