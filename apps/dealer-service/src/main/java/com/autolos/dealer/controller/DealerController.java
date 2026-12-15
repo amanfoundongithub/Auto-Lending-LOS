@@ -1,6 +1,7 @@
 package com.autolos.dealer.controller;
 
 import com.autolos.contracts.dto.DealerProfileDto;
+import com.autolos.contracts.dto.DealerOriginationProfileDto;
 import com.autolos.dealer.domain.DealerDocument;
 import com.autolos.dealer.models.AddRooftopRequest;
 import com.autolos.dealer.models.OnboardDealerRequest;
@@ -44,7 +45,7 @@ public class DealerController {
     }
 
     @GetMapping("/profile")
-    public ResponseEntity<DealerDocument> getOriginationProfile(
+    public ResponseEntity<DealerOriginationProfileDto> getOriginationProfile(
         @RequestParam(name = "dealerId", required = true) String dealerId,
         @RequestParam(name = "rooftopId", required = true) String rooftopId
     ) {
