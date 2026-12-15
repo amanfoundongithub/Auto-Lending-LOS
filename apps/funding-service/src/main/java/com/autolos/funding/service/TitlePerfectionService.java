@@ -4,9 +4,12 @@ import com.autolos.contracts.dto.DmvEltNotificationDto;
 import com.autolos.contracts.dto.TitleDefectCureRequest;
 import com.autolos.contracts.dto.TitleSlaSweepReport;
 import com.autolos.contracts.enums.TitlePerfectionStatus;
+import com.autolos.contracts.events.DomainEvent;
+import com.autolos.contracts.events.TitleSlaBreachedPayload;
 import com.autolos.funding.domain.VehicleTitleRecord;
 import com.autolos.funding.domain.VehicleTitleRecord.DefectEventLog;
 import com.autolos.funding.repository.VehicleTitleRepository;
+import com.autolos.messaging.EventPublisher;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -22,9 +25,11 @@ public class TitlePerfectionService {
     private static final Logger log = LoggerFactory.getLogger(TitlePerfectionService.class);
 
     private final VehicleTitleRepository repository;
+    private final EventPublisher eventPublisher;
 
-    public TitlePerfectionService(VehicleTitleRepository repository) {
+    public TitlePerfectionService(VehicleTitleRepository repository, EventPublisher eventPublisher) {
         this.repository = repository;
+        this.eventPublisher = eventPublisher;
     }
 
     public VehicleTitleRecord registerFundedLoanTitle(
@@ -146,6 +151,13 @@ public class TitlePerfectionService {
             title.setStatus(TitlePerfectionStatus.OVERDUE);
             title.setUpdatedAt(Instant.now());
             repository.save(title);
+            Instant breachedAt = Instant.now();
+            eventPublisher.publish(DomainEvent.of(
+                    "funding.title.sla.breached",
+                    title.getDealerId(),
+                    null,
+                    new TitleSlaBreachedPayload(title.getLoanId(), title.getDealerId(), title.getVin(), breachedAt)
+            ));
             overdueList.add(title.getLoanId());
             log.warn("[TITLE SLA BREACH - OVERDUE] LoanId='{}', DealerId='{}', Deadline was '{}'",
                     title.getLoanId(), title.getDealerId(), title.getPerfectionDeadline());
