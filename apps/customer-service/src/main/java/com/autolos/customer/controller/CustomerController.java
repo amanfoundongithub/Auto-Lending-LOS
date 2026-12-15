@@ -1,6 +1,7 @@
 package com.autolos.customer.controller;
 
 import com.autolos.contracts.dto.ApplicantDto;
+import com.autolos.contracts.dto.LinkRelationshipsRequest;
 import com.autolos.customer.domain.Customer;
 import com.autolos.customer.model.CustomerRequest;
 import com.autolos.customer.service.CustomerService;
@@ -25,6 +26,14 @@ public class CustomerController {
     ) {
         Customer resolvedCustomer = service.resolveOrGet(request);
         return ResponseEntity.ok(resolvedCustomer);
+    }
+
+    @PostMapping("/relationships/link")
+    public ResponseEntity<Void> linkRelationships(
+        @Valid @RequestBody LinkRelationshipsRequest request
+    ) {
+        service.linkHouseholdRelationships(request);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping
