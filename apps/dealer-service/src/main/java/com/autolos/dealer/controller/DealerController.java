@@ -1,6 +1,5 @@
 package com.autolos.dealer.controller;
 
-import com.autolos.contracts.dto.DealerProfileDto;
 import com.autolos.contracts.dto.DealerOriginationProfileDto;
 import com.autolos.contracts.dto.DealerReserveCalculationRequest;
 import com.autolos.contracts.dto.DealerReserveDetails;
@@ -9,8 +8,6 @@ import com.autolos.dealer.models.AddRooftopRequest;
 import com.autolos.dealer.models.OnboardDealerRequest;
 import com.autolos.dealer.service.DealerOnboardingService;
 import com.autolos.dealer.service.DealerProfileService;
-import com.autolos.dealer.service.DealerProgramRegistry;
-import java.util.List;
 
 import com.autolos.dealer.service.DealerRooftopService;
 import com.autolos.dealer.service.DealerReserveService;
@@ -25,7 +22,6 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/dealers")
 public class DealerController {
 
-    private final DealerProgramRegistry registry;
     private final DealerOnboardingService dealerOnboardingService;
     private final DealerRooftopService    dealerRooftopService;
     private final DealerProfileService    dealerProfileService;
@@ -65,23 +61,4 @@ public class DealerController {
         return ResponseEntity.ok(dealerReserveService.calculateReserve(dealerId, request));
     }
 
-    @GetMapping("/{dealerId}")
-    public DealerProfileDto getDealer(@PathVariable String dealerId) {
-        return registry.getProfile(dealerId);
-    }
-
-    @GetMapping
-    public List<DealerProfileDto> getDealers() {
-        return registry.getProfiles();
-    }
-
-    @PutMapping("/{dealerId}")
-    public DealerProfileDto registerDealer(@PathVariable String dealerId, @RequestBody DealerProfileDto profile) {
-        if (!dealerId.equals(profile.dealerId())) {
-            throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.BAD_REQUEST, "Path dealerId must match profile dealerId");
-        }
-        registry.register(profile);
-        return profile;
-    }
 }
