@@ -3,11 +3,13 @@ package com.autolos.funding.service;
 import com.autolos.contracts.events.DomainEvent;
 import com.autolos.contracts.events.FundingRequestedPayload;
 import com.autolos.contracts.events.LoanFundedPayload;
+import com.autolos.contracts.dto.DealerSettlementInstructionsDto;
 import com.autolos.funding.domain.FundedLoanDocument;
 import com.autolos.funding.repository.FundedLoanRepository;
 import com.autolos.logging.CorrelationIdFilter;
 import com.autolos.messaging.EventPublisher;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -26,10 +28,15 @@ public class DisbursementService {
 
     private final EventPublisher eventPublisher;
     private final FundedLoanRepository fundedLoanRepository;
+    private final DealerSettlementInstructionsClient settlementInstructionsClient;
 
-    public DisbursementService(EventPublisher eventPublisher, FundedLoanRepository fundedLoanRepository) {
+    public DisbursementService(
+            EventPublisher eventPublisher,
+            FundedLoanRepository fundedLoanRepository,
+            DealerSettlementInstructionsClient settlementInstructionsClient) {
         this.eventPublisher = eventPublisher;
         this.fundedLoanRepository = fundedLoanRepository;
+        this.settlementInstructionsClient = settlementInstructionsClient;
     }
 
     public void processDisbursement(FundingRequestedPayload payload) {
@@ -41,6 +48,8 @@ public class DisbursementService {
         log.info("[FUNDING PROCESS START] AppId='{}', LoanId='{}', TotalFinanced='${}'",
                 payload.applicationId(), loanId, payload.amountFinanced());
 
+        DealerSettlementInstructionsDto settlement = settlementInstructionsClient.getInstructions(payload.dealerId());
+
         List<LoanFundedPayload.DisbursementSplit> splits = new ArrayList<>();
 
         // 1. Dealer Wholesale Vehicle Proceeds (Inventory Cost Payout)
@@ -48,28 +57,63 @@ public class DisbursementService {
                 ? payload.requestedLoanAmount()
                 : payload.amountFinanced();
 
-        splits.add(new LoanFundedPayload.DisbursementSplit(
-                "DEALER_VEHICLE_PROCEEDS",
-                payload.dealerId(),
-                vehicleProceeds,
-                "ACH-DLR-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase()
-        ));
+        BigDecimal holdbackPercent = settlement.holdbackReservePercent() == null
+                ? BigDecimal.ZERO
+                : settlement.holdbackReservePercent().max(BigDecimal.ZERO).min(BigDecimal.valueOf(100));
+        BigDecimal holdbackAmount = vehicleProceeds.multiply(holdbackPercent)
+                .movePointLeft(2)
+                .setScale(2, RoundingMode.HALF_UP);
+        BigDecimal dealerVehiclePayout = vehicleProceeds.subtract(holdbackAmount).max(BigDecimal.ZERO);
+
+        if (dealerVehiclePayout.compareTo(BigDecimal.ZERO) > 0) {
+            splits.add(new LoanFundedPayload.DisbursementSplit(
+                    "DEALER_VEHICLE_PROCEEDS",
+                    settlement.accountVaultToken(),
+                    dealerVehiclePayout,
+                    "ACH-DLR-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase()
+            ));
+        }
+        if (holdbackAmount.compareTo(BigDecimal.ZERO) > 0) {
+            splits.add(new LoanFundedPayload.DisbursementSplit(
+                    "DEALER_HOLDBACK_ESCROW",
+                    payload.dealerId(),
+                    holdbackAmount,
+                    "HOLD-DLR-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase()
+            ));
+        }
 
         // 2. Dealer Finance Reserve Bonus (F&I Interest Rate Markup Participation)
         if (payload.dealerReserveAmount() != null && payload.dealerReserveAmount().compareTo(BigDecimal.ZERO) > 0) {
-            String reserveRef = "ACH-RSV-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
-            splits.add(new LoanFundedPayload.DisbursementSplit(
-                    "DEALER_FINANCE_RESERVE",
-                    payload.dealerId(),
-                    payload.dealerReserveAmount(),
-                    reserveRef
-            ));
+            BigDecimal clawbackBalance = settlement.epoClawbackBalance() == null
+                    ? BigDecimal.ZERO : settlement.epoClawbackBalance().max(BigDecimal.ZERO);
+            BigDecimal clawbackDeduction = payload.dealerReserveAmount().min(clawbackBalance);
+            BigDecimal dealerReservePayout = payload.dealerReserveAmount().subtract(clawbackDeduction);
+
+            if (dealerReservePayout.compareTo(BigDecimal.ZERO) > 0) {
+                String reserveRef = "ACH-RSV-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+                splits.add(new LoanFundedPayload.DisbursementSplit(
+                        "DEALER_FINANCE_RESERVE",
+                        settlement.accountVaultToken(),
+                        dealerReservePayout,
+                        reserveRef
+                ));
+            }
+            if (clawbackDeduction.compareTo(BigDecimal.ZERO) > 0) {
+                splits.add(new LoanFundedPayload.DisbursementSplit(
+                        "DEALER_EPO_CLAWBACK",
+                        payload.dealerId(),
+                        clawbackDeduction,
+                        "CLAWBACK-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase()
+                ));
+            }
 
             int recourseDays = payload.reserveRecourseDays() != null ? payload.reserveRecourseDays() : 90;
             Instant recourseExpiry = Instant.now().plus(recourseDays, ChronoUnit.DAYS);
 
-            log.info("[DEALER RESERVE DISBURSEMENT] Dealer='{}', ReserveAmount='${}', RecourseDays={}, RecourseExpires='{}', Ref='{}'",
-                    payload.dealerId(), payload.dealerReserveAmount(), recourseDays, recourseExpiry, reserveRef);
+            log.info("[DEALER RESERVE DISBURSEMENT] Dealer='{}', GrossReserve='${}', NetPayout='${}', "
+                            + "ClawbackDeduction='${}', RecourseDays={}, RecourseExpires='{}'",
+                    payload.dealerId(), payload.dealerReserveAmount(), dealerReservePayout, clawbackDeduction,
+                    recourseDays, recourseExpiry);
         }
 
         // 3. Direct Prior Lienholder Settlement (Satisfies existing vehicle lien to clear title)

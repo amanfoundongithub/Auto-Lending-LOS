@@ -3,6 +3,7 @@ package com.autolos.dealer.controller;
 import com.autolos.contracts.dto.DealerOriginationProfileDto;
 import com.autolos.contracts.dto.DealerReserveCalculationRequest;
 import com.autolos.contracts.dto.DealerReserveDetails;
+import com.autolos.contracts.dto.DealerSettlementInstructionsDto;
 import com.autolos.dealer.domain.DealerDocument;
 import com.autolos.dealer.models.AddRooftopRequest;
 import com.autolos.dealer.models.OnboardDealerRequest;
@@ -11,6 +12,7 @@ import com.autolos.dealer.service.DealerProfileService;
 
 import com.autolos.dealer.service.DealerRooftopService;
 import com.autolos.dealer.service.DealerReserveService;
+import com.autolos.dealer.service.DealerSettlementService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -26,6 +28,7 @@ public class DealerController {
     private final DealerRooftopService    dealerRooftopService;
     private final DealerProfileService    dealerProfileService;
     private final DealerReserveService    dealerReserveService;
+    private final DealerSettlementService dealerSettlementService;
 
     @PostMapping
     public ResponseEntity<DealerDocument> onboard(
@@ -59,6 +62,13 @@ public class DealerController {
         @Valid @RequestBody DealerReserveCalculationRequest request
     ) {
         return ResponseEntity.ok(dealerReserveService.calculateReserve(dealerId, request));
+    }
+
+    @GetMapping("/{dealerId}/settlement-instructions")
+    public ResponseEntity<DealerSettlementInstructionsDto> getSettlementInstructions(
+        @PathVariable String dealerId
+    ) {
+        return ResponseEntity.ok(dealerSettlementService.getSettlementInstructions(dealerId));
     }
 
 }
