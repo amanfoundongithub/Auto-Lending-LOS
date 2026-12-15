@@ -5,13 +5,17 @@ import com.autolos.contracts.dto.CustomerExposureResponse;
 import com.autolos.contracts.dto.LinkRelationshipsRequest;
 import com.autolos.contracts.enums.CustomerRelationshipType;
 import com.autolos.contracts.events.CustomerExposureUpdatedPayload;
+import com.autolos.contracts.events.CustomerMergedPayload;
+import com.autolos.contracts.events.DomainEvent;
 import com.autolos.customer.domain.Customer;
 import com.autolos.customer.domain.CustomerStatus;
 import com.autolos.customer.domain.Relationship;
 import com.autolos.customer.mapper.CustomerMapper;
 import com.autolos.customer.model.CustomerRequest;
+import com.autolos.customer.model.MergeCustomersRequest;
 import com.autolos.customer.repository.CustomerRepository;
 import com.autolos.customer.service.CustomerService;
+import com.autolos.messaging.EventPublisher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
@@ -31,6 +35,7 @@ public class CustomerServiceImpl implements CustomerService {
 
     private final CustomerRepository customerRepository;
     private final CustomerMapper customerMapper;
+    private final EventPublisher eventPublisher;
 
     @Override
     public Customer resolveOrGet(ApplicantDto applicantDetails) {
@@ -86,6 +91,7 @@ public class CustomerServiceImpl implements CustomerService {
                 );
                 Customer newCustomer = customerMapper.toCustomer(request);
                 newCustomer.initialize();
+                recordApplication(newCustomer, applicantDetails.applicationId());
                 try {
                     return customerRepository.save(newCustomer);
                 } catch (DuplicateKeyException duplicateTaxIdentifier) {
@@ -94,6 +100,7 @@ public class CustomerServiceImpl implements CustomerService {
                         .orElseThrow(() -> duplicateTaxIdentifier);
                     ensureResolvable(concurrentlyCreated);
                     updateContactInfo(concurrentlyCreated, applicantDetails, mobileNumber);
+                    recordApplication(concurrentlyCreated, applicantDetails.applicationId());
                     return customerRepository.save(concurrentlyCreated);
                 }
             }
@@ -110,6 +117,7 @@ public class CustomerServiceImpl implements CustomerService {
         }
 
         updateContactInfo(customer, applicantDetails, mobileNumber);
+        recordApplication(customer, applicantDetails.applicationId());
         return customerRepository.save(customer);
     }
 
@@ -242,6 +250,196 @@ public class CustomerServiceImpl implements CustomerService {
         customerRepository.save(customer);
     }
 
+    @Override
+    public Customer mergeCustomers(MergeCustomersRequest request) {
+        if (request == null || !hasText(request.survivingCustomerId())
+            || !hasText(request.duplicateCustomerId()) || !hasText(request.auditReason())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Survivor ID, duplicate ID, and audit reason are required");
+        }
+        String survivorId = request.survivingCustomerId().trim();
+        String duplicateId = request.duplicateCustomerId().trim();
+        if (survivorId.equals(duplicateId)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Cannot merge a customer profile into itself");
+        }
+
+        Customer survivor = customerRepository.findById(survivorId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                "Surviving customer not found"));
+        Customer duplicate = customerRepository.findById(duplicateId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                "Duplicate customer not found"));
+
+        if (survivor.getStatus() == CustomerStatus.MERGED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "The surviving profile is already merged; select its current survivor");
+        }
+        if (duplicate.getStatus() == CustomerStatus.MERGED) {
+            if (!survivorId.equals(duplicate.getMergedIntoCustomerId())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Duplicate customer is already merged into another profile");
+            }
+            String recordedReason = hasText(duplicate.getMergeAuditReason())
+                ? duplicate.getMergeAuditReason() : request.auditReason().trim();
+            repairRelationshipReferences(duplicateId, survivorId);
+            publishCustomerMerged(survivor, duplicate, recordedReason,
+                duplicate.getMergedAt() == null ? Instant.now() : duplicate.getMergedAt());
+            return survivor;
+        }
+
+        String survivorTax = normalizeTaxIdentifier(survivor.getTaxIdentifier());
+        String duplicateTax = normalizeTaxIdentifier(duplicate.getTaxIdentifier());
+        if (survivorTax != null && duplicateTax != null && !survivorTax.equals(duplicateTax)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Profiles have different tax identifiers; they cannot be merged automatically");
+        }
+
+        Instant mergedAt = Instant.now();
+        mergeCustomerData(survivor, duplicate);
+        if (survivorTax == null && duplicateTax != null) {
+            survivor.setTaxIdentifier(duplicate.getTaxIdentifier());
+        }
+
+        String duplicateOriginalTax = duplicate.getTaxIdentifier();
+        CustomerStatus duplicateOriginalStatus = duplicate.getStatus();
+        String duplicateOriginalTarget = duplicate.getMergedIntoCustomerId();
+        Instant duplicateOriginalMergedAt = duplicate.getMergedAt();
+        String duplicateOriginalReason = duplicate.getMergeAuditReason();
+        Set<String> duplicateOriginalLoanIds = duplicate.getActiveLoanIds() == null
+            ? new HashSet<>() : new HashSet<>(duplicate.getActiveLoanIds());
+        BigDecimal duplicateOriginalExposure = duplicate.getTotalActiveExposure();
+        Instant duplicateOriginalExposureUpdatedAt = duplicate.getExposureUpdatedAt();
+        Instant duplicateOriginalUpdatedAt = duplicate.getUpdatedAt();
+
+        duplicate.setTaxIdentifier(null);
+        duplicate.setStatus(CustomerStatus.MERGED);
+        duplicate.setMergedIntoCustomerId(survivorId);
+        duplicate.setMergedAt(mergedAt);
+        duplicate.setMergeAuditReason(request.auditReason().trim());
+        duplicate.setActiveLoanIds(new HashSet<>());
+        duplicate.setTotalActiveExposure(BigDecimal.ZERO);
+        duplicate.setExposureUpdatedAt(mergedAt);
+        duplicate.setUpdatedAt(mergedAt);
+        survivor.setUpdatedAt(mergedAt);
+
+        customerRepository.save(duplicate);
+        try {
+            customerRepository.save(survivor);
+        } catch (RuntimeException saveFailure) {
+            duplicate.setTaxIdentifier(duplicateOriginalTax);
+            duplicate.setStatus(duplicateOriginalStatus);
+            duplicate.setMergedIntoCustomerId(duplicateOriginalTarget);
+            duplicate.setMergedAt(duplicateOriginalMergedAt);
+            duplicate.setMergeAuditReason(duplicateOriginalReason);
+            duplicate.setActiveLoanIds(duplicateOriginalLoanIds);
+            duplicate.setTotalActiveExposure(duplicateOriginalExposure);
+            duplicate.setExposureUpdatedAt(duplicateOriginalExposureUpdatedAt);
+            duplicate.setUpdatedAt(duplicateOriginalUpdatedAt);
+            duplicateRepositoryRestore(duplicate, saveFailure);
+            throw saveFailure;
+        }
+
+        repairRelationshipReferences(duplicateId, survivorId);
+        publishCustomerMerged(survivor, duplicate, request.auditReason().trim(), mergedAt);
+        return survivor;
+    }
+
+    private void repairRelationshipReferences(String duplicateId, String survivorId) {
+        for (Customer customer : customerRepository.findByRelationshipToCustomerId(duplicateId)) {
+            if (customer.getId().equals(duplicateId) || customer.getId().equals(survivorId)
+                || customer.getRelationships() == null) {
+                continue;
+            }
+            List<Relationship> duplicateEdges = customer.getRelationships().stream()
+                .filter(Objects::nonNull)
+                .filter(edge -> duplicateId.equals(edge.getRelatedToCustomerId()))
+                .toList();
+            for (Relationship edge : duplicateEdges) {
+                customer.upsertRelationship(new Relationship(
+                    survivorId, edge.getRelationshipType(), edge.getApplicationId(),
+                    edge.isActive(), edge.getLinkedAt()));
+            }
+            if (!duplicateEdges.isEmpty()) {
+                customer.setUpdatedAt(Instant.now());
+                customerRepository.save(customer);
+            }
+        }
+    }
+
+    private void mergeCustomerData(Customer survivor, Customer duplicate) {
+        if (!hasText(survivor.getFirstName())) survivor.setFirstName(duplicate.getFirstName());
+        if (!hasText(survivor.getLastName())) survivor.setLastName(duplicate.getLastName());
+        if (!hasText(survivor.getNormalizedLastName())) {
+            survivor.setNormalizedLastName(duplicate.getNormalizedLastName() != null
+                ? duplicate.getNormalizedLastName() : normalizeName(duplicate.getLastName()));
+        }
+        if (!hasText(survivor.getDateOfBirth())) survivor.setDateOfBirth(duplicate.getDateOfBirth());
+        if (survivor.getEmail() == null) survivor.setEmail(new ArrayList<>());
+        if (duplicate.getEmail() != null) {
+            duplicate.getEmail().stream().filter(Objects::nonNull)
+                .filter(email -> survivor.getEmail().stream().noneMatch(email::equalsIgnoreCase))
+                .forEach(survivor.getEmail()::add);
+        }
+        if (survivor.getPhoneNumber() == null) survivor.setPhoneNumber(new ArrayList<>());
+        if (duplicate.getPhoneNumber() != null) {
+            duplicate.getPhoneNumber().stream().filter(Objects::nonNull)
+                .filter(phone -> !survivor.getPhoneNumber().contains(phone))
+                .forEach(survivor.getPhoneNumber()::add);
+        }
+
+        if (survivor.getAddress() == null) survivor.setAddress(new ArrayList<>());
+        if (duplicate.getAddress() != null) {
+            duplicate.getAddress().stream().filter(Objects::nonNull)
+                .filter(address -> !survivor.getAddress().contains(address))
+                .forEach(survivor.getAddress()::add);
+        }
+        if (survivor.getPreviousAddresses() == null) survivor.setPreviousAddresses(new ArrayList<>());
+        if (duplicate.getPreviousAddresses() != null) {
+            duplicate.getPreviousAddresses().stream().filter(Objects::nonNull)
+                .filter(address -> !survivor.getPreviousAddresses().contains(address))
+                .forEach(survivor.getPreviousAddresses()::add);
+        }
+        if (survivor.getVerificationDetails() == null) survivor.setVerificationDetails(new ArrayList<>());
+        if (duplicate.getVerificationDetails() != null) {
+            survivor.getVerificationDetails().addAll(duplicate.getVerificationDetails());
+        }
+        if (survivor.getRelationships() == null) survivor.setRelationships(new ArrayList<>());
+        survivor.mergeRelationshipsFrom(duplicate.getRelationships(), duplicate.getId());
+
+        if (survivor.getApplicationIds() == null) survivor.setApplicationIds(new HashSet<>());
+        if (duplicate.getApplicationIds() != null) survivor.getApplicationIds().addAll(duplicate.getApplicationIds());
+        if (survivor.getActiveLoanIds() == null) survivor.setActiveLoanIds(new HashSet<>());
+        if (duplicate.getActiveLoanIds() != null) survivor.getActiveLoanIds().addAll(duplicate.getActiveLoanIds());
+        survivor.setTotalActiveExposure(nonNegativeOrZero(survivor.getTotalActiveExposure())
+            .add(nonNegativeOrZero(duplicate.getTotalActiveExposure())));
+        if (!survivor.isIdentityVerified() && duplicate.isIdentityVerified()) {
+            survivor.setIdentityVerified(true);
+            survivor.setIdentityVerificationStatus("VERIFIED");
+        }
+        if (duplicate.getStatus() == CustomerStatus.FLAGGED_SANCTIONS
+            || "CONFIRMED_HIT".equalsIgnoreCase(duplicate.getOfacSanctionsStatus())) {
+            survivor.setStatus(CustomerStatus.FLAGGED_SANCTIONS);
+            survivor.setOfacSanctionsStatus("CONFIRMED_HIT");
+        }
+    }
+
+    private void publishCustomerMerged(Customer survivor, Customer duplicate, String auditReason, Instant mergedAt) {
+        CustomerMergedPayload payload = new CustomerMergedPayload(
+            survivor.getId(), duplicate.getId(), auditReason,
+            survivor.getApplicationIds() == null ? List.of() : new ArrayList<>(survivor.getApplicationIds()),
+            mergedAt);
+        eventPublisher.publish(DomainEvent.of("CUSTOMER_MERGED", duplicate.getId(), null, payload));
+    }
+
+    private void duplicateRepositoryRestore(Customer duplicate, RuntimeException originalFailure) {
+        try {
+            customerRepository.save(duplicate);
+        } catch (RuntimeException restoreFailure) {
+            originalFailure.addSuppressed(restoreFailure);
+        }
+    }
+
     private boolean isActiveHouseholdEdge(Relationship relationship) {
         boolean active = relationship.isActive() || relationship.getApplicationId() == null;
         CustomerRelationshipType type = relationship.getRelationshipType();
@@ -289,6 +487,12 @@ public class CustomerServiceImpl implements CustomerService {
             customer.setNormalizedLastName(normalizeName(customer.getLastName()));
         }
         if (!hasText(customer.getDateOfBirth())) customer.setDateOfBirth(applicantDetails.dateOfBirth().toString());
+    }
+
+    private void recordApplication(Customer customer, String applicationId) {
+        if (!hasText(applicationId)) return;
+        if (customer.getApplicationIds() == null) customer.setApplicationIds(new HashSet<>());
+        customer.getApplicationIds().add(applicationId.trim());
     }
 
     private void ensureResolvable(Customer customer) {
