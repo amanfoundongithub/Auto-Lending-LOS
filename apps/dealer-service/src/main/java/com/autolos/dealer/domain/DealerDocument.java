@@ -55,4 +55,8 @@ public class DealerDocument {
     @LastModifiedDate
     private Instant updatedAt;
 
+    public void addRooftopBranch(RooftopBranch branch) {
+        this.rooftops.add(branch);
+    }
+
 }
