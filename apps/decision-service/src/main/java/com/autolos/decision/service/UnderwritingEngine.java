@@ -6,6 +6,7 @@ import com.autolos.contracts.credit.CreditBureauPullRequest;
 import com.autolos.contracts.credit.CreditBureauReportResponse;
 import com.autolos.contracts.dto.ApplicantDto;
 import com.autolos.contracts.dto.ComplianceCheckResult;
+import com.autolos.contracts.dto.CustomerExposureResponse;
 import com.autolos.contracts.dto.CounterOfferDetails;
 import com.autolos.contracts.dto.DealerReserveCalculationRequest;
 import com.autolos.contracts.dto.DealerReserveDetails;
@@ -40,15 +41,18 @@ public class UnderwritingEngine {
     private final RestClient creditClient;
     private final ComplianceScreeningEngine complianceEngine;
     private final RestClient dealerClient;
+    private final RestClient customerClient;
 
     public UnderwritingEngine(
             @Qualifier("collateralClient") RestClient collateralClient,
             @Qualifier("creditClient") RestClient creditClient,
             @Qualifier("dealerClient") RestClient dealerClient,
+            @Qualifier("customerClient") RestClient customerClient,
             ComplianceScreeningEngine complianceEngine) {
         this.collateralClient = collateralClient;
         this.creditClient = creditClient;
         this.dealerClient = dealerClient;
+        this.customerClient = customerClient;
         this.complianceEngine = complianceEngine;
     }
 
@@ -59,10 +63,14 @@ public class UnderwritingEngine {
         List<ApplicantDto> coApplicants = app.coApplicants() == null ? new ArrayList<>() : new ArrayList<>(app.coApplicants());
         if (coApplicants.isEmpty() && app.coApplicant() != null) coApplicants.add(app.coApplicant());
         DealStructureDto dealStructure = selectedDealStructure(app);
+        CustomerExposureResponse customerExposure = getCustomerExposure(app);
 
         // 0. Federal Compliance & Red Flags Pre-Screen
         ComplianceCheckResult compliance = complianceEngine.screen(
             app.primaryApplicant(), coApplicants, app.primaryApplicantDetails(), app.coApplicantDetails());
+        if (hasSanctionsFlag(customerExposure)) {
+            compliance = includeHouseholdSanctions(compliance, customerExposure);
+        }
         if (!compliance.passed()) {
             adverseReasons.addAll(compliance.complianceDisqualifications());
 
@@ -87,7 +95,9 @@ public class UnderwritingEngine {
                     compliance,
                 Instant.now(),
                 app.selectedDealScenarioId(),
-                List.of()
+                List.of(),
+                householdExposure(customerExposure),
+                kycStatus(customerExposure)
             );
         }
 
@@ -384,7 +394,9 @@ public class UnderwritingEngine {
                 compliance,
                 Instant.now(),
                 app.selectedDealScenarioId(),
-                coApplicantCreditScores
+                coApplicantCreditScores,
+                householdExposure(customerExposure),
+                kycStatus(customerExposure)
         );
     }
 
@@ -420,7 +432,9 @@ public class UnderwritingEngine {
                     currentSnapshot.complianceCheckResult(),
                     Instant.now(),
                     currentSnapshot.evaluatedScenarioId(),
-                    currentSnapshot.coApplicantCreditScores()
+                    currentSnapshot.coApplicantCreditScores(),
+                    currentSnapshot.householdExposureAtDecision(),
+                    currentSnapshot.kycVerificationStatus()
             );
         }
 
@@ -472,8 +486,63 @@ public class UnderwritingEngine {
                 currentSnapshot.complianceCheckResult(),
                 Instant.now(),
                 currentSnapshot.evaluatedScenarioId(),
-                currentSnapshot.coApplicantCreditScores()
+                currentSnapshot.coApplicantCreditScores(),
+                currentSnapshot.householdExposureAtDecision(),
+                currentSnapshot.kycVerificationStatus()
         );
+    }
+
+    private CustomerExposureResponse getCustomerExposure(ApplicationSubmittedPayload app) {
+        String customerId = app.customerId();
+        if (customerId == null || customerId.isBlank()) {
+            customerId = app.primaryApplicant() == null ? null : app.primaryApplicant().customerId();
+        }
+        if (customerId == null || customerId.isBlank()) return null;
+        return customerClient.get()
+            .uri("/api/v1/customers/{customerId}/exposure", customerId)
+            .retrieve()
+            .body(CustomerExposureResponse.class);
+    }
+
+    private boolean hasSanctionsFlag(CustomerExposureResponse exposure) {
+        return exposure != null && ("FLAGGED_SANCTIONS".equalsIgnoreCase(exposure.customerStatus())
+            || "CONFIRMED_HIT".equalsIgnoreCase(exposure.ofacSanctionsStatus())
+            || exposure.anyLinkedMemberSanctioned());
+    }
+
+    private ComplianceCheckResult includeHouseholdSanctions(
+        ComplianceCheckResult compliance,
+        CustomerExposureResponse exposure) {
+        List<String> disqualifications = new ArrayList<>(compliance.complianceDisqualifications());
+        String detail;
+        if (exposure.anyLinkedMemberSanctioned()) {
+            detail = "A linked household member is flagged for sanctions";
+            disqualifications.add("OFAC_SANCTION_VIOLATION: A linked household member is flagged for sanctions");
+        } else {
+            detail = "The customer profile is flagged for sanctions";
+            disqualifications.add("OFAC_SANCTION_VIOLATION: The customer profile is flagged for sanctions");
+        }
+        return new ComplianceCheckResult(
+            false,
+            true,
+            compliance.ofacHitDetails() == null ? detail : compliance.ofacHitDetails() + "; " + detail,
+            compliance.ssnDeceasedRecord(),
+            compliance.ssnIssuedPriorToDob(),
+            compliance.addressMismatch(),
+            compliance.highRiskAddress(),
+            compliance.requiredMitigatingStipulations(),
+            disqualifications,
+            compliance.screenedAt());
+    }
+
+    private BigDecimal householdExposure(CustomerExposureResponse exposure) {
+        return exposure == null || exposure.totalHouseholdExposure() == null
+            ? BigDecimal.ZERO : exposure.totalHouseholdExposure();
+    }
+
+    private String kycStatus(CustomerExposureResponse exposure) {
+        return exposure == null || exposure.kycOverallStatus() == null
+            ? "PENDING" : exposure.kycOverallStatus();
     }
 
     private DealStructureDto selectedDealStructure(ApplicationSubmittedPayload application) {
