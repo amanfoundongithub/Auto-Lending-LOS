@@ -1,8 +1,10 @@
 package com.autolos.customer.service.impl;
 
 import com.autolos.contracts.dto.ApplicantDto;
+import com.autolos.contracts.dto.CustomerExposureResponse;
 import com.autolos.contracts.dto.LinkRelationshipsRequest;
 import com.autolos.contracts.enums.CustomerRelationshipType;
+import com.autolos.contracts.events.CustomerExposureUpdatedPayload;
 import com.autolos.customer.domain.Customer;
 import com.autolos.customer.domain.CustomerStatus;
 import com.autolos.customer.domain.Relationship;
@@ -19,6 +21,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
+import java.math.BigDecimal;
 import java.util.*;
 
 @Service
@@ -165,8 +168,90 @@ public class CustomerServiceImpl implements CustomerService {
         return switch (type) {
             case PARENT -> CustomerRelationshipType.CHILD;
             case CHILD -> CustomerRelationshipType.PARENT;
-            case SPOUSE, SIBLING, CO_SIGNER, OTHER -> type;
+            case SPOUSE, SIBLING, CO_SIGNER, GUARANTOR, OTHER -> type;
         };
+    }
+
+    @Override
+    public CustomerExposureResponse getExposure(String customerId) {
+        Customer primary = getById(customerId);
+        Set<String> directLoanIds = primary.getActiveLoanIds() == null
+            ? Set.of() : primary.getActiveLoanIds();
+        BigDecimal directExposure = nonNegativeOrZero(primary.getTotalActiveExposure());
+
+        Set<String> householdMemberIds = primary.getRelationships() == null
+            ? Set.of()
+            : primary.getRelationships().stream()
+                .filter(Objects::nonNull)
+                .filter(this::isActiveHouseholdEdge)
+                .map(Relationship::getRelatedToCustomerId)
+                .filter(id -> hasText(id) && !id.equals(primary.getId()))
+                .collect(java.util.stream.Collectors.toSet());
+
+        BigDecimal linkedExposure = BigDecimal.ZERO;
+        Set<String> linkedLoanIds = new HashSet<>();
+        boolean linkedSanctioned = false;
+        if (!householdMemberIds.isEmpty()) {
+            for (Customer member : customerRepository.findAllById(householdMemberIds)) {
+                if (member == null) continue;
+                linkedExposure = linkedExposure.add(nonNegativeOrZero(member.getTotalActiveExposure()));
+                if (member.getActiveLoanIds() != null) {
+                    linkedLoanIds.addAll(member.getActiveLoanIds());
+                }
+                linkedSanctioned |= member.getStatus() == CustomerStatus.FLAGGED_SANCTIONS
+                    || "CONFIRMED_HIT".equalsIgnoreCase(member.getOfacSanctionsStatus());
+            }
+        }
+
+        String kycStatus = hasText(primary.getIdentityVerificationStatus())
+            ? primary.getIdentityVerificationStatus()
+            : primary.isIdentityVerified() ? "VERIFIED" : "PENDING";
+        String sanctionsStatus = primary.getStatus() == CustomerStatus.FLAGGED_SANCTIONS
+            ? "CONFIRMED_HIT"
+            : hasText(primary.getOfacSanctionsStatus()) ? primary.getOfacSanctionsStatus() : "PENDING";
+
+        return new CustomerExposureResponse(
+            primary.getId(),
+            primary.getStatus() == null ? "UNKNOWN" : primary.getStatus().name(),
+            kycStatus,
+            sanctionsStatus,
+            linkedSanctioned,
+            directLoanIds.size(),
+            directExposure,
+            linkedLoanIds.size(),
+            linkedExposure,
+            directExposure.add(linkedExposure)
+        );
+    }
+
+    @Override
+    public void applyExposureSnapshot(CustomerExposureUpdatedPayload payload) {
+        if (payload == null || !hasText(payload.customerId())) return;
+        Customer customer = customerRepository.findById(payload.customerId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                "Customer not found for exposure update"));
+        if (payload.snapshotAt() != null && customer.getExposureUpdatedAt() != null
+            && payload.snapshotAt().isBefore(customer.getExposureUpdatedAt())) {
+            return;
+        }
+
+        customer.setActiveLoanIds(payload.activeLoanIds() == null
+            ? new HashSet<>() : new HashSet<>(payload.activeLoanIds()));
+        customer.setTotalActiveExposure(nonNegativeOrZero(payload.totalActiveExposure()));
+        customer.setExposureUpdatedAt(payload.snapshotAt() == null ? Instant.now() : payload.snapshotAt());
+        customerRepository.save(customer);
+    }
+
+    private boolean isActiveHouseholdEdge(Relationship relationship) {
+        boolean active = relationship.isActive() || relationship.getApplicationId() == null;
+        CustomerRelationshipType type = relationship.getRelationshipType();
+        return active && (type == CustomerRelationshipType.SPOUSE
+            || type == CustomerRelationshipType.CO_SIGNER
+            || type == CustomerRelationshipType.GUARANTOR);
+    }
+
+    private static BigDecimal nonNegativeOrZero(BigDecimal value) {
+        return value == null || value.signum() < 0 ? BigDecimal.ZERO : value;
     }
 
     private Customer findFuzzyMatch(String mobileNumber, String dateOfBirth, String normalizedLastName) {
