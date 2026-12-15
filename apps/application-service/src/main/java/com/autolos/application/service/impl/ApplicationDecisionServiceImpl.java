@@ -75,7 +75,14 @@ public class ApplicationDecisionServiceImpl implements ApplicationDecisionServic
             payload.complianceCheckResult(),
             Instant.now(),
             payload.evaluatedScenarioId(),
-            payload.coApplicantCreditScores());
+            payload.coApplicantCreditScores(),
+            null,
+            null,
+            null,
+            null,
+            payload.householdExposureAtDecision(),
+            payload.kycVerificationStatus(),
+            List.of());
 
         doc.setSnapshot(snapshot);
         doc.setRateLockExpiresAt(Instant.now().plus(14, ChronoUnit.DAYS));
@@ -117,8 +124,8 @@ public class ApplicationDecisionServiceImpl implements ApplicationDecisionServic
             "SYSTEM",
             selectedOption == null ? null : selectedOption.getRequestedTermMonths(),
             reserve == null ? null : reserve.contractMonthlyPayment(),
-            null,
-            draft.getConsentDetails() == null ? "NOT_CAPTURED" : "CAPTURED",
+            payload.householdExposureAtDecision(),
+            payload.kycVerificationStatus(),
             List.of());
 
         draft.setUnderwritingSnapshot(snapshot);
@@ -218,7 +225,12 @@ public class ApplicationDecisionServiceImpl implements ApplicationDecisionServic
                 : List.of("MANUAL_UNDERWRITER_DECLINE"),
             null,
             null,
-            Instant.now());
+            null,
+            Instant.now(),
+            snapshot == null ? null : snapshot.evaluatedScenarioId(),
+            snapshot == null ? List.of() : snapshot.coApplicantCreditScoreDetails(),
+            snapshot == null ? null : snapshot.householdExposureAtDecision(),
+            snapshot == null ? null : snapshot.kycVerificationStatus());
     }
 
     private ApplicationResponse approveWithException(String applicationId, ApplicationDocument doc,
@@ -312,7 +324,14 @@ public class ApplicationDecisionServiceImpl implements ApplicationDecisionServic
             Instant.now(),
             old.evaluatedScenarioId(),
             old.coApplicantCreditScores(),
-            old.coApplicantCreditScoreDetails());
+            old.coApplicantCreditScoreDetails(),
+            old.decisionSource(),
+            old.decidedByUserId(),
+            old.approvedTermMonths(),
+            old.approvedMonthlyPayment(),
+            old.householdExposureAtDecision(),
+            old.kycVerificationStatus(),
+            old.policyOverrides());
 
         doc.setSnapshot(refreshedSnap);
         doc.setRateLockExpiresAt(Instant.now().plus(14, ChronoUnit.DAYS));
