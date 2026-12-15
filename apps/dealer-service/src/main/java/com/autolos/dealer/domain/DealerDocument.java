@@ -36,7 +36,7 @@ public class DealerDocument {
     private String taxId; // Tax ID for the dealer (GSTIN)
 
     @Indexed(unique = true)
-    private String    dealerLicenseNumber;
+    private String    licenseNumber;
     private LocalDate licenseExpiryDate;    // License related
 
     @Indexed
