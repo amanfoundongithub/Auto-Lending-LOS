@@ -65,14 +65,14 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
 
         // 1. Add primary applicant details if present
         if(request.primaryApplicant() != null) {
-            String customerId = customerResolveClient.resolveCustomerId(request.primaryApplicant());
+            String customerId = customerResolveClient.resolveCustomerId(applicationId, request.primaryApplicant());
             newApplication.addPrimaryApplicant(request.primaryApplicant(), customerId);
         }
 
         // 2. Add co-applicant details if present
         if(request.coApplicants() != null) {
             for(ApplicantRecord applicantRecord : request.coApplicants()) {
-                String customerId = customerResolveClient.resolveCustomerId(applicantRecord);
+                String customerId = customerResolveClient.resolveCustomerId(applicationId, applicantRecord);
                 newApplication.addCoApplicant(applicantRecord, customerId);
             }
         }
@@ -124,12 +124,12 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
         }
 
         if (request.primaryApplicant() != null) {
-            String customerId = customerResolveClient.resolveCustomerId(request.primaryApplicant());
+            String customerId = customerResolveClient.resolveCustomerId(applicationId, request.primaryApplicant());
             application.updatePrimaryApplicant(request.primaryApplicant(), customerId);
         }
         if (request.coApplicants() != null) {
             List<String> customerIds = request.coApplicants().stream()
-                .map(customerResolveClient::resolveCustomerId)
+                .map(applicant -> customerResolveClient.resolveCustomerId(applicationId, applicant))
                 .toList();
             application.replaceCoApplicants(request.coApplicants(), customerIds);
         }
