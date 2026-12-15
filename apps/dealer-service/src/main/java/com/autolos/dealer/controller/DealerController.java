@@ -5,6 +5,7 @@ import com.autolos.dealer.domain.DealerDocument;
 import com.autolos.dealer.models.AddRooftopRequest;
 import com.autolos.dealer.models.OnboardDealerRequest;
 import com.autolos.dealer.service.DealerOnboardingService;
+import com.autolos.dealer.service.DealerProfileService;
 import com.autolos.dealer.service.DealerProgramRegistry;
 import java.util.List;
 
@@ -23,6 +24,7 @@ public class DealerController {
     private final DealerProgramRegistry registry;
     private final DealerOnboardingService dealerOnboardingService;
     private final DealerRooftopService    dealerRooftopService;
+    private final DealerProfileService    dealerProfileService;
 
     @PostMapping
     public ResponseEntity<DealerDocument> onboard(
@@ -39,6 +41,15 @@ public class DealerController {
     ) {
         return ResponseEntity.status(HttpStatus.CREATED)
             .body(dealerRooftopService.addRooftop(dealerId, request));
+    }
+
+    @GetMapping("/profile")
+    public ResponseEntity<DealerDocument> getOriginationProfile(
+        @RequestParam(name = "dealerId", required = true) String dealerId,
+        @RequestParam(name = "rooftopId", required = true) String rooftopId
+    ) {
+        return ResponseEntity.status(HttpStatus.OK)
+            .body(dealerProfileService.getOriginationProfile(dealerId, rooftopId));
     }
 
     @GetMapping("/{dealerId}")
