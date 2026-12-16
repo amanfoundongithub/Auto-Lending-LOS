@@ -30,4 +30,18 @@ public class DecisionMessagingConfig {
     public EventPublisher eventPublisher(RabbitTemplate rabbitTemplate) {
         return new RabbitEventPublisher(rabbitTemplate, MessagingConstants.AUTO_LOS_TOPIC_EXCHANGE);
     }
+
+    @Bean
+    public Queue decisionIncomeVerifiedQueue() {
+        return new Queue(MessagingConstants.QUEUE_DECISION_INCOME_VERIFIED, true);
+    }
+
+    @Bean
+    public Binding bindDecisionIncomeVerified(
+        Queue decisionIncomeVerifiedQueue,
+        TopicExchange autoLosTopicExchange) {
+        return BindingBuilder.bind(decisionIncomeVerifiedQueue)
+            .to(autoLosTopicExchange)
+            .with(MessagingConstants.ROUTING_KEY_INCOME_ASSESSMENT_COMPLETED);
+    }
 }
