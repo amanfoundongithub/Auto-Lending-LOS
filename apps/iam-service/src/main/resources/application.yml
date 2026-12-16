@@ -1,0 +1,20 @@
+server:
+  port: 8090
+
+spring:
+  application:
+    name: iam-service
+
+security:
+  jwt:
+    access-ttl-minutes: 60
+    borrower-sign-ttl-minutes: 30
+
+borrower-portal:
+  base-url: ${BORROWER_PORTAL_URL:http://localhost:4202}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
