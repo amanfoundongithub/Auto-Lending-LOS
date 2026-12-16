@@ -74,7 +74,23 @@ public class UserManagementServiceImpl implements UserManagementService {
 
     @Override
     public UserPrincipalSummary updateUserAccess(String userId, List<String> roles, String dealerId, String rooftopId, boolean active) {
-        return null;
+        UserAccountDocument user = userRepository.findById(userId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found: " + userId));
+
+        List<String> normalizedRoles = normalizeAndValidateRoles(roles, dealerId);
+
+        user.setRoles(normalizedRoles);
+        user.setDealerId(dealerId);
+        user.setRooftopId(rooftopId);
+        user.setActive(active);
+
+        UserAccountDocument saved = userRepository.save(user);
+
+        if (!active) {
+            authService.revokeAllUserSessions(userId);
+        }
+
+        return toSummary(saved);
     }
 
     @Override
