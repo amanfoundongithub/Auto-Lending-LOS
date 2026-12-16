@@ -1,5 +1,8 @@
 package com.autolos.iam.service.impl;
 
+import com.autolos.contracts.dto.ChangePasswordRequest;
+import com.autolos.contracts.dto.CreateUserRequest;
+import com.autolos.contracts.dto.UpdateUserAccessRequest;
 import com.autolos.contracts.dto.UserPrincipalSummary;
 import com.autolos.iam.domain.UserAccountDocument;
 import com.autolos.iam.repository.UserAccountRepository;
@@ -73,6 +76,18 @@ public class UserManagementServiceImpl implements UserManagementService {
     }
 
     @Override
+    public UserPrincipalSummary createUser(CreateUserRequest request) {
+        return createUser(
+            request.email(),
+            request.temporaryPassword(),
+            request.fullName(),
+            request.roles(),
+            request.dealerId(),
+            request.rooftopId()
+        );
+    }
+
+    @Override
     public UserPrincipalSummary updateUserAccess(String userId, List<String> roles, String dealerId, String rooftopId, boolean active) {
         UserAccountDocument user = userRepository.findById(userId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found: " + userId));
@@ -94,6 +109,17 @@ public class UserManagementServiceImpl implements UserManagementService {
     }
 
     @Override
+    public UserPrincipalSummary updateUserAccess(String userId, UpdateUserAccessRequest request) {
+        return updateUserAccess(
+            userId,
+            request.roles(),
+            request.dealerId(),
+            request.rooftopId(),
+            request.active()
+        );
+    }
+
+    @Override
     public void changePassword(String userId, String currentPassword, String newPassword) {
         UserAccountDocument user = userRepository.findById(userId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found: " + userId));
@@ -105,6 +131,11 @@ public class UserManagementServiceImpl implements UserManagementService {
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         userRepository.save(user);
         authService.revokeAllUserSessions(userId);
+    }
+
+    @Override
+    public void changePassword(String userId, ChangePasswordRequest request) {
+        changePassword(userId, request.currentPassword(), request.newPassword());
     }
 
     @Override
