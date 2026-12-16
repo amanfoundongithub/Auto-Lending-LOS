@@ -91,4 +91,16 @@ public class ApplicationMessagingConfig {
         return new RabbitEventPublisher(rabbitTemplate, MessagingConstants.AUTO_LOS_TOPIC_EXCHANGE);
     }
 
+    @Bean
+    Queue applicationIncomeVerifiedQueue() {
+        return new Queue(MessagingConstants.QUEUE_APPLICATION_INCOME_VERIFIED, true);
+    }
+
+    @Bean
+    Binding bindApplicationIncomeVerified(Queue applicationIncomeVerifiedQueue, TopicExchange autoLosTopicExchange) {
+        return BindingBuilder.bind(applicationIncomeVerifiedQueue)
+            .to(autoLosTopicExchange)
+            .with(MessagingConstants.ROUTING_KEY_INCOME_ASSESSMENT_COMPLETED);
+    }
+
 }
