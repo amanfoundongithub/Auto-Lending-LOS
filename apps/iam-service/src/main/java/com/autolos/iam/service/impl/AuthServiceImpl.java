@@ -175,6 +175,24 @@ public class AuthServiceImpl implements AuthService {
         return raw;
     }
 
+    @Override
+    public void logout(RefreshTokenRequest request) {
+        String hash = sha256(request.refreshToken());
+        refreshTokenRepository.findByTokenHash(hash).ifPresent(token -> {
+            token.setRevoked(true);
+            refreshTokenRepository.save(token);
+        });
+    }
+
+    @Override
+    public void revokeAllUserSessions(String userId) {
+        List<RefreshTokenDocument> activeTokens = refreshTokenRepository.findAllByUserIdAndRevokedFalse(userId);
+        if (!activeTokens.isEmpty()) {
+            activeTokens.forEach(t -> t.setRevoked(true));
+            refreshTokenRepository.saveAll(activeTokens);
+        }
+    }
+
     private UserPrincipalSummary toSummary(UserAccountDocument user, String scopedAppId) {
         return new UserPrincipalSummary(
             user.getUserId(),
