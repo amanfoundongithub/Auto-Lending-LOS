@@ -1,10 +1,13 @@
 package com.autolos.income.config;
 
+import com.autolos.messaging.EventPublisher;
 import com.autolos.messaging.MessagingConstants;
+import com.autolos.messaging.impl.RabbitEventPublisher;
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.TopicExchange;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -37,6 +40,11 @@ public class IncomeMessagingConfig {
         return BindingBuilder.bind(incomeDocUploadedQueue)
             .to(autoLosTopicExchange)
             .with(MessagingConstants.ROUTING_KEY_DOCUMENT_UPLOADED);
+    }
+
+    @Bean
+    public EventPublisher eventPublisher(RabbitTemplate rabbitTemplate) {
+        return new RabbitEventPublisher(rabbitTemplate, MessagingConstants.AUTO_LOS_TOPIC_EXCHANGE);
     }
 //
 //    @Bean
