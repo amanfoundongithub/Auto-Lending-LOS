@@ -109,7 +109,23 @@ public class UserManagementServiceImpl implements UserManagementService {
 
     @Override
     public List<String> normalizeAndValidateRoles(List<String> rawRoles, String dealerId) {
-        return List.of();
+        List<String> normalized = rawRoles.stream()
+            .map(r -> r.trim().toUpperCase())
+            .distinct()
+            .toList();
+
+        for (String role : normalized) {
+            if (!VALID_ROLES.contains(role)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported role: " + role);
+            }
+        }
+
+        boolean hasDealerRole = normalized.stream().anyMatch(DEALER_SCOPED_ROLES::contains);
+        if (hasDealerRole && (dealerId == null || dealerId.isBlank())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "dealerId is required for DEALER_SALES or DEALER_FI roles");
+        }
+
+        return normalized;
     }
 
     private UserPrincipalSummary toSummary(UserAccountDocument user) {
