@@ -34,4 +34,10 @@ public class AuthController {
         return ResponseEntity.ok(authService.exchangeMagicLink(request));
     }
 
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(@Valid @RequestBody RefreshTokenRequest request) {
+        authService.logout(request);
+        return ResponseEntity.noContent().build();
+    }
+
 }
