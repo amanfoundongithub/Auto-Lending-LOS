@@ -31,6 +31,7 @@ public class SigningMagicLinkDocument {
     private String applicantRole;
     private String recipientEmail;
 
+    @Indexed(expireAfter = "0s")
     private Instant expiresAt;
     private Instant redeemedAt;
     private boolean revoked;

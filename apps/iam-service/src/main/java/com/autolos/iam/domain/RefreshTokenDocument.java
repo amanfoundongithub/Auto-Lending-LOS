@@ -28,6 +28,7 @@ public class RefreshTokenDocument {
     @Indexed
     private String userId;
 
+    @Indexed(expireAfter = "0s")
     private Instant expiresAt;
     private boolean revoked;
 }
