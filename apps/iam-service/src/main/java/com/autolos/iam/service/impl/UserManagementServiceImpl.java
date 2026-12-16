@@ -6,8 +6,10 @@ import com.autolos.iam.repository.UserAccountRepository;
 import com.autolos.iam.service.AuthService;
 import com.autolos.iam.service.UserManagementService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Set;
@@ -42,7 +44,9 @@ public class UserManagementServiceImpl implements UserManagementService {
 
     @Override
     public UserPrincipalSummary getUser(String userId) {
-        return null;
+        return userRepository.findById(userId)
+            .map(this::toSummary)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found: " + userId));
     }
 
     @Override
