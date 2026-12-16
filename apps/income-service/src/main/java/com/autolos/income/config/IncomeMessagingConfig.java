@@ -38,4 +38,9 @@ public class IncomeMessagingConfig {
             .to(autoLosTopicExchange)
             .with(MessagingConstants.ROUTING_KEY_DOCUMENT_UPLOADED);
     }
+//
+//    @Bean
+//    public JacksonJsonMessageConverter jacksonJsonMessageConverter() {
+//        return new JacksonJsonMessageConverter();
+//    }
 }
