@@ -1,11 +1,11 @@
 package com.autolos.income.service.impl;
 
-import com.autolos.contracts.dto.ApplicantDto;
 import com.autolos.contracts.dto.QualifyingIncomeSummary;
 import com.autolos.contracts.enums.EmploymentType;
 import com.autolos.contracts.enums.IncomeAssessmentStatus;
 import com.autolos.contracts.enums.IncomeVerificationMethod;
 import com.autolos.contracts.events.ApplicationSubmittedPayload;
+import com.autolos.contracts.events.DocumentUploadedPayload;
 import com.autolos.contracts.events.IncomeVerifiedPayload;
 import com.autolos.contracts.events.SubmissionApplicantDetails;
 import com.autolos.income.domain.ApplicantIncomeBreakdown;
@@ -43,7 +43,7 @@ public class IncomeVerificationServiceImpl implements IncomeVerificationService 
 
 
     @Override
-    public void initializeFromSubmission(ApplicationSubmittedPayload payload) {
+    public void initializeFromSubmission(ApplicationSubmittedPayload payload, String eventId) {
 
         IncomeAssessmentDocument doc = assessmentRepository.findByApplicationId(payload.applicationId())
             .orElseGet(() -> IncomeAssessmentDocument.builder()
@@ -52,10 +52,10 @@ public class IncomeVerificationServiceImpl implements IncomeVerificationService 
                 .status(IncomeAssessmentStatus.PENDING)
                 .verificationMethod(IncomeVerificationMethod.STATED_ONLY)
                 .build());
-//
-//        if (payload.() != null && doc.getProcessedEventIds().contains(payload.eventId())) {
-//            return; // Idempotent guard
-//        }
+
+        if (doc.getProcessedEventIds().contains(eventId)) {
+            return; // Idempotent guard
+        }
 
         List<ApplicantIncomeBreakdown> breakdowns = new ArrayList<>();
         BigDecimal totalStated = BigDecimal.ZERO;
@@ -78,9 +78,9 @@ public class IncomeVerificationServiceImpl implements IncomeVerificationService 
         doc.setTotalStatedMonthlyIncome(totalStated);
         doc.setTotalQualifyingMonthlyIncome(totalStated);
         doc.setIncomeVariancePercent(BigDecimal.ZERO);
-//        if (payload.eventId() != null) {
-//            doc.getProcessedEventIds().add(payload.eventId());
-//        }
+        if (eventId!= null) {
+            doc.getProcessedEventIds().add(eventId);
+        }
 
         assessmentRepository.save(doc);
     }
@@ -190,6 +190,26 @@ public class IncomeVerificationServiceImpl implements IncomeVerificationService 
         return IncomeAssessmentResponse.from(doc);
     }
 
+    @Override
+    public void handleIncomeDocumentUploaded(String eventId, DocumentUploadedPayload payload) {
+        IncomeAssessmentDocument doc = getOrCreateBlank(payload.applicationId());
+
+        if (eventId != null && doc.getProcessedEventIds().contains(eventId)) {
+            return; // Idempotent guard
+        }
+
+        if (eventId != null) {
+            doc.getProcessedEventIds().add(eventId);
+        }
+
+        // If the assessment is still PENDING (only stated income so far), mark it ready for underwriter review
+        if (doc.getStatus() == IncomeAssessmentStatus.PENDING) {
+            doc.setStatus(IncomeAssessmentStatus.REQUIRES_MANUAL_REVIEW);
+        }
+
+        assessmentRepository.save(doc);
+    }
+
     private void recalculateAndPublish(IncomeAssessmentDocument doc, String actorId) {
         BigDecimal totalStated = doc.getApplicantBreakdowns().stream()
             .map(ApplicantIncomeBreakdown::statedMonthlyGross)
@@ -233,6 +253,8 @@ public class IncomeVerificationServiceImpl implements IncomeVerificationService 
         BigDecimal undisclosedDebt = doc.getCashFlowSignals() != null
             ? doc.getCashFlowSignals().undisclosedMonthlyDebtDetected()
             : BigDecimal.ZERO;
+
+        // TODO: Publish an event
 
 //        eventPublisher.publish("income.assessment.completed", new IncomeVerifiedPayload(
 //            UUID.randomUUID().toString(),
