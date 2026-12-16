@@ -2,6 +2,7 @@ package com.autolos.iam.service.impl;
 
 import com.autolos.contracts.dto.*;
 import com.autolos.iam.domain.RefreshTokenDocument;
+import com.autolos.iam.domain.SigningMagicLinkDocument;
 import com.autolos.iam.domain.UserAccountDocument;
 import com.autolos.iam.repository.RefreshTokenRepository;
 import com.autolos.iam.repository.SigningMagicLinkRepository;
@@ -20,14 +21,18 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.List;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class AuthServiceImpl implements AuthService {
 
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+    private static final String BEARER_TYPE = "Bearer";
 
     private final UserAccountRepository userRepository;
     private final RefreshTokenRepository refreshTokenRepository;
@@ -56,7 +61,7 @@ public class AuthServiceImpl implements AuthService {
         return new TokenResponse(
             accessToken,
             rawRefreshToken,
-            "Bearer",
+            BEARER_TYPE,
             jwtTokenProvider.getAccessTokenTtlSeconds(),
             toSummary(user, null)
         );
@@ -86,7 +91,7 @@ public class AuthServiceImpl implements AuthService {
         return new TokenResponse(
             newAccessToken,
             newRefreshToken,
-            "Bearer",
+            BEARER_TYPE,
             jwtTokenProvider.getAccessTokenTtlSeconds(),
             toSummary(user, null)
         );
@@ -94,17 +99,80 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public MagicLinkIssuedResponse issueSigningMagicLink(MagicLinkIssueRequest request) {
-        return null;
+        String rawToken = generateOpaqueToken();
+        Instant expiresAt = Instant.now().plus(24, ChronoUnit.HOURS);
+
+        SigningMagicLinkDocument link = SigningMagicLinkDocument.builder()
+            .magicLinkId("MLK-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase())
+            .tokenHash(sha256(rawToken))
+            .applicationId(request.applicationId())
+            .customerId(request.customerId())
+            .applicantRole(request.applicantRole())
+            .recipientEmail(request.recipientEmail())
+            .expiresAt(expiresAt)
+            .revoked(false)
+            .build();
+
+        magicLinkRepository.save(link);
+
+        String signingUrl = String.format("%s/sign/%s?token=%s",
+            borrowerBaseUrl, request.applicationId(), rawToken);
+
+        return new MagicLinkIssuedResponse(
+            link.getMagicLinkId(),
+            link.getApplicationId(),
+            signingUrl,
+            expiresAt
+        );
     }
 
     @Override
     public TokenResponse exchangeMagicLink(MagicLinkExchangeRequest request) {
-        return null;
+        String hash = sha256(request.magicToken());
+        SigningMagicLinkDocument link = magicLinkRepository.findByTokenHash(hash)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid signing link"));
+
+        if (link.isRevoked() || link.getExpiresAt().isBefore(Instant.now())) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Signing link expired or revoked");
+        }
+
+        // Mark redeemed (allows re-exchange within active session or enforce single-use)
+        link.setRedeemedAt(Instant.now());
+        magicLinkRepository.save(link);
+
+        String borrowerJwt = jwtTokenProvider.mintBorrowerSigningToken(link);
+
+        UserPrincipalSummary summary = new UserPrincipalSummary(
+            link.getCustomerId(),
+            link.getRecipientEmail(),
+            "Borrower (" + link.getApplicantRole() + ")",
+            List.of("BORROWER_ESIGN"),
+            null,
+            null,
+            link.getApplicationId()
+        );
+
+        return new TokenResponse(
+            borrowerJwt,
+            null,
+            BEARER_TYPE,
+            jwtTokenProvider.getBorrowerSignTtlSeconds(),
+            summary
+        );
     }
 
     @Override
     public String issueRefreshToken(String userId) {
-        return "";
+        String raw = generateOpaqueToken();
+        RefreshTokenDocument doc = RefreshTokenDocument.builder()
+            .tokenId("RFT-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase())
+            .tokenHash(sha256(raw))
+            .userId(userId)
+            .expiresAt(Instant.now().plus(7, ChronoUnit.DAYS))
+            .revoked(false)
+            .build();
+        refreshTokenRepository.save(doc);
+        return raw;
     }
 
     private UserPrincipalSummary toSummary(UserAccountDocument user, String scopedAppId) {
