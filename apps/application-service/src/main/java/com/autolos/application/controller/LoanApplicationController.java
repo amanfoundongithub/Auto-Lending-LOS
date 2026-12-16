@@ -24,7 +24,6 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/applications")
 public class LoanApplicationController {
 
-    private final ApplicationIncomeVerificationService incomeVerificationService;
     private final ApplicationSubmissionService   submissionService;
     private final ApplicationLifecycleService    lifecycleService;
     private final ApplicationStipService         stipService;
@@ -145,13 +144,6 @@ public class LoanApplicationController {
     @GetMapping("/workbench/manual-queue")
     public ResponseEntity<List<ApplicationResponse>> getManualReviewQueue() {
         return ResponseEntity.ok(decisionService.getManualReviewQueue());
-    }
-
-    @PostMapping("/{id}/stipulations/income-verification")
-    public ResponseEntity<ApplicationResponse> verifyIncomePaystub(
-            @PathVariable String id,
-            @Valid @RequestBody PaystubVerificationRequest request) {
-        return ResponseEntity.ok(incomeVerificationService.verifyPaystubIncome(id, request));
     }
 
     public record AcceptCounterRequest(
