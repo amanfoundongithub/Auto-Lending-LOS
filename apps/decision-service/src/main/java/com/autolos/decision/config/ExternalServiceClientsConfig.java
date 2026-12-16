@@ -27,5 +27,10 @@ public class ExternalServiceClientsConfig {
     RestClient customerClient(@Value("${services.customer.url:http://localhost:18132}") String url) {
         return RestClient.builder().baseUrl(url).build();
     }
-    
+
+    @Bean
+    RestClient incomeClient(@Value("${services.income.url}") String url) {
+        return RestClient.builder().baseUrl(url).build();
+    }
+
 }
