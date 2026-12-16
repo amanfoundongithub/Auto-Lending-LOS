@@ -12,4 +12,7 @@ public interface AuthService {
 
     String issueRefreshToken(String userId);
 
+    void logout(RefreshTokenRequest request);
+    void revokeAllUserSessions(String userId);
+
 }
