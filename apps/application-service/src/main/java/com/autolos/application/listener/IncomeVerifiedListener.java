@@ -4,6 +4,7 @@ import com.autolos.application.domain.ApplicationDocument;
 import com.autolos.application.domain.StipulationItem;
 import com.autolos.application.domain.StipulationStatus;
 import com.autolos.application.repository.ApplicationRepository;
+import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.events.DomainEvent;
 import com.autolos.contracts.events.IncomeVerifiedPayload;
 import com.autolos.messaging.MessagingConstants;
@@ -13,6 +14,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
@@ -24,7 +26,8 @@ public class IncomeVerifiedListener {
     private static final List<String> INCOME_STIP_CODES = List.of(
         "PROOF_OF_INCOME",
         "PAYSTUB_VERIFICATION",
-        "TAX_RETURN_VERIFICATION"
+        "TAX_RETURN_VERIFICATION",
+        "PROOF_OF_INCOME_RECENT_PAYSTUB"
     );
 
     private final ApplicationRepository applicationRepository;
@@ -44,16 +47,25 @@ public class IncomeVerifiedListener {
         applicationRepository.findById(payload.applicationId()).ifPresentOrElse(app -> {
             app.updateIncomeVerificationFromPayload(payload);
 
-            if ("CLEARED".equalsIgnoreCase(app.getIncomeVerificationResult().dispositionAction())) {
+            boolean hasUndisclosedDebt = payload.undisclosedMonthlyDebtDetected() != null
+                && payload.undisclosedMonthlyDebtDetected().compareTo(BigDecimal.ZERO) > 0;
+
+            if ("CLEARED".equalsIgnoreCase(app.getIncomeVerificationResult().dispositionAction()) && !hasUndisclosedDebt) {
                 clearIncomeStipulations(app);
+            } else if (payload.toleranceExceeded() || hasUndisclosedDebt) {
+                // Route back to manual underwriting review if already approved/countered
+                if (app.getStatus() == ApplicationStatus.DECIDED_APPROVED
+                    || app.getStatus() == ApplicationStatus.DECIDED_COUNTER_OFFER) {
+                    app.setStatus(ApplicationStatus.PENDING_MANUAL_REVIEW);
+                }
             }
 
             applicationRepository.save(app);
 
-            log.info("Synced verifiedMonthlyIncome={} onto applicationId={} (status={}, disposition={})",
+            log.info("Synced verifiedMonthlyIncome={} onto applicationId={} (appStatus={}, disposition={})",
                 payload.verifiedMonthlyIncome(),
                 app.getId(),
-                app.getIncomeVerificationResult().verificationStatus(),
+                app.getStatus(),
                 app.getIncomeVerificationResult().dispositionAction());
         }, () -> log.warn("Received IncomeVerifiedPayload for unknown applicationId={}", payload.applicationId()));
     }
