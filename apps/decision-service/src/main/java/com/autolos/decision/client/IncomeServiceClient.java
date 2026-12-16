@@ -2,6 +2,7 @@ package com.autolos.decision.client;
 
 import com.autolos.contracts.dto.QualifyingIncomeSummary;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Service;
@@ -15,12 +16,8 @@ public class IncomeServiceClient {
 
     private final RestClient restClient;
 
-    public IncomeServiceClient(
-        RestClient.Builder restClientBuilder,
-        @Value("${services.income.url}") String incomeServiceBaseUrl) {
-        this.restClient = restClientBuilder
-            .baseUrl(incomeServiceBaseUrl)
-            .build();
+    public IncomeServiceClient(@Qualifier("incomeClient") RestClient restClient) {
+        this.restClient = restClient;
     }
 
     public Optional<QualifyingIncomeSummary> fetchQualifyingSummary(String applicationId) {
