@@ -4,10 +4,7 @@ import com.autolos.contracts.dto.QualifyingIncomeSummary;
 import com.autolos.contracts.enums.EmploymentType;
 import com.autolos.contracts.enums.IncomeAssessmentStatus;
 import com.autolos.contracts.enums.IncomeVerificationMethod;
-import com.autolos.contracts.events.ApplicationSubmittedPayload;
-import com.autolos.contracts.events.DocumentUploadedPayload;
-import com.autolos.contracts.events.IncomeVerifiedPayload;
-import com.autolos.contracts.events.SubmissionApplicantDetails;
+import com.autolos.contracts.events.*;
 import com.autolos.income.domain.ApplicantIncomeBreakdown;
 import com.autolos.income.domain.CashFlowRiskSignals;
 import com.autolos.income.domain.IncomeAssessmentDocument;
@@ -26,6 +23,7 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -254,17 +252,23 @@ public class IncomeVerificationServiceImpl implements IncomeVerificationService 
             ? doc.getCashFlowSignals().undisclosedMonthlyDebtDetected()
             : BigDecimal.ZERO;
 
-        // TODO: Publish an event
+        IncomeVerifiedPayload incomeVerifiedPayload = new IncomeVerifiedPayload(
+            UUID.randomUUID().toString(),
+            doc.getApplicationId(),
+            status,
+            totalQualifying,
+            undisclosedDebt,
+            varianceExceeded,
+            Instant.now()
+        );
 
-//        eventPublisher.publish("income.assessment.completed", new IncomeVerifiedPayload(
-//            UUID.randomUUID().toString(),
-//            doc.getApplicationId(),
-//            status,
-//            totalQualifying,
-//            undisclosedDebt,
-//            varianceExceeded,
-//            Instant.now()
-//        ));
+        DomainEvent<IncomeVerifiedPayload> incomeVerificationEvent = DomainEvent.of(
+            "INCOME_ASSESSMENT_COMPLETED",
+            doc.getApplicationId(),
+            UUID.randomUUID().toString(),
+            incomeVerifiedPayload
+        );
+        eventPublisher.publish(incomeVerificationEvent);
     }
 
     private ApplicantIncomeBreakdown toStatedBreakdown(SubmissionApplicantDetails applicant, String role) {
