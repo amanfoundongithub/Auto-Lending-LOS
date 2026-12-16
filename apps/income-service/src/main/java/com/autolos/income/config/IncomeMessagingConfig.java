@@ -13,10 +13,6 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class IncomeMessagingConfig {
-    @Bean
-    public TopicExchange autoLosTopicExchange() {
-        return new TopicExchange(MessagingConstants.AUTO_LOS_TOPIC_EXCHANGE, true, false);
-    }
 
     @Bean
     public Queue incomeAppSubmittedQueue() {
