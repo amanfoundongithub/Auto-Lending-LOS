@@ -95,7 +95,16 @@ public class UserManagementServiceImpl implements UserManagementService {
 
     @Override
     public void changePassword(String userId, String currentPassword, String newPassword) {
+        UserAccountDocument user = userRepository.findById(userId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found: " + userId));
 
+        if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Current password is incorrect");
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(newPassword));
+        userRepository.save(user);
+        authService.revokeAllUserSessions(userId);
     }
 
     @Override
