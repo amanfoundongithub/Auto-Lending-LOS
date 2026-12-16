@@ -10,6 +10,7 @@ import com.autolos.contracts.dto.ApplicantDto;
 import com.autolos.contracts.dto.TradeInDetailsDto;
 import com.autolos.contracts.dto.TilaFeeDto;
 import com.autolos.contracts.enums.VehicleCondition;
+import com.autolos.contracts.events.IncomeVerifiedPayload;
 import com.autolos.contracts.new_deal.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -336,6 +337,42 @@ public class ApplicationDocument {
 
     public void updateConsentDetails(ConsentRecord consentRecord) {
         addConsentDetails(consentRecord);
+    }
+
+    public void updateIncomeVerificationFromPayload(IncomeVerifiedPayload payload) {
+        if (payload == null) {
+            return;
+        }
+
+        BigDecimal stated = payload.statedMonthlyIncome();
+        String employer = payload.employerName();
+        if (primaryApplicant != null && primaryApplicant.getEmployment() != null) {
+            if (stated == null) {
+                stated = zero(primaryApplicant.getEmployment().getStatedGrossMonthlyIncome())
+                    .add(zero(primaryApplicant.getEmployment().getOtherMonthlyIncome()));
+            }
+            if (employer == null) {
+                employer = primaryApplicant.getEmployment().getEmployerName();
+            }
+        }
+
+        this.incomeVerificationResult = new IncomeVerificationResult(
+            payload.applicantType() != null ? payload.applicantType() : "PRIMARY",
+            employer,
+            stated != null ? stated : BigDecimal.ZERO,
+            payload.projectedMonthlyIncome() != null ? payload.projectedMonthlyIncome() : payload.verifiedMonthlyIncome(),
+            payload.ytdMonthlyIncome() != null ? payload.ytdMonthlyIncome() : payload.verifiedMonthlyIncome(),
+            payload.verifiedMonthlyIncome(),
+            payload.variancePercentage() != null ? payload.variancePercentage() : BigDecimal.ZERO,
+            payload.toleranceExceeded(),
+            payload.verificationStatus() != null
+                ? payload.verificationStatus()
+                : (payload.toleranceExceeded() ? "VARIANCE_EXCEEDED" : "VERIFIED"),
+            payload.dispositionAction() != null
+                ? payload.dispositionAction()
+                : (payload.toleranceExceeded() ? "ROUTED_TO_MANUAL_REVIEW" : "CLEARED"),
+            payload.verifiedAt() != null ? payload.verifiedAt() : Instant.now()
+        );
     }
 
     // ------------------- PRIVATE METHODS ------------------------------------
