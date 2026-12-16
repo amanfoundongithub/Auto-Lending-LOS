@@ -132,7 +132,7 @@ public class AuthServiceImpl implements AuthService {
         SigningMagicLinkDocument link = magicLinkRepository.findByTokenHash(hash)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid signing link"));
 
-        if (link.isRevoked() || link.getExpiresAt().isBefore(Instant.now())) {
+        if (link.isRevoked() || link.getExpiresAt().isBefore(Instant.now()) || link.getRedeemedAt() != null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Signing link expired or revoked");
         }
 
