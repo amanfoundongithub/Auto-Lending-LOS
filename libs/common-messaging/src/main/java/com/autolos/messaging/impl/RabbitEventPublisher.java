@@ -53,6 +53,7 @@ public class RabbitEventPublisher implements EventPublisher {
 			case "APPLICATION_DECLINED" -> MessagingConstants.ROUTING_KEY_APPLICATION_DECLINED;
             case "CUSTOMER_VERIFICATION_REQUESTED" -> MessagingConstants.ROUTING_KEY_CUSTOMER_IDENTITY_VERIFICATION;
             case "CUSTOMER_VERIFICATION_COMPLETED" -> MessagingConstants.ROUTING_KEY_CUSTOMER_IDENTITY_VERIFICATION_COMPLETED;
+            case "INCOME_ASSESSMENT_COMPLETED" -> MessagingConstants.ROUTING_KEY_INCOME_ASSESSMENT_COMPLETED;
 			default -> "autolos.event." + eventType.toLowerCase();
 		};
 	}

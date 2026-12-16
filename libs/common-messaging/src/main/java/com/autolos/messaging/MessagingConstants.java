@@ -25,6 +25,9 @@ public final class MessagingConstants {
     public static final String ROUTING_KEY_FUNDING_RECOURSE_CLAWBACK_TRIGGERED = "autolos.event.funding.recourse.clawback.triggered";
     public static final String ROUTING_KEY_DEALER_GOVERNANCE_UPDATED = "autolos.event.dealer.governance.updated";
     public static final String ROUTING_KEY_DEALER_AUTO_SUSPENDED = "autolos.event.dealer.auto.suspended";
+    public static final String ROUTING_KEY_INCOME_APP_SUBMITTED = "autolos.event.income.application.submitted.queue";
+    public static final String ROUTING_KEY_INCOME_DOC_UPLOADED = "autolos.event.income.document.uploaded.queue";
+    public static final String ROUTING_KEY_INCOME_ASSESSMENT_COMPLETED = "autolos.event.income_assessment_completed";
 
     // Dedicated service queues
     public static final String QUEUE_DECISION_APPLICATION_SUBMITTED = "autolos.decision.application-submitted";
@@ -44,5 +47,9 @@ public final class MessagingConstants {
     public static final String QUEUE_CUSTOMER_MERGED_APPLICATION = "autolos.application.customer_merged";
     public static final String QUEUE_DEALER_TITLE_SLA_BREACHED = "autolos.dealer.title-sla-breached";
     public static final String QUEUE_DEALER_RECOURSE_CLAWBACK_TRIGGERED = "autolos.dealer.recourse-clawback-triggered";
+    public static final String QUEUE_INCOME_APP_SUBMITTED = "autolos.income.application-submitted";
+    public static final String QUEUE_INCOME_DOC_UPLOADED = "autolos.income.document-uploaded";
+    public static final String QUEUE_APPLICATION_INCOME_VERIFIED = "autolos.application.income-verified";
+    public static final String QUEUE_DECISION_INCOME_VERIFIED = "autolos.decision.income-verified";
 
 }
