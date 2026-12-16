@@ -1,0 +1,7 @@
+spring:
+  mongodb:
+    uri:
+
+security:
+  jwt:
+    secret:
