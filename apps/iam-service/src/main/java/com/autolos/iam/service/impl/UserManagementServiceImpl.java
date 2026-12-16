@@ -13,6 +13,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -51,7 +52,24 @@ public class UserManagementServiceImpl implements UserManagementService {
 
     @Override
     public UserPrincipalSummary createUser(String email, String rawPassword, String fullName, List<String> roles, String dealerId, String rooftopId) {
-        return null;
+        if (userRepository.existsByEmailIgnoreCase(email)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already registered: " + email);
+        }
+
+        List<String> normalizedRoles = normalizeAndValidateRoles(roles, dealerId);
+
+        UserAccountDocument created = UserAccountDocument.builder()
+            .userId("USR-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase())
+            .email(email.trim().toLowerCase())
+            .passwordHash(passwordEncoder.encode(rawPassword))
+            .fullName(fullName.trim())
+            .roles(normalizedRoles)
+            .dealerId(dealerId)
+            .rooftopId(rooftopId)
+            .active(true)
+            .build();
+
+        return toSummary(userRepository.save(created));
     }
 
     @Override
