@@ -12,6 +12,7 @@ import com.autolos.contracts.dto.DealerReserveCalculationRequest;
 import com.autolos.contracts.dto.DealerReserveDetails;
 import com.autolos.contracts.dto.DealStructureDto;
 import com.autolos.contracts.dto.ManualUnderwritingDecisionRequest;
+import com.autolos.contracts.dto.QualifyingIncomeSummary;
 import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.enums.CreditTier;
 import com.autolos.contracts.events.ApplicationSubmittedPayload;
@@ -19,41 +20,45 @@ import com.autolos.contracts.events.CoApplicantCreditScore;
 import com.autolos.contracts.events.DecisionRenderedPayload;
 import com.autolos.contracts.events.SubmissionApplicantDetails;
 import com.autolos.contracts.events.SubmissionDealScenario;
+import com.autolos.decision.client.IncomeServiceClient;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClient;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Service;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.web.client.RestClient;
 
+@Slf4j
 @Service
 public class UnderwritingEngine {
-
-    private static final Logger log = LoggerFactory.getLogger(UnderwritingEngine.class);
 
     private final RestClient collateralClient;
     private final RestClient creditClient;
     private final ComplianceScreeningEngine complianceEngine;
     private final RestClient dealerClient;
     private final RestClient customerClient;
+    private final IncomeServiceClient incomeServiceClient;
 
     public UnderwritingEngine(
-            @Qualifier("collateralClient") RestClient collateralClient,
-            @Qualifier("creditClient") RestClient creditClient,
-            @Qualifier("dealerClient") RestClient dealerClient,
-            @Qualifier("customerClient") RestClient customerClient,
-            ComplianceScreeningEngine complianceEngine) {
+        @Qualifier("collateralClient") RestClient collateralClient,
+        @Qualifier("creditClient") RestClient creditClient,
+        @Qualifier("dealerClient") RestClient dealerClient,
+        @Qualifier("customerClient") RestClient customerClient,
+        ComplianceScreeningEngine complianceEngine,
+        IncomeServiceClient incomeServiceClient) {
         this.collateralClient = collateralClient;
         this.creditClient = creditClient;
         this.dealerClient = dealerClient;
         this.customerClient = customerClient;
         this.complianceEngine = complianceEngine;
+        this.incomeServiceClient = incomeServiceClient;
     }
 
     public DecisionRenderedPayload evaluate(ApplicationSubmittedPayload app) {
@@ -76,23 +81,23 @@ public class UnderwritingEngine {
 
             // Immediate Compliance Knockout (Do not advance to credit pricing)
             return new DecisionRenderedPayload(
-                    app.applicationId(),
-                    ApplicationStatus.DECIDED_DECLINED,
-                    CreditTier.SUBPRIME,
-                    580,
-                    580,
-                    null,
-                    BigDecimal.ZERO,
-                    BigDecimal.ZERO,
-                    BigDecimal.ZERO,
-                    BigDecimal.ZERO,
-                    BigDecimal.ZERO,
-                    BigDecimal.ZERO,
-                    List.of(),
-                    adverseReasons,
-                    null,
-                    null,
-                    compliance,
+                app.applicationId(),
+                ApplicationStatus.DECIDED_DECLINED,
+                CreditTier.SUBPRIME,
+                580,
+                580,
+                null,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                List.of(),
+                adverseReasons,
+                null,
+                null,
+                compliance,
                 Instant.now(),
                 app.selectedDealScenarioId(),
                 List.of(),
@@ -108,20 +113,20 @@ public class UnderwritingEngine {
 
         // 1. Collateral Valuation
         VehicleValuationRequest valReq = new VehicleValuationRequest(
-                app.vehicle().vin(),
-                app.vehicle().make(),
-                app.vehicle().model(),
-                app.vehicle().year(),
-                app.vehicle().mileage(),
-                app.vehicle().condition().toString(),
-                app.vehicle().purchasePrice()
+            app.vehicle().vin(),
+            app.vehicle().make(),
+            app.vehicle().model(),
+            app.vehicle().year(),
+            app.vehicle().mileage(),
+            app.vehicle().condition().toString(),
+            app.vehicle().purchasePrice()
         );
 
         VehicleValuationResponse valuation = collateralClient.post()
-                .uri("/api/v1/collateral/valuate")
-                .body(valReq)
-                .retrieve()
-                .body(VehicleValuationResponse.class);
+            .uri("/api/v1/collateral/valuate")
+            .body(valReq)
+            .retrieve()
+            .body(VehicleValuationResponse.class);
 
         boolean collateralEligible = valuation == null || valuation.eligibleForFinancing();
         if (valuation != null && !valuation.eligibleForFinancing()) {
@@ -130,17 +135,17 @@ public class UnderwritingEngine {
 
         // 2. Primary Credit Pull
         CreditBureauPullRequest primaryCredReq = new CreditBureauPullRequest(
-                app.primaryApplicant().taxId(),
-                app.primaryApplicant().firstName(),
-                app.primaryApplicant().lastName(),
-                app.primaryApplicant().dateOfBirth().toString()
+            app.primaryApplicant().taxId(),
+            app.primaryApplicant().firstName(),
+            app.primaryApplicant().lastName(),
+            app.primaryApplicant().dateOfBirth().toString()
         );
 
         CreditBureauReportResponse primaryCredit = creditClient.post()
-                .uri("/api/v1/credit/bureau-pull")
-                .body(primaryCredReq)
-                .retrieve()
-                .body(CreditBureauReportResponse.class);
+            .uri("/api/v1/credit/bureau-pull")
+            .body(primaryCredReq)
+            .retrieve()
+            .body(CreditBureauReportResponse.class);
 
         int primaryScore = (primaryCredit != null) ? primaryCredit.creditScore() : 580;
         BigDecimal primaryBureauDebt = (primaryCredit != null) ? primaryCredit.totalMonthlyDebtObligations() : BigDecimal.ZERO;
@@ -157,17 +162,17 @@ public class UnderwritingEngine {
         for (ApplicantDto coApp : coApplicants) {
             if (coApp == null || coApp.taxId() == null || coApp.taxId().isBlank()) continue;
             CreditBureauPullRequest coCredReq = new CreditBureauPullRequest(
-                    coApp.taxId(),
-                    coApp.firstName(),
-                    coApp.lastName(),
-                    coApp.dateOfBirth().toString()
+                coApp.taxId(),
+                coApp.firstName(),
+                coApp.lastName(),
+                coApp.dateOfBirth().toString()
             );
 
             CreditBureauReportResponse coCredit = creditClient.post()
-                    .uri("/api/v1/credit/bureau-pull")
-                    .body(coCredReq)
-                    .retrieve()
-                    .body(CreditBureauReportResponse.class);
+                .uri("/api/v1/credit/bureau-pull")
+                .body(coCredReq)
+                .retrieve()
+                .body(CreditBureauReportResponse.class);
 
             Integer score = coCredit == null ? null : coCredit.creditScore();
             BigDecimal debt = coCredit == null || coCredit.totalMonthlyDebtObligations() == null
@@ -186,7 +191,7 @@ public class UnderwritingEngine {
         int effectiveScore = availableCoScores.isEmpty()
             ? primaryScore
             : (int) Math.round((primaryScore + availableCoScores.stream().mapToInt(Integer::intValue).sum())
-                / (double) (availableCoScores.size() + 1));
+            / (double) (availableCoScores.size() + 1));
         Integer coScore = availableCoScores.isEmpty() ? null : availableCoScores.get(0);
 
         CreditTier tier = determineCreditTier(effectiveScore);
@@ -206,7 +211,7 @@ public class UnderwritingEngine {
 
         if (negativeEquity.compareTo(maxAllowableNegativeEquity) > 0) {
             adverseReasons.add("EXCESSIVE_NEGATIVE_EQUITY: Negative equity $" + negativeEquity
-                    + " exceeds tier ceiling of $" + maxAllowableNegativeEquity);
+                + " exceeds tier ceiling of $" + maxAllowableNegativeEquity);
         }
 
         if (negativeEquity.compareTo(BigDecimal.ZERO) > 0) {
@@ -218,43 +223,43 @@ public class UnderwritingEngine {
 
         // 5. Total Financed & Financial Ratios
         BigDecimal totalFinanced = dealStructure.requestedLoanAmount()
-                .add(negativeEquity)
-                .add(dealStructure.gapInsuranceAmount() != null ? dealStructure.gapInsuranceAmount() : BigDecimal.ZERO)
-                .add(dealStructure.warrantyAmount() != null ? dealStructure.warrantyAmount() : BigDecimal.ZERO);
+            .add(negativeEquity)
+            .add(dealStructure.gapInsuranceAmount() != null ? dealStructure.gapInsuranceAmount() : BigDecimal.ZERO)
+            .add(dealStructure.warrantyAmount() != null ? dealStructure.warrantyAmount() : BigDecimal.ZERO);
 
         BigDecimal documentedBookValue = app.vehicleDetails() == null ? null : app.vehicleDetails().verifiedBookValue();
         BigDecimal documentedMsrp = app.vehicleDetails() == null ? null : app.vehicleDetails().msrp();
         BigDecimal collateralBase = (valuation != null && valuation.wholesaleValue().compareTo(BigDecimal.ZERO) > 0)
-                ? valuation.wholesaleValue()
-                : documentedBookValue != null && documentedBookValue.compareTo(BigDecimal.ZERO) > 0
-                    ? documentedBookValue
-                    : documentedMsrp != null && documentedMsrp.compareTo(BigDecimal.ZERO) > 0
-                        ? documentedMsrp : app.vehicle().purchasePrice();
+            ? valuation.wholesaleValue()
+            : documentedBookValue != null && documentedBookValue.compareTo(BigDecimal.ZERO) > 0
+            ? documentedBookValue
+            : documentedMsrp != null && documentedMsrp.compareTo(BigDecimal.ZERO) > 0
+            ? documentedMsrp : app.vehicle().purchasePrice();
 
         BigDecimal ltv = totalFinanced
-                .divide(collateralBase, 4, RoundingMode.HALF_UP)
-                .multiply(BigDecimal.valueOf(100))
-                .setScale(2, RoundingMode.HALF_UP);
+            .divide(collateralBase, 4, RoundingMode.HALF_UP)
+            .multiply(BigDecimal.valueOf(100))
+            .setScale(2, RoundingMode.HALF_UP);
 
         int tenor = dealStructure.tenorMonths();
 
         // 6. Pricing & Dynamic Dealer Tier Reserve Split
         BigDecimal requestedMarkup = dealStructure.dealerMarkupRate() != null ? dealStructure.dealerMarkupRate() : BigDecimal.ZERO;
         DealerReserveDetails dealerReserve = calculateDealerReserve(
-                app.applicationId(),
-                app.dealerId(),
-                tier,
-                tenor,
-                totalFinanced,
-                requestedMarkup,
-                BigDecimal.ZERO
+            app.applicationId(),
+            app.dealerId(),
+            tier,
+            tenor,
+            totalFinanced,
+            requestedMarkup,
+            BigDecimal.ZERO
         );
         BigDecimal buyRate = dealerReserve.finalBuyRate();
         BigDecimal contractApr = dealerReserve.contractApr();
         BigDecimal contractMonthlyPayment = dealerReserve.contractMonthlyPayment();
 
-        // 7. Capacity Ratios
-        BigDecimal grossHouseholdIncome = monthlyGrossIncome(app.primaryApplicant(), app.primaryApplicantDetails());
+        // 7. Capacity Ratios (with authoritative income-service integration)
+        BigDecimal statedHouseholdIncome = monthlyGrossIncome(app.primaryApplicant(), app.primaryApplicantDetails());
         BigDecimal householdHousingExpense = monthlyHousingExpense(app.primaryApplicant(), app.primaryApplicantDetails());
         List<SubmissionApplicantDetails> coApplicantDetails = app.coApplicantDetails() == null
             ? List.of() : app.coApplicantDetails();
@@ -262,21 +267,36 @@ public class UnderwritingEngine {
             ApplicantDto coApplicant = coApplicants.get(i);
             if (coApplicant == null) continue;
             SubmissionApplicantDetails details = i < coApplicantDetails.size() ? coApplicantDetails.get(i) : null;
-            grossHouseholdIncome = grossHouseholdIncome.add(monthlyGrossIncome(coApplicant, details));
+            statedHouseholdIncome = statedHouseholdIncome.add(monthlyGrossIncome(coApplicant, details));
             householdHousingExpense = householdHousingExpense.add(monthlyHousingExpense(coApplicant, details));
         }
 
-        BigDecimal totalMonthlyDebt = householdHousingExpense.add(primaryBureauDebt).add(coBureauDebt).add(contractMonthlyPayment);
+        Optional<QualifyingIncomeSummary> incomeSummaryOpt = incomeServiceClient.fetchQualifyingSummary(app.applicationId());
+
+        BigDecimal grossHouseholdIncome = incomeSummaryOpt
+            .map(QualifyingIncomeSummary::totalQualifyingMonthlyIncome)
+            .filter(val -> val != null && val.compareTo(BigDecimal.ZERO) > 0)
+            .orElse(statedHouseholdIncome);
+
+        BigDecimal undisclosedMonthlyDebt = incomeSummaryOpt
+            .map(QualifyingIncomeSummary::undisclosedMonthlyDebtDetected)
+            .orElse(BigDecimal.ZERO);
+
+        BigDecimal totalMonthlyDebt = householdHousingExpense
+            .add(primaryBureauDebt)
+            .add(coBureauDebt)
+            .add(undisclosedMonthlyDebt)
+            .add(contractMonthlyPayment);
 
         BigDecimal dti = totalMonthlyDebt
-                .divide(grossHouseholdIncome, 4, RoundingMode.HALF_UP)
-                .multiply(BigDecimal.valueOf(100))
-                .setScale(2, RoundingMode.HALF_UP);
+            .divide(grossHouseholdIncome, 4, RoundingMode.HALF_UP)
+            .multiply(BigDecimal.valueOf(100))
+            .setScale(2, RoundingMode.HALF_UP);
 
         BigDecimal pti = contractMonthlyPayment
-                .divide(grossHouseholdIncome, 4, RoundingMode.HALF_UP)
-                .multiply(BigDecimal.valueOf(100))
-                .setScale(2, RoundingMode.HALF_UP);
+            .divide(grossHouseholdIncome, 4, RoundingMode.HALF_UP)
+            .multiply(BigDecimal.valueOf(100))
+            .setScale(2, RoundingMode.HALF_UP);
 
         // 8. Policy Ceilings & Review Triggers
         BigDecimal maxLtvPolicy = switch (tier) {
@@ -314,16 +334,30 @@ public class UnderwritingEngine {
             if (effectiveScore >= 670 && effectiveScore <= 679) {
                 manualReviewReasons.add("BORDERLINE_TIER_BOUNDARY: Score " + effectiveScore + " sits immediately beneath Prime tier threshold");
             }
+            incomeSummaryOpt.ifPresent(summary -> {
+                if (summary.incomeVariancePercent() != null
+                    && summary.incomeVariancePercent().abs().compareTo(BigDecimal.valueOf(10.00)) > 0) {
+                    manualReviewReasons.add("INCOME_VARIANCE_EXCEEDED: Verified income variance of "
+                        + summary.incomeVariancePercent() + "% exceeds 10% tolerance");
+                }
+                if (summary.nsfOverdraftCount90d() >= 3) {
+                    stips.add("BANK_STATEMENT_NSF_EXPLANATION");
+                }
+                if (summary.undisclosedMonthlyDebtDetected() != null
+                    && summary.undisclosedMonthlyDebtDetected().compareTo(BigDecimal.ZERO) > 0) {
+                    stips.add("UNDISCLOSED_DEBT_VERIFICATION");
+                }
+            });
         }
 
         // 9. Render Decision State
         boolean eligibleForCounterOffer = adverseReasons.isEmpty()
-                && manualReviewReasons.isEmpty()
-                && ltv.compareTo(maxLtvPolicy) > 0
-                && !hardLtvExceeded
-                && collateralEligible
-                && effectiveScore >= 620
-                && !hardDtiExceeded;
+            && manualReviewReasons.isEmpty()
+            && ltv.compareTo(maxLtvPolicy) > 0
+            && !hardLtvExceeded
+            && collateralEligible
+            && effectiveScore >= 620
+            && !hardDtiExceeded;
 
         ApplicationStatus status;
         BigDecimal approvedAmount;
@@ -348,17 +382,17 @@ public class UnderwritingEngine {
             BigDecimal requiredTotalDown = currentDown.add(requiredExcess);
 
             counterOffer = new CounterOfferDetails(
-                    "CTR-OFR-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(),
-                    dealStructure.requestedLoanAmount(),
-                    maxAllowedAdvance,
-                    currentDown,
-                    requiredTotalDown,
-                    requiredExcess,
-                    maxLtvPolicy,
-                    ltv,
-                    tenor,
-                    "LTV of " + ltv + "% exceeds policy ceiling of " + maxLtvPolicy + "%. Increase down payment by $" + requiredExcess + " to offset debt.",
-                    Instant.now().plus(7, ChronoUnit.DAYS)
+                "CTR-OFR-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(),
+                dealStructure.requestedLoanAmount(),
+                maxAllowedAdvance,
+                currentDown,
+                requiredTotalDown,
+                requiredExcess,
+                maxLtvPolicy,
+                ltv,
+                tenor,
+                "LTV of " + ltv + "% exceeds policy ceiling of " + maxLtvPolicy + "%. Increase down payment by $" + requiredExcess + " to offset debt.",
+                Instant.now().plus(7, ChronoUnit.DAYS)
             );
             approvedAmount = maxAllowedAdvance;
             stips.add("PROOF_OF_FULL_COVERAGE_INSURANCE");
@@ -369,92 +403,97 @@ public class UnderwritingEngine {
             if (!stips.contains("PROOF_OF_FULL_COVERAGE_INSURANCE")) {
                 stips.add("PROOF_OF_FULL_COVERAGE_INSURANCE");
             }
-            if (tier == CreditTier.NEAR_PRIME || tier == CreditTier.SUBPRIME) {
+            boolean alreadyIncomeVerified = incomeSummaryOpt
+                .map(s -> s.assessmentStatus() != null
+                    && ("AUTO_VERIFIED".equals(s.assessmentStatus().name())
+                    || "UW_VERIFIED".equals(s.assessmentStatus().name())))
+                .orElse(false);
+            if (!alreadyIncomeVerified && (tier == CreditTier.NEAR_PRIME || tier == CreditTier.SUBPRIME)) {
                 stips.add("PROOF_OF_INCOME_RECENT_PAYSTUB");
             }
         }
 
         return new DecisionRenderedPayload(
-                app.applicationId(),
-                status,
-                tier,
-                effectiveScore,
-                primaryScore,
-                coScore,
-                approvedAmount,
-                buyRate,
-                contractApr,
-                ltv,
-                dti,
-                pti,
-                stips,
-                adverseReasons,
-                counterOffer,
-                dealerReserve,
-                compliance,
-                Instant.now(),
-                app.selectedDealScenarioId(),
-                coApplicantCreditScores,
-                householdExposure(customerExposure),
-                kycStatus(customerExposure)
+            app.applicationId(),
+            status,
+            tier,
+            effectiveScore,
+            primaryScore,
+            coScore,
+            approvedAmount,
+            buyRate,
+            contractApr,
+            ltv,
+            dti,
+            pti,
+            stips,
+            adverseReasons,
+            counterOffer,
+            dealerReserve,
+            compliance,
+            Instant.now(),
+            app.selectedDealScenarioId(),
+            coApplicantCreditScores,
+            householdExposure(customerExposure),
+            kycStatus(customerExposure)
         );
     }
 
     public DecisionRenderedPayload applyManualDecision(
-            DecisionRenderedPayload currentSnapshot,
-            String dealerId,
-            int tenor,
-            BigDecimal requestedMarkup,
-            ManualUnderwritingDecisionRequest request) {
+        DecisionRenderedPayload currentSnapshot,
+        String dealerId,
+        int tenor,
+        BigDecimal requestedMarkup,
+        ManualUnderwritingDecisionRequest request) {
 
         if ("DECLINE".equalsIgnoreCase(request.action())) {
             List<String> reasons = (request.adverseReasonsIfDeclined() != null && !request.adverseReasonsIfDeclined().isEmpty())
-                    ? request.adverseReasonsIfDeclined()
-                    : List.of("UNDERWRITER_DISCRETIONARY_DECLINE: Does not meet portfolio risk appetite");
+                ? request.adverseReasonsIfDeclined()
+                : List.of("UNDERWRITER_DISCRETIONARY_DECLINE: Does not meet portfolio risk appetite");
 
             return new DecisionRenderedPayload(
-                    currentSnapshot.applicationId(),
-                    ApplicationStatus.DECIDED_DECLINED,
-                    currentSnapshot.creditTier(),
-                    currentSnapshot.creditScore(),
-                    currentSnapshot.primaryCreditScore(),
-                    currentSnapshot.coApplicantCreditScore(),
-                    BigDecimal.ZERO,
-                    BigDecimal.ZERO,
-                    BigDecimal.ZERO,
-                    currentSnapshot.ltvRatio(),
-                    currentSnapshot.dtiRatio(),
-                    currentSnapshot.ptiRatio(),
-                    List.of(),
-                    reasons,
-                    null,
-                    null,
-                    currentSnapshot.complianceCheckResult(),
-                    Instant.now(),
-                    currentSnapshot.evaluatedScenarioId(),
-                    currentSnapshot.coApplicantCreditScores(),
-                    currentSnapshot.householdExposureAtDecision(),
-                    currentSnapshot.kycVerificationStatus()
+                currentSnapshot.applicationId(),
+                ApplicationStatus.DECIDED_DECLINED,
+                currentSnapshot.creditTier(),
+                currentSnapshot.creditScore(),
+                currentSnapshot.primaryCreditScore(),
+                currentSnapshot.coApplicantCreditScore(),
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                currentSnapshot.ltvRatio(),
+                currentSnapshot.dtiRatio(),
+                currentSnapshot.ptiRatio(),
+                List.of(),
+                reasons,
+                null,
+                null,
+                currentSnapshot.complianceCheckResult(),
+                Instant.now(),
+                currentSnapshot.evaluatedScenarioId(),
+                currentSnapshot.coApplicantCreditScores(),
+                currentSnapshot.householdExposureAtDecision(),
+                currentSnapshot.kycVerificationStatus()
             );
         }
 
         // Action: APPROVE_WITH_EXCEPTION
         BigDecimal finalApprovedAmount = request.approvedAmountOverride() != null
-                ? request.approvedAmountOverride()
-                : currentSnapshot.approvedAmount();
+            ? request.approvedAmountOverride()
+            : currentSnapshot.approvedAmount();
 
         BigDecimal rateDiscount = request.discretionaryRateDiscountBps() != null
-                ? request.discretionaryRateDiscountBps()
-                : BigDecimal.ZERO;
+            ? request.discretionaryRateDiscountBps()
+            : BigDecimal.ZERO;
 
         DealerReserveDetails freshReserve = calculateDealerReserve(
-                currentSnapshot.applicationId(),
-                dealerId,
-                currentSnapshot.creditTier(),
-                tenor,
-                finalApprovedAmount,
-                requestedMarkup,
-                rateDiscount
+            currentSnapshot.applicationId(),
+            dealerId,
+            currentSnapshot.creditTier(),
+            tenor,
+            finalApprovedAmount,
+            requestedMarkup,
+            rateDiscount
         );
 
         List<String> combinedStips = new ArrayList<>(currentSnapshot.requiredStipulations() != null ? currentSnapshot.requiredStipulations() : List.of());
@@ -467,28 +506,28 @@ public class UnderwritingEngine {
         }
 
         return new DecisionRenderedPayload(
-                currentSnapshot.applicationId(),
-                ApplicationStatus.DECIDED_APPROVED,
-                currentSnapshot.creditTier(),
-                currentSnapshot.creditScore(),
-                currentSnapshot.primaryCreditScore(),
-                currentSnapshot.coApplicantCreditScore(),
-                finalApprovedAmount,
-                freshReserve.finalBuyRate(),
-                freshReserve.contractApr(),
-                currentSnapshot.ltvRatio(),
-                currentSnapshot.dtiRatio(),
-                currentSnapshot.ptiRatio(),
-                combinedStips,
-                List.of(), // cleared adverse reasons upon override
-                null,
-                freshReserve,
-                currentSnapshot.complianceCheckResult(),
-                Instant.now(),
-                currentSnapshot.evaluatedScenarioId(),
-                currentSnapshot.coApplicantCreditScores(),
-                currentSnapshot.householdExposureAtDecision(),
-                currentSnapshot.kycVerificationStatus()
+            currentSnapshot.applicationId(),
+            ApplicationStatus.DECIDED_APPROVED,
+            currentSnapshot.creditTier(),
+            currentSnapshot.creditScore(),
+            currentSnapshot.primaryCreditScore(),
+            currentSnapshot.coApplicantCreditScore(),
+            finalApprovedAmount,
+            freshReserve.finalBuyRate(),
+            freshReserve.contractApr(),
+            currentSnapshot.ltvRatio(),
+            currentSnapshot.dtiRatio(),
+            currentSnapshot.ptiRatio(),
+            combinedStips,
+            List.of(), // cleared adverse reasons upon override
+            null,
+            freshReserve,
+            currentSnapshot.complianceCheckResult(),
+            Instant.now(),
+            currentSnapshot.evaluatedScenarioId(),
+            currentSnapshot.coApplicantCreditScores(),
+            currentSnapshot.householdExposureAtDecision(),
+            currentSnapshot.kycVerificationStatus()
         );
     }
 
@@ -595,29 +634,29 @@ public class UnderwritingEngine {
     }
 
     public DealerReserveDetails calculateDealerReserve(
-            String applicationId,
-            String dealerId,
-            CreditTier tier,
-            int tenor,
-            BigDecimal principal,
-            BigDecimal requestedMarkup,
-            BigDecimal discretionaryDiscount) {
+        String applicationId,
+        String dealerId,
+        CreditTier tier,
+        int tenor,
+        BigDecimal principal,
+        BigDecimal requestedMarkup,
+        BigDecimal discretionaryDiscount) {
 
         int requestedMarkupBps = toBasisPoints(requestedMarkup);
         int discountBps = toBasisPoints(discretionaryDiscount);
         DealerReserveCalculationRequest request = new DealerReserveCalculationRequest(
-                applicationId,
-                principal,
-                tenor,
-                determineBuyRate(tier),
-                requestedMarkupBps,
-                discountBps
+            applicationId,
+            principal,
+            tenor,
+            determineBuyRate(tier),
+            requestedMarkupBps,
+            discountBps
         );
         DealerReserveDetails reserve = dealerClient.post()
-                .uri("/api/v1/dealers/{dealerId}/reserve", dealerId)
-                .body(request)
-                .retrieve()
-                .body(DealerReserveDetails.class);
+            .uri("/api/v1/dealers/{dealerId}/reserve", dealerId)
+            .body(request)
+            .retrieve()
+            .body(DealerReserveDetails.class);
         if (reserve == null) {
             throw new IllegalStateException("Dealer service returned an empty reserve calculation");
         }
@@ -626,9 +665,9 @@ public class UnderwritingEngine {
 
     private int toBasisPoints(BigDecimal rate) {
         return (rate == null ? BigDecimal.ZERO : rate.max(BigDecimal.ZERO))
-                .movePointRight(2)
-                .setScale(0, RoundingMode.HALF_UP)
-                .intValueExact();
+            .movePointRight(2)
+            .setScale(0, RoundingMode.HALF_UP)
+            .intValueExact();
     }
 
     public BigDecimal calculateMonthlyPayment(BigDecimal principal, BigDecimal monthlyRate, int months) {
@@ -648,5 +687,79 @@ public class UnderwritingEngine {
         if (score >= 680) return CreditTier.PRIME;
         if (score >= 620) return CreditTier.NEAR_PRIME;
         return CreditTier.SUBPRIME;
+    }
+
+    public DecisionRenderedPayload reevaluateIncomeCapacity(
+        DecisionRenderedPayload currentSnapshot,
+        BigDecimal verifiedMonthlyIncome,
+        BigDecimal undisclosedMonthlyDebt,
+        BigDecimal variancePercentage) {
+
+        if (verifiedMonthlyIncome == null || verifiedMonthlyIncome.compareTo(BigDecimal.ZERO) <= 0) {
+            return currentSnapshot;
+        }
+
+        BigDecimal monthlyPayment = currentSnapshot.dealerReserve() != null
+            ? currentSnapshot.dealerReserve().contractMonthlyPayment()
+            : BigDecimal.ZERO;
+
+        // Back out prior monthly debt from existing DTI if bureau/housing breakdown isn't passed separately,
+        // or recompute PTI directly and flag for manual review if variance > 10%
+        BigDecimal updatedPti = monthlyPayment
+            .divide(verifiedMonthlyIncome, 4, RoundingMode.HALF_UP)
+            .multiply(BigDecimal.valueOf(100))
+            .setScale(2, RoundingMode.HALF_UP);
+
+        List<String> updatedReasons = new ArrayList<>(
+            currentSnapshot.adverseActionReasons() != null ? currentSnapshot.adverseActionReasons() : List.of()
+        );
+        List<String> updatedStips = new ArrayList<>(
+            currentSnapshot.requiredStipulations() != null ? currentSnapshot.requiredStipulations() : List.of()
+        );
+
+        boolean needsManualReview = false;
+        if (variancePercentage != null && variancePercentage.abs().compareTo(BigDecimal.valueOf(10.00)) > 0) {
+            updatedReasons.add("INCOME_VARIANCE_EXCEEDED: Verified income variance of " + variancePercentage + "% exceeds 10% tolerance");
+            needsManualReview = true;
+        }
+        if (updatedPti.compareTo(BigDecimal.valueOf(15.00)) > 0) {
+            updatedReasons.add("ELEVATED_PTI_POST_VERIFICATION: Verified PTI of " + updatedPti + "% exceeds 15% guideline");
+            needsManualReview = true;
+        }
+        if (undisclosedMonthlyDebt != null && undisclosedMonthlyDebt.compareTo(BigDecimal.ZERO) > 0) {
+            if (!updatedStips.contains("UNDISCLOSED_DEBT_VERIFICATION")) {
+                updatedStips.add("UNDISCLOSED_DEBT_VERIFICATION");
+            }
+            needsManualReview = true;
+        }
+
+        ApplicationStatus nextStatus = (needsManualReview && currentSnapshot.decisionStatus() == ApplicationStatus.DECIDED_APPROVED)
+            ? ApplicationStatus.PENDING_MANUAL_REVIEW
+            : currentSnapshot.decisionStatus();
+
+        return new DecisionRenderedPayload(
+            currentSnapshot.applicationId(),
+            nextStatus,
+            currentSnapshot.creditTier(),
+            currentSnapshot.creditScore(),
+            currentSnapshot.primaryCreditScore(),
+            currentSnapshot.coApplicantCreditScore(),
+            currentSnapshot.approvedAmount(),
+            currentSnapshot.buyRate(),
+            currentSnapshot.contractApr(),
+            currentSnapshot.ltvRatio(),
+            currentSnapshot.dtiRatio(),
+            updatedPti,
+            updatedStips,
+            updatedReasons,
+            currentSnapshot.counterOffer(),
+            currentSnapshot.dealerReserve(),
+            currentSnapshot.complianceCheckResult(),
+            Instant.now(),
+            currentSnapshot.evaluatedScenarioId(),
+            currentSnapshot.coApplicantCreditScores(),
+            currentSnapshot.householdExposureAtDecision(),
+            currentSnapshot.kycVerificationStatus()
+        );
     }
 }
