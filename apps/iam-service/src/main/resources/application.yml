@@ -6,6 +6,9 @@ spring:
     active: local
   application:
     name: iam-service
+  data:
+    mongodb:
+      auto-index-creation: true
 
 security:
   jwt:
