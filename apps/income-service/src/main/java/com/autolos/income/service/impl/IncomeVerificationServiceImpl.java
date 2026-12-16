@@ -4,7 +4,11 @@ import com.autolos.contracts.dto.QualifyingIncomeSummary;
 import com.autolos.contracts.enums.EmploymentType;
 import com.autolos.contracts.enums.IncomeAssessmentStatus;
 import com.autolos.contracts.enums.IncomeVerificationMethod;
-import com.autolos.contracts.events.*;
+import com.autolos.contracts.events.ApplicationSubmittedPayload;
+import com.autolos.contracts.events.DocumentUploadedPayload;
+import com.autolos.contracts.events.DomainEvent;
+import com.autolos.contracts.events.IncomeVerifiedPayload;
+import com.autolos.contracts.events.SubmissionApplicantDetails;
 import com.autolos.income.domain.ApplicantIncomeBreakdown;
 import com.autolos.income.domain.CashFlowRiskSignals;
 import com.autolos.income.domain.IncomeAssessmentDocument;
@@ -32,17 +36,16 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class IncomeVerificationServiceImpl implements IncomeVerificationService {
 
-    private static final BigDecimal VARIANCE_TOLERANCE_PERCENT = new BigDecimal("5.00");
+    private static final BigDecimal VARIANCE_TOLERANCE_PERCENT = new BigDecimal("10.00");
+
     private final IncomeAssessmentRepository assessmentRepository;
     private final PaystubCalculationEngine paystubEngine;
     private final TaxReturnCalculationEngine taxReturnEngine;
     private final CashFlowAnalysisEngine cashFlowEngine;
     private final EventPublisher eventPublisher;
 
-
     @Override
     public void initializeFromSubmission(ApplicationSubmittedPayload payload, String eventId) {
-
         IncomeAssessmentDocument doc = assessmentRepository.findByApplicationId(payload.applicationId())
             .orElseGet(() -> IncomeAssessmentDocument.builder()
                 .assessmentId("INC-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase())
@@ -51,20 +54,20 @@ public class IncomeVerificationServiceImpl implements IncomeVerificationService 
                 .verificationMethod(IncomeVerificationMethod.STATED_ONLY)
                 .build());
 
-        if (doc.getProcessedEventIds().contains(eventId)) {
+        if (eventId != null && doc.getProcessedEventIds().contains(eventId)) {
             return; // Idempotent guard
         }
 
         List<ApplicantIncomeBreakdown> breakdowns = new ArrayList<>();
         BigDecimal totalStated = BigDecimal.ZERO;
 
-        if (payload.primaryApplicant() != null) {
+        if (payload.primaryApplicantDetails() != null) {
             ApplicantIncomeBreakdown primary = toStatedBreakdown(payload.primaryApplicantDetails(), "PRIMARY");
             breakdowns.add(primary);
             totalStated = totalStated.add(primary.statedMonthlyGross());
         }
 
-        if (payload.coApplicants() != null) {
+        if (payload.coApplicantDetails() != null) {
             for (SubmissionApplicantDetails co : payload.coApplicantDetails()) {
                 ApplicantIncomeBreakdown coBreakdown = toStatedBreakdown(co, "CO_APPLICANT");
                 breakdowns.add(coBreakdown);
@@ -76,7 +79,7 @@ public class IncomeVerificationServiceImpl implements IncomeVerificationService 
         doc.setTotalStatedMonthlyIncome(totalStated);
         doc.setTotalQualifyingMonthlyIncome(totalStated);
         doc.setIncomeVariancePercent(BigDecimal.ZERO);
-        if (eventId!= null) {
+        if (eventId != null) {
             doc.getProcessedEventIds().add(eventId);
         }
 
@@ -127,7 +130,7 @@ public class IncomeVerificationServiceImpl implements IncomeVerificationService 
 
         upsertApplicantBreakdown(doc, updated);
         doc.setVerificationMethod(IncomeVerificationMethod.PAYSTUB_YTD);
-        recalculateAndPublish(doc, actorId);
+        recalculateAndPublish(doc, req.applicantRole(), req.employerName(), result.verifiedBaseMonthly(), result.qualifyingMonthlyTotal(), actorId);
         return IncomeAssessmentResponse.from(doc);
     }
 
@@ -159,7 +162,7 @@ public class IncomeVerificationServiceImpl implements IncomeVerificationService 
 
         upsertApplicantBreakdown(doc, updated);
         doc.setVerificationMethod(IncomeVerificationMethod.TAX_RETURN_2YR);
-        recalculateAndPublish(doc, actorId);
+        recalculateAndPublish(doc, req.applicantRole(), req.businessName(), qualifyingMonthly, qualifyingMonthly, actorId);
         return IncomeAssessmentResponse.from(doc);
     }
 
@@ -184,7 +187,7 @@ public class IncomeVerificationServiceImpl implements IncomeVerificationService 
         upsertApplicantBreakdown(doc, updated);
         doc.setCashFlowSignals(result.riskSignals());
         doc.setVerificationMethod(IncomeVerificationMethod.BANK_CASHFLOW);
-        recalculateAndPublish(doc, actorId);
+        recalculateAndPublish(doc, req.applicantRole(), req.bankInstitutionName(), result.qualifyingMonthlyIncome(), result.qualifyingMonthlyIncome(), actorId);
         return IncomeAssessmentResponse.from(doc);
     }
 
@@ -200,7 +203,6 @@ public class IncomeVerificationServiceImpl implements IncomeVerificationService 
             doc.getProcessedEventIds().add(eventId);
         }
 
-        // If the assessment is still PENDING (only stated income so far), mark it ready for underwriter review
         if (doc.getStatus() == IncomeAssessmentStatus.PENDING) {
             doc.setStatus(IncomeAssessmentStatus.REQUIRES_MANUAL_REVIEW);
         }
@@ -208,7 +210,14 @@ public class IncomeVerificationServiceImpl implements IncomeVerificationService 
         assessmentRepository.save(doc);
     }
 
-    private void recalculateAndPublish(IncomeAssessmentDocument doc, String actorId) {
+    private void recalculateAndPublish(
+        IncomeAssessmentDocument doc,
+        String applicantRole,
+        String employerName,
+        BigDecimal projectedMonthly,
+        BigDecimal ytdMonthly,
+        String actorId) {
+
         BigDecimal totalStated = doc.getApplicantBreakdowns().stream()
             .map(ApplicantIncomeBreakdown::statedMonthlyGross)
             .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -252,14 +261,26 @@ public class IncomeVerificationServiceImpl implements IncomeVerificationService 
             ? doc.getCashFlowSignals().undisclosedMonthlyDebtDetected()
             : BigDecimal.ZERO;
 
+        boolean requiresManualDisposition = status == IncomeAssessmentStatus.REQUIRES_MANUAL_REVIEW || varianceExceeded;
+        String verificationStatus = varianceExceeded ? "VARIANCE_EXCEEDED" : "VERIFIED";
+        String dispositionAction = requiresManualDisposition ? "ROUTED_TO_MANUAL_REVIEW" : "CLEARED";
+        Instant now = Instant.now();
+
         IncomeVerifiedPayload incomeVerifiedPayload = new IncomeVerifiedPayload(
             UUID.randomUUID().toString(),
             doc.getApplicationId(),
-            status,
+            applicantRole != null ? applicantRole : "PRIMARY",
+            employerName,
+            totalStated,
+            projectedMonthly != null ? projectedMonthly : totalQualifying,
+            ytdMonthly != null ? ytdMonthly : totalQualifying,
             totalQualifying,
-            undisclosedDebt,
+            variancePct,
             varianceExceeded,
-            Instant.now()
+            verificationStatus,
+            dispositionAction,
+            undisclosedDebt,
+            now
         );
 
         DomainEvent<IncomeVerifiedPayload> incomeVerificationEvent = DomainEvent.of(
@@ -275,14 +296,15 @@ public class IncomeVerificationServiceImpl implements IncomeVerificationService 
         BigDecimal stated = applicant.employment() != null && applicant.employment().statedGrossMonthlyIncome() != null
             ? applicant.employment().statedGrossMonthlyIncome()
             : BigDecimal.ZERO;
-        String empType = applicant.employment() != null && applicant.employment().designation() != null
-            ? applicant.employment().designation()
-            : "SALARIED";
+
+        EmploymentType empType = resolveEmploymentType(
+            applicant.employment() != null ? applicant.employment().employmentStatus() : null
+        );
 
         return new ApplicantIncomeBreakdown(
             applicant.customerId(),
             role,
-            EmploymentType.valueOf(empType),
+            empType,
             stated,
             stated,
             BigDecimal.ZERO,
@@ -290,6 +312,17 @@ public class IncomeVerificationServiceImpl implements IncomeVerificationService 
             IncomeVerificationMethod.STATED_ONLY,
             "Initial stated income from application submission"
         );
+    }
+
+    private EmploymentType resolveEmploymentType(String rawStatus) {
+        if (rawStatus == null || rawStatus.isBlank()) {
+            return EmploymentType.SALARIED;
+        }
+        try {
+            return EmploymentType.valueOf(rawStatus.trim().toUpperCase());
+        } catch (IllegalArgumentException ex) {
+            return EmploymentType.SALARIED;
+        }
     }
 
     private BigDecimal resolveExistingStated(IncomeAssessmentDocument doc, String customerId, BigDecimal fallback) {
@@ -321,5 +354,4 @@ public class IncomeVerificationServiceImpl implements IncomeVerificationService 
                 .verificationMethod(IncomeVerificationMethod.STATED_ONLY)
                 .build());
     }
-
 }
