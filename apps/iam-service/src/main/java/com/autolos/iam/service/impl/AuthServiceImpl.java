@@ -1,6 +1,7 @@
 package com.autolos.iam.service.impl;
 
 import com.autolos.contracts.dto.*;
+import com.autolos.iam.domain.RefreshTokenDocument;
 import com.autolos.iam.domain.UserAccountDocument;
 import com.autolos.iam.repository.RefreshTokenRepository;
 import com.autolos.iam.repository.SigningMagicLinkRepository;
@@ -10,6 +11,7 @@ import com.autolos.iam.service.JwtTokenProvider;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -31,6 +33,7 @@ public class AuthServiceImpl implements AuthService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final SigningMagicLinkRepository magicLinkRepository;
     private final JwtTokenProvider jwtTokenProvider;
+    private final PasswordEncoder passwordEncoder;
 
     @Value("${borrower-portal.base-url}")
     private String borrowerBaseUrl;
@@ -61,7 +64,32 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public TokenResponse refresh(RefreshTokenRequest request) {
-        return null;
+        String hash = sha256(request.refreshToken());
+        RefreshTokenDocument stored = refreshTokenRepository.findByTokenHash(hash)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid refresh token"));
+
+        if (stored.isRevoked() || stored.getExpiresAt().isBefore(Instant.now())) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Refresh token expired or revoked");
+        }
+
+        UserAccountDocument user = userRepository.findById(stored.getUserId())
+            .filter(UserAccountDocument::isActive)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User account inactive"));
+
+        // Rotate refresh token
+        stored.setRevoked(true);
+        refreshTokenRepository.save(stored);
+
+        String newAccessToken = jwtTokenProvider.mintStaffAccessToken(user);
+        String newRefreshToken = issueRefreshToken(user.getUserId());
+
+        return new TokenResponse(
+            newAccessToken,
+            newRefreshToken,
+            "Bearer",
+            jwtTokenProvider.getAccessTokenTtlSeconds(),
+            toSummary(user, null)
+        );
     }
 
     @Override
