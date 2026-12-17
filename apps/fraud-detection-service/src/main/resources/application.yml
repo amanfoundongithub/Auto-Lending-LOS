@@ -1,0 +1,23 @@
+server:
+  port: 9963
+
+spring:
+  profiles:
+    active: local
+  application:
+    name: fraud-detection-service
+  data:
+    mongodb:
+      auto-index-creation: true
+
+fraud:
+  thresholds:
+    hold-score: 45
+    auto-decline-score: 80
+    powerbooking-variance-pct: 10.0
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
