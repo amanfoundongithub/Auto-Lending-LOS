@@ -4,6 +4,9 @@ import com.autolos.contracts.dto.*;
 import com.autolos.contracts.enums.FraudDisposition;
 import com.autolos.contracts.enums.FraudRecommendedAction;
 import com.autolos.contracts.enums.FraudRiskLevel;
+import com.autolos.contracts.events.DomainEvent;
+import com.autolos.contracts.events.FraudAlertRaisedEvent;
+import com.autolos.contracts.events.FraudCaseResolvedEvent;
 import com.autolos.fraud.domain.FraudAssessmentDocument;
 import com.autolos.fraud.domain.FraudCaseDocument;
 import com.autolos.fraud.domain.VelocityFingerprintDocument;
@@ -11,7 +14,10 @@ import com.autolos.fraud.repository.FraudAssessmentRepository;
 import com.autolos.fraud.repository.FraudCaseRepository;
 import com.autolos.fraud.repository.VelocityFingerprintRepository;
 import com.autolos.fraud.service.FraudRuleEngineService;
+import com.autolos.logging.CorrelationIdFilter;
+import com.autolos.messaging.EventPublisher;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -33,6 +39,7 @@ public class FraudRuleEngineServiceImpl implements FraudRuleEngineService {
     private final FraudAssessmentRepository assessmentRepository;
     private final VelocityFingerprintRepository fingerprintRepository;
     private final FraudCaseRepository caseRepository;
+    private final EventPublisher eventPublisher;
 
     @Value("${fraud.thresholds.hold-score:45}")
     private int holdScoreThreshold;
@@ -161,7 +168,30 @@ public class FraudRuleEngineServiceImpl implements FraudRuleEngineService {
         assessment.setTriggeredSignals(signals);
         assessment.setCaseId(caseId);
 
-        return toResponse(assessmentRepository.save(assessment));
+        FraudAssessmentDocument saved = assessmentRepository.save(assessment);
+
+        if (saved.isFundingBlocked()) {
+           FraudAlertRaisedEvent payload = new FraudAlertRaisedEvent(
+                saved.getApplicationId(),
+                saved.getCaseId(),
+                saved.getDealerId(),
+                saved.getFraudScore(),
+                saved.getRiskLevel(),
+                saved.getTriggeredSignals().stream().map(FraudSignalDto::ruleCode).toList(),
+                saved.isFundingBlocked(),
+                Instant.now()
+            );
+            eventPublisher.publish(new DomainEvent<>(
+                UUID.randomUUID().toString(),
+                "FRAUD_ALERT_RAISED",
+                saved.getApplicationId(),
+                MDC.get(CorrelationIdFilter.MDC_KEY),
+                Instant.now(),
+                payload
+            ));
+        }
+
+        return toResponse(saved);
     }
 
     @Override
@@ -206,6 +236,29 @@ public class FraudRuleEngineServiceImpl implements FraudRuleEngineService {
         assessment.setRecommendedAction(request.resolution() == FraudDisposition.CONFIRMED_FRAUD
             ? FraudRecommendedAction.AUTO_DECLINE
             : FraudRecommendedAction.PROCEED);
+
+        FraudAssessmentDocument saved = assessmentRepository.save(assessment);
+        String eventType = fraudCase.getStatus() == FraudDisposition.CONFIRMED_FRAUD
+            ? "FRAUD_CONFIRMED"
+            : "FRAUD_HOLD_CLEARED";
+
+        FraudCaseResolvedEvent payload = new FraudCaseResolvedEvent(
+            fraudCase.getApplicationId(),
+            fraudCase.getCaseId(),
+            fraudCase.getStatus(),
+            saved.isFundingBlocked(),
+            fraudCase.isEntityBlacklisted(),
+            fraudCase.getResolvedByUserId(),
+            Instant.now()
+        );
+        eventPublisher.publish(new DomainEvent<>(
+            UUID.randomUUID().toString(),
+            eventType,
+            saved.getApplicationId(),
+            MDC.get(CorrelationIdFilter.MDC_KEY),
+            Instant.now(),
+            payload
+        ));
 
         return toResponse(assessmentRepository.save(assessment));
     }
