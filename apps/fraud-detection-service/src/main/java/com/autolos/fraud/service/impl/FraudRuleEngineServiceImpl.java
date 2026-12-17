@@ -180,7 +180,33 @@ public class FraudRuleEngineServiceImpl implements FraudRuleEngineService {
 
     @Override
     public FraudAssessmentResponse resolveCase(String caseId, ResolveFraudCaseRequest request, String analystUserId) {
-        return null;
+        if (request.resolution() != FraudDisposition.FALSE_POSITIVE
+            && request.resolution() != FraudDisposition.CONFIRMED_FRAUD) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Resolution must be FALSE_POSITIVE or CONFIRMED_FRAUD");
+        }
+
+        FraudCaseDocument fraudCase = caseRepository.findById(caseId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Fraud case not found: " + caseId));
+
+        fraudCase.setStatus(request.resolution());
+        fraudCase.setAnalystNotes(request.analystNotes());
+        fraudCase.setEntityBlacklisted(request.blacklistEntity());
+        fraudCase.setResolvedByUserId(analystUserId);
+        fraudCase.setResolvedAt(Instant.now());
+        caseRepository.save(fraudCase);
+
+        FraudAssessmentDocument assessment = assessmentRepository.findByApplicationId(fraudCase.getApplicationId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                "Associated fraud assessment not found for application: " + fraudCase.getApplicationId()));
+
+        assessment.setDisposition(request.resolution());
+        assessment.setFundingBlocked(request.resolution() == FraudDisposition.CONFIRMED_FRAUD);
+        assessment.setRecommendedAction(request.resolution() == FraudDisposition.CONFIRMED_FRAUD
+            ? FraudRecommendedAction.AUTO_DECLINE
+            : FraudRecommendedAction.PROCEED);
+
+        return toResponse(assessmentRepository.save(assessment));
     }
 
     @Override
