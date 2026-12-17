@@ -173,7 +173,9 @@ public class FraudRuleEngineServiceImpl implements FraudRuleEngineService {
 
     @Override
     public List<FraudCaseDocument> listCases(FraudDisposition status) {
-        return List.of();
+        return status != null
+            ? caseRepository.findAllByStatusOrderByCreatedAtDesc(status)
+            : caseRepository.findAll();
     }
 
     @Override
