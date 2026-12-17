@@ -54,6 +54,9 @@ public class RabbitEventPublisher implements EventPublisher {
             case "CUSTOMER_VERIFICATION_REQUESTED" -> MessagingConstants.ROUTING_KEY_CUSTOMER_IDENTITY_VERIFICATION;
             case "CUSTOMER_VERIFICATION_COMPLETED" -> MessagingConstants.ROUTING_KEY_CUSTOMER_IDENTITY_VERIFICATION_COMPLETED;
             case "INCOME_ASSESSMENT_COMPLETED" -> MessagingConstants.ROUTING_KEY_INCOME_ASSESSMENT_COMPLETED;
+            case "FRAUD_ALERT_RAISED" -> MessagingConstants.ROUTING_KEY_FRAUD_ALERT_RAISED;
+            case "FRAUD_HOLD_CLEARED" -> MessagingConstants.ROUTING_KEY_FRAUD_HOLD_CLEARED;
+            case "FRAUD_CONFIRMED" -> MessagingConstants.ROUTING_KEY_FRAUD_CONFIRMED;
 			default -> "autolos.event." + eventType.toLowerCase();
 		};
 	}
