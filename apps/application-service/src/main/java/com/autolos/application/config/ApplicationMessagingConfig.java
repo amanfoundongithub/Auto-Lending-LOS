@@ -3,10 +3,7 @@ package com.autolos.application.config;
 import com.autolos.messaging.EventPublisher;
 import com.autolos.messaging.MessagingConstants;
 import com.autolos.messaging.impl.RabbitEventPublisher;
-import org.springframework.amqp.core.Binding;
-import org.springframework.amqp.core.BindingBuilder;
-import org.springframework.amqp.core.Queue;
-import org.springframework.amqp.core.TopicExchange;
+import org.springframework.amqp.core.*;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -101,6 +98,48 @@ public class ApplicationMessagingConfig {
         return BindingBuilder.bind(applicationIncomeVerifiedQueue)
             .to(autoLosTopicExchange)
             .with(MessagingConstants.ROUTING_KEY_INCOME_ASSESSMENT_COMPLETED);
+    }
+
+    @Bean
+    public Queue applicationFraudAlertRaisedQueue() {
+        return QueueBuilder.durable(MessagingConstants.QUEUE_APPLICATION_FRAUD_ALERT_RAISED).build();
+    }
+
+    @Bean
+    public Binding bindApplicationFraudAlertRaised(
+        Queue applicationFraudAlertRaisedQueue,
+        TopicExchange autoLosTopicExchange) {
+        return BindingBuilder.bind(applicationFraudAlertRaisedQueue)
+            .to(autoLosTopicExchange)
+            .with(MessagingConstants.ROUTING_KEY_FRAUD_ALERT_RAISED);
+    }
+
+    @Bean
+    Queue applicationFraudHoldClearedQueue() {
+        return QueueBuilder.durable(MessagingConstants.QUEUE_APPLICATION_FRAUD_HOLD_CLEARED).build();
+    }
+
+    @Bean
+    Binding bindApplicationFraudHoldCleared(
+        Queue applicationFraudHoldClearedQueue,
+        TopicExchange autoLosTopicExchange) {
+        return BindingBuilder.bind(applicationFraudHoldClearedQueue)
+            .to(autoLosTopicExchange)
+            .with(MessagingConstants.ROUTING_KEY_FRAUD_HOLD_CLEARED);
+    }
+
+    @Bean
+    Queue applicationFraudConfirmedQueue() {
+        return QueueBuilder.durable(MessagingConstants.QUEUE_APPLICATION_FRAUD_CONFIRMED).build();
+    }
+
+    @Bean
+    Binding bindApplicationFraudConfirmed(
+        Queue applicationFraudConfirmedQueue,
+        TopicExchange autoLosTopicExchange) {
+        return BindingBuilder.bind(applicationFraudConfirmedQueue)
+            .to(autoLosTopicExchange)
+            .with(MessagingConstants.ROUTING_KEY_FRAUD_CONFIRMED);
     }
 
 }
