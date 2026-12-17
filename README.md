@@ -45,6 +45,14 @@ or `CONFIRMED_FRAUD` and `analystNotes`. A false positive resumes the prior
 stage; confirmed fraud declines the application. Review requests are rejected
 once funding is pending or complete.
 
+For a confirmed-fraud decline, the document service generates a multi-page draft PDF and the
+application response exposes its `adverseActionNoticeId`. Download it at
+`GET /api/v1/documents/{noticeId}/download` on the document service. The notice
+template, decision reason, and required disclosures require legal/compliance review
+before the notice is sent. Previously generated notices retain their original format.
+The current PDF font supports Western European text; notices containing
+unsupported characters fail generation rather than silently dropping them.
+
 The initial assessment uses data available at submission; rules requiring later
 credit scores or an independently sourced factory book value cannot run until
 those inputs are available. The hold and funding services communicate

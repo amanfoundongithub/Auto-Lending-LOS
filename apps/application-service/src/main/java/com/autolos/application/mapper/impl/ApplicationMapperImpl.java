@@ -168,7 +168,8 @@ public class ApplicationMapperImpl implements ApplicationMapper {
         return doc.getDealerOptions().stream().filter(DealerOptionDetails::isSelected).findFirst().orElse(null);
     }
 
-    private ApplicantDto toApplicantDto(ApplicantDetails applicant) {
+    @Override
+    public ApplicantDto toApplicantDto(ApplicantDetails applicant) {
         if (applicant == null) return null;
         ApplicantDetails.Employment employment = applicant.getEmployment();
         BigDecimal income = employment == null ? null : zeroIfNull(employment.getStatedGrossMonthlyIncome())

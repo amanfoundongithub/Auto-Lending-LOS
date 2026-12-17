@@ -4,6 +4,8 @@ import com.autolos.document.models.UploadDocumentRequest;
 import com.autolos.document.models.UploadDocumentResponse;
 import com.autolos.document.service.DocumentUploadService;
 import com.autolos.document.storage.StorageService;
+import com.autolos.document.repository.DocumentRepository;
+import com.autolos.document.storage.StoragePort;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.HttpStatus;
@@ -21,6 +23,25 @@ public class DocumentController {
 
     private final StorageService storageService;
     private final DocumentUploadService uploadService;
+    private final DocumentRepository documentRepository;
+    private final StoragePort storagePort;
+
+    @GetMapping("/{documentId}/download")
+    public ResponseEntity<byte[]> download(@PathVariable String documentId) {
+        var document = documentRepository.findByDocumentId(documentId)
+            .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                HttpStatus.NOT_FOUND, "Document not found: " + documentId));
+        if (document.getStorageLocation() == null) {
+            throw new IllegalStateException("Document has no storage location: " + documentId);
+        }
+        byte[] content = storagePort.retrieve(document.getStorageLocation());
+        return ResponseEntity.ok()
+            .contentType(MediaType.parseMediaType(document.getContentType()))
+            .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
+                org.springframework.http.ContentDisposition.attachment().filename(document.getFileName()).build().toString())
+            .contentLength(content.length)
+            .body(content);
+    }
 
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<UploadDocumentResponse> uploadDocument(

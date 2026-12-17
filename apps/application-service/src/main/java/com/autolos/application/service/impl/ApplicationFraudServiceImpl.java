@@ -9,11 +9,20 @@ import com.autolos.application.service.FraudReviewClient;
 import com.autolos.contracts.dto.FraudAssessmentResponse;
 import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.enums.FraudDisposition;
+import com.autolos.contracts.dto.ApplicantDto;
+import com.autolos.contracts.events.ApplicationDeclinedPayload;
+import com.autolos.contracts.events.DomainEvent;
+import com.autolos.logging.CorrelationIdFilter;
+import com.autolos.messaging.EventPublisher;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.EnumSet;
+import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
+import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -25,6 +34,7 @@ public class ApplicationFraudServiceImpl implements ApplicationFraudService {
     private final ApplicationRepository repository;
     private final FraudReviewClient fraudClient;
     private final ApplicationMapper mapper;
+    private final EventPublisher eventPublisher;
 
     @Override
     public ApplicationDocument evaluateSubmission(ApplicationDocument app) {
@@ -128,8 +138,13 @@ public class ApplicationFraudServiceImpl implements ApplicationFraudService {
         }
         app.setFraudHoldActive(true);
         app.setFraudCaseId(caseId);
+        boolean alreadyConfirmed = "CONFIRMED_FRAUD".equals(app.getFraudStatus());
         app.setFraudStatus("CONFIRMED_FRAUD");
         if (app.getStatus() != ApplicationStatus.FUNDED) {
+            if (!alreadyConfirmed && app.getStatus() != ApplicationStatus.DECIDED_DECLINED
+                && app.getStatusBeforeFraudHold() != ApplicationStatus.DECIDED_DECLINED) {
+                app.setFraudDeclinedAt(Instant.now());
+            }
             app.setStatus(ApplicationStatus.DECIDED_DECLINED);
         }
         app.setStatusBeforeFraudHold(null);
@@ -137,9 +152,27 @@ public class ApplicationFraudServiceImpl implements ApplicationFraudService {
         app.setPendingFraudContractId(null);
         app.setPendingFraudContractDocumentId(null);
         app.setUpdatedAt(Instant.now());
-        repository.save(app);
+        app = repository.save(app);
+        if (app.getStatus() == ApplicationStatus.DECIDED_DECLINED && app.getFraudDeclinedAt() != null) {
+            publishFraudDecline(app, caseId);
+        }
+    }
 
-        // TODO: emit APPLICATION_DECLINED so document-service generates an adverse action notice
+    private void publishFraudDecline(ApplicationDocument app, String caseId) {
+        ApplicantDto primary = mapper.toApplicantDto(app.getPrimaryApplicant());
+        if (primary == null) {
+            throw new IllegalStateException("Cannot generate fraud decline notice without primary applicant: " + app.getId());
+        }
+        List<ApplicantDto> coApplicants = app.getCoApplicants() == null ? List.of()
+            : app.getCoApplicants().stream().map(mapper::toApplicantDto).toList();
+        ApplicationDeclinedPayload payload = new ApplicationDeclinedPayload(
+            app.getId(), app.getDealerId(), app.getCustomerId(), primary,
+            coApplicants.isEmpty() ? null : coApplicants.getFirst(), null, null, null,
+            List.of("Confirmed fraud in the application"), app.getFraudDeclinedAt(), coApplicants, List.of());
+        String eventId = UUID.nameUUIDFromBytes(
+            ("fraud-decline:" + app.getId() + ":" + caseId).getBytes(StandardCharsets.UTF_8)).toString();
+        eventPublisher.publish(new DomainEvent<>(eventId, "APPLICATION_DECLINED", app.getId(),
+            MDC.get(CorrelationIdFilter.MDC_KEY), app.getFraudDeclinedAt(), payload));
     }
 
     private ApplicationDocument findByIdOrThrow(String applicationId) {

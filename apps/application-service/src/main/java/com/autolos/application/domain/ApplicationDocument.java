@@ -106,6 +106,7 @@ public class ApplicationDocument {
     private DecisionRenderedPayload pendingFraudDecision;
     private String pendingFraudContractId;
     private String pendingFraudContractDocumentId;
+    private Instant fraudDeclinedAt;
 
     @Indexed
     private Instant expiresAt;

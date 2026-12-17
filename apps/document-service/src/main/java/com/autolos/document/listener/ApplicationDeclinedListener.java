@@ -28,7 +28,7 @@ public class ApplicationDeclinedListener {
         }
         try {
             log.info("[RABBITMQ CONSUME] Received ApplicationDeclinedEvent for AppId='{}'", event.payload().applicationId());
-            adverseActionNoticeService.generateNotice(event.payload());
+            adverseActionNoticeService.generateNotice(event.eventId(), event.payload());
         } finally {
             MDC.remove(CorrelationIdFilter.MDC_KEY);
         }
