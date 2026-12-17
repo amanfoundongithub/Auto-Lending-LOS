@@ -27,6 +27,9 @@ logs/
 *.pem
 *.key
 
+# Directory
+.venv/
+
 # Data directory
 data/
 
