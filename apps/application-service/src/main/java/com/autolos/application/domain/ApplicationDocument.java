@@ -97,6 +97,11 @@ public class ApplicationDocument {
     private com.autolos.contracts.dto.DealStructureDto dealStructure;
     private com.autolos.contracts.dto.VehicleDto vehicle;
 
+    private boolean fraudHoldActive;
+    private String fraudCaseId;
+    private Integer fraudScore;
+    private String fraudStatus;
+
     @Indexed
     private Instant expiresAt;
 
