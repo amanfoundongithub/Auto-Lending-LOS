@@ -6,6 +6,8 @@ import com.autolos.application.mapper.ApplicationMapper;
 import com.autolos.application.models.ApplicationResponse;
 import com.autolos.application.repository.ApplicationRepository;
 import com.autolos.application.service.ApplicationSubmissionService;
+import com.autolos.application.service.ApplicationFraudService;
+import com.autolos.application.service.FraudHoldGuard;
 import com.autolos.application.validator.SubmissionReadinessValidator;
 import com.autolos.contracts.constants.ApplicationEvents;
 import com.autolos.contracts.enums.ApplicationStatus;
@@ -35,6 +37,7 @@ public class ApplicationSubmissionServiceImpl implements ApplicationSubmissionSe
     private static final List<ApplicationStatus> ACTIVE_STATUSES = List.copyOf(EnumSet.of(
         ApplicationStatus.SUBMITTED,
         ApplicationStatus.IN_REVIEW,
+        ApplicationStatus.UNDER_FRAUD_REVIEW,
         ApplicationStatus.PENDING_MANUAL_REVIEW,
         ApplicationStatus.DECIDED_APPROVED,
         ApplicationStatus.DECIDED_CONDITIONALLY_APPROVED,
@@ -52,6 +55,7 @@ public class ApplicationSubmissionServiceImpl implements ApplicationSubmissionSe
     private final ApplicationRepository repository;
     private final EventPublisher eventPublisher;
     private final SubmissionReadinessValidator submissionReadinessValidator;
+    private final ApplicationFraudService fraudService;
 
     @Override
     public ApplicationResponse submit(String applicationId, String idempotencyKey) {
@@ -61,20 +65,27 @@ public class ApplicationSubmissionServiceImpl implements ApplicationSubmissionSe
                 HttpStatus.NOT_FOUND, "Application not found: " + applicationId));
 
         if (application.getStatus() != ApplicationStatus.DRAFT) {
-            if (idempotencyKey != null && idempotencyKey.equals(application.getSubmissionIdempotencyKey())) {
-                log.info("[APPLICATION_SUBMIT] Idempotent retry for applicationId={}", applicationId);
-                if (!application.isSubmissionEventDispatched()) {
-                    publishSubmissionEvent(application);
-                    application.setSubmissionEventDispatched(true);
-                    application.setUpdatedAt(Instant.now());
-                    application = repository.save(application);
+            if ("PENDING_AUTO".equals(application.getFraudStatus())
+                && java.util.Objects.equals(idempotencyKey, application.getSubmissionIdempotencyKey())) {
+                application = fraudService.evaluateSubmission(application);
+                if (!application.isFraudHoldActive()) {
+                    application = dispatchSubmission(application);
                 }
                 return mapper.toResponse(application);
             }
+            if (idempotencyKey != null && idempotencyKey.equals(application.getSubmissionIdempotencyKey())) {
+                log.info("[APPLICATION_SUBMIT] Idempotent retry for applicationId={}", applicationId);
+                if (!application.isFraudHoldActive() && !application.isSubmissionEventDispatched()) {
+                    application = dispatchSubmission(application);
+                }
+                return mapper.toResponse(application);
+            }
+            FraudHoldGuard.requireNoHold(application);
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                 "Application " + applicationId + " cannot be submitted from state " + application.getStatus());
         }
 
+        FraudHoldGuard.requireNoHold(application);
         List<String> validationErrors = submissionReadinessValidator.validate(application);
         if (!validationErrors.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
@@ -101,20 +112,40 @@ public class ApplicationSubmissionServiceImpl implements ApplicationSubmissionSe
         application.setSubmissionIdempotencyKey(idempotencyKey);
         application.setSubmittedAt(now);
         application.setExpiresAt(now.plus(30, ChronoUnit.DAYS));
-        application.setStatus(ApplicationStatus.SUBMITTED);
+        application.setStatusBeforeFraudHold(ApplicationStatus.SUBMITTED);
+        application.setStatus(ApplicationStatus.UNDER_FRAUD_REVIEW);
+        application.setFraudHoldActive(true);
+        application.setFraudStatus("PENDING_AUTO");
         application.setSubmissionEventDispatched(false);
         application.setUpdatedAt(now);
 
-        // Persist the state transition first. If publishing fails, the matching idempotent retry
-        // will dispatch the event and complete the operation.
         application = repository.save(application);
-        publishSubmissionEvent(application);
-        application.setSubmissionEventDispatched(true);
-        application.setUpdatedAt(Instant.now());
-        application = repository.save(application);
+        application = fraudService.evaluateSubmission(application);
+        if (!application.isFraudHoldActive()) {
+            application = dispatchSubmission(application);
+        }
 
         log.info("[APPLICATION_SUBMIT] Successfully submitted applicationId={}", applicationId);
         return mapper.toResponse(application);
+    }
+
+    @Override
+    public void resumeSubmission(String applicationId) {
+        ApplicationDocument app = repository.findById(applicationId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Application not found: " + applicationId));
+        if (!app.isSubmissionEventDispatched() && app.getSubmittedAt() != null
+            && app.getStatus() == ApplicationStatus.SUBMITTED) {
+            FraudHoldGuard.requireNoHold(app);
+            dispatchSubmission(app);
+        }
+    }
+
+    private ApplicationDocument dispatchSubmission(ApplicationDocument app) {
+        FraudHoldGuard.requireNoHold(app);
+        publishSubmissionEvent(app);
+        app.setSubmissionEventDispatched(true);
+        app.setUpdatedAt(Instant.now());
+        return repository.save(app);
     }
 
     private void publishSubmissionEvent(ApplicationDocument application) {

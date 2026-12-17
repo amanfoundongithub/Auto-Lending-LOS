@@ -6,6 +6,7 @@ import com.autolos.application.models.ApplicationResponse;
 import com.autolos.application.repository.ApplicationRepository;
 import com.autolos.application.service.ApplicationContractService;
 import com.autolos.application.service.ApplicationStipService;
+import com.autolos.application.service.FraudHoldGuard;
 import com.autolos.contracts.enums.ApplicationStatus;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -56,6 +57,7 @@ public class ApplicationStipServiceImpl implements ApplicationStipService {
         ApplicationDocument doc = repository.findById(applicationId)
             .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
 
+        FraudHoldGuard.requireNoHold(doc);
         if (doc.getStipulations() != null) {
             doc.getStipulations().stream()
                 .filter(s -> s.getStipulationCode().equalsIgnoreCase(stipCode))

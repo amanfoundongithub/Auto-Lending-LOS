@@ -8,6 +8,7 @@ import com.autolos.application.models.ApplicationResponse;
 import com.autolos.application.repository.ApplicationRepository;
 import com.autolos.application.service.ApplicationContractService;
 import com.autolos.application.service.ApplicationDecisionService;
+import com.autolos.application.service.FraudHoldGuard;
 import com.autolos.contracts.dto.ManualUnderwritingDecisionRequest;
 import com.autolos.contracts.dto.PolicyOverrideRecord;
 import com.autolos.contracts.enums.ApplicationStatus;
@@ -42,6 +43,11 @@ public class ApplicationDecisionServiceImpl implements ApplicationDecisionServic
 
         log.info("[APPLICATION_DECISION_UPDATE] Received decision update request for applicationId={}", applicationId);
         ApplicationDocument draft = repository.findById(applicationId).orElse(null);
+        if (draft != null && draft.isFraudHoldActive()) {
+            draft.setPendingFraudDecision(payload);
+            repository.save(draft);
+            return;
+        }
         if (draft != null && draft.getStatus() == ApplicationStatus.DRAFT) {
             updateDraftDecision(draft, payload);
             return;
@@ -88,6 +94,7 @@ public class ApplicationDecisionServiceImpl implements ApplicationDecisionServic
         doc.setRateLockExpiresAt(Instant.now().plus(14, ChronoUnit.DAYS));
 
         applyRenderedDecision(doc, payload);
+        doc.setPendingFraudDecision(null);
         doc.setUpdatedAt(Instant.now());
         repository.save(doc);
     }
@@ -164,6 +171,7 @@ public class ApplicationDecisionServiceImpl implements ApplicationDecisionServic
     @Override
     public ApplicationResponse applyUnderwriterDecision(String applicationId, ManualUnderwritingDecisionRequest request) {
         ApplicationDocument doc = findApplication(applicationId);
+        FraudHoldGuard.requireNoHold(doc);
         requireManualReview(doc);
 
         if ("DECLINE".equalsIgnoreCase(request.action())) {

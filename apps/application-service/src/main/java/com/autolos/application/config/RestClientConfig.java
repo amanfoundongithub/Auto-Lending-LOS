@@ -20,6 +20,14 @@ public class RestClientConfig {
     @Value("${services.dealer.url}")
     private String dealerServiceUrl;
 
+    @Value("${services.fraud.url}")
+    private String fraudServiceUrl;
+
+    @Bean("fraudClient")
+    RestClient fraudClient() {
+        return RestClient.builder().baseUrl(fraudServiceUrl).build();
+    }
+
     @Bean("decisionClient")
     RestClient decisionClient() {
         return RestClient.builder()

@@ -52,6 +52,23 @@ public class FraudRuleEngineServiceImpl implements FraudRuleEngineService {
 
     @Override
     public FraudAssessmentResponse evaluate(FraudEvaluateRequest req) {
+        return evaluate(req, false);
+    }
+
+    @Override
+    public FraudAssessmentResponse requestReview(FraudEvaluateRequest req) {
+        return evaluate(req, true);
+    }
+
+    private FraudAssessmentResponse evaluate(FraudEvaluateRequest req, boolean manualReview) {
+        var existing = assessmentRepository.findByApplicationId(req.applicationId());
+        if (existing.isPresent() && existing.get().getDisposition() == FraudDisposition.INVESTIGATING) {
+            publishAlert(existing.get());
+            return toResponse(existing.get());
+        }
+        if (existing.isPresent() && existing.get().getDisposition() == FraudDisposition.CONFIRMED_FRAUD) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Fraud has already been confirmed");
+        }
         List<FraudSignalDto> signals = new ArrayList<>();
         List<CoApplicantFraudInput> coApplicants = req.coApplicants() != null ? req.coApplicants() : List.of();
         Instant windowStart = Instant.now().minus(30, ChronoUnit.DAYS);
@@ -134,6 +151,9 @@ public class FraudRuleEngineServiceImpl implements FraudRuleEngineService {
         int totalScore = Math.min(100, signals.stream().mapToInt(FraudSignalDto::scoreContribution).sum());
         FraudRiskLevel riskLevel = resolveRiskLevel(totalScore);
         FraudRecommendedAction action = resolveAction(totalScore);
+        if (manualReview && action == FraudRecommendedAction.PROCEED) {
+            action = FraudRecommendedAction.HOLD_FOR_INVESTIGATION;
+        }
         boolean fundingBlocked = action != FraudRecommendedAction.PROCEED;
         FraudDisposition disposition = fundingBlocked ? FraudDisposition.INVESTIGATING : FraudDisposition.CLEAR;
 
@@ -148,6 +168,10 @@ public class FraudRuleEngineServiceImpl implements FraudRuleEngineService {
             fraudCase.setFraudScore(totalScore);
             fraudCase.setStatus(FraudDisposition.INVESTIGATING);
             fraudCase.setSignals(signals);
+            fraudCase.setResolvedAt(null);
+            fraudCase.setResolvedByUserId(null);
+            fraudCase.setAnalystNotes(null);
+            fraudCase.setEntityBlacklisted(false);
             caseId = caseRepository.save(fraudCase).getCaseId();
         }
 
@@ -171,7 +195,14 @@ public class FraudRuleEngineServiceImpl implements FraudRuleEngineService {
         FraudAssessmentDocument saved = assessmentRepository.save(assessment);
 
         if (saved.isFundingBlocked()) {
-           FraudAlertRaisedEvent payload = new FraudAlertRaisedEvent(
+            publishAlert(saved);
+        }
+
+        return toResponse(saved);
+    }
+
+    private void publishAlert(FraudAssessmentDocument saved) {
+        FraudAlertRaisedEvent payload = new FraudAlertRaisedEvent(
                 saved.getApplicationId(),
                 saved.getCaseId(),
                 saved.getDealerId(),
@@ -181,7 +212,7 @@ public class FraudRuleEngineServiceImpl implements FraudRuleEngineService {
                 saved.isFundingBlocked(),
                 Instant.now()
             );
-            eventPublisher.publish(new DomainEvent<>(
+        eventPublisher.publish(new DomainEvent<>(
                 UUID.randomUUID().toString(),
                 "FRAUD_ALERT_RAISED",
                 saved.getApplicationId(),
@@ -189,9 +220,6 @@ public class FraudRuleEngineServiceImpl implements FraudRuleEngineService {
                 Instant.now(),
                 payload
             ));
-        }
-
-        return toResponse(saved);
     }
 
     @Override
@@ -220,6 +248,10 @@ public class FraudRuleEngineServiceImpl implements FraudRuleEngineService {
         FraudCaseDocument fraudCase = caseRepository.findById(caseId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Fraud case not found: " + caseId));
 
+        if (fraudCase.getStatus() != FraudDisposition.INVESTIGATING
+            && fraudCase.getStatus() != request.resolution()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Fraud case has already been resolved");
+        }
         fraudCase.setStatus(request.resolution());
         fraudCase.setAnalystNotes(request.analystNotes());
         fraudCase.setEntityBlacklisted(request.blacklistEntity());

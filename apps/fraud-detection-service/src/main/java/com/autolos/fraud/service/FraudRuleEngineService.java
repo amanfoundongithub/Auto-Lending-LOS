@@ -11,6 +11,7 @@ import java.util.List;
 public interface FraudRuleEngineService {
 
     FraudAssessmentResponse evaluate(FraudEvaluateRequest req);
+    FraudAssessmentResponse requestReview(FraudEvaluateRequest req);
     FraudAssessmentResponse getByApplicationId(String applicationId);
 
     List<FraudCaseDocument> listCases(FraudDisposition status);

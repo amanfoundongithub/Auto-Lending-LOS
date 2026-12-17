@@ -5,6 +5,7 @@ import com.autolos.application.mapper.ApplicationMapper;
 import com.autolos.application.models.ApplicationResponse;
 import com.autolos.application.repository.ApplicationRepository;
 import com.autolos.application.service.ApplicationFundingService;
+import com.autolos.application.service.FraudHoldGuard;
 import com.autolos.contracts.constants.ApplicationEvents;
 import com.autolos.contracts.dto.DealerReserveDetails;
 import com.autolos.contracts.dto.TradeInDetailsDto;
@@ -35,6 +36,7 @@ public class ApplicationFundingServiceImpl implements ApplicationFundingService 
         ApplicationDocument doc = repository.findById(applicationId)
             .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
 
+        FraudHoldGuard.requireNoHold(doc);
         if (doc.getStatus() != ApplicationStatus.CONTRACT_SIGNED) {
             throw new IllegalStateException(
                 "Application must be in CONTRACT_SIGNED state to request funding. Current: " + doc.getStatus());

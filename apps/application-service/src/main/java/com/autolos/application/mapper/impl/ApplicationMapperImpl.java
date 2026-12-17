@@ -55,7 +55,11 @@ public class ApplicationMapperImpl implements ApplicationMapper {
             doc.getIncomeVerificationResult(),
             doc.getLoanId(),
             doc.getFundedAt(),
-            doc.getCreatedAt());
+            doc.getCreatedAt(),
+            doc.isFraudHoldActive(),
+            doc.getFraudCaseId(),
+            doc.getFraudScore(),
+            doc.getFraudStatus());
     }
 
     @Override

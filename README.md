@@ -23,6 +23,34 @@ and skips unfinished app scaffolds. Service logs share the terminal; press
 Ctrl+C to stop all services. If one exits, the script stops the others.
 Configure MongoDB and RabbitMQ in the local files for the services that use them.
 
+## Fraud review in the loan lifecycle
+
+The application service evaluates fraud when an application is submitted. The
+fraud service defaults to `http://localhost:9963`; set `FRAUD_SERVICE_URL` to
+override it. A flagged application remains on hold and underwriting is not
+started until the case is cleared. If the fraud service is unavailable, the
+application stays on hold; retry the submission with the same idempotency key.
+
+To request a manual review before funding starts:
+
+```sh
+curl -X POST http://localhost:18083/api/v1/applications/APP_ID/fraud-review
+```
+
+Manual review always creates a case, including for low scores. If the request
+fails, retry the same endpoint. Application responses include `fraudHoldActive`,
+`fraudCaseId`, `fraudScore`, and `fraudStatus`. Resolve a case through
+`POST /api/v1/fraud/cases/{caseId}/resolve` with resolution `FALSE_POSITIVE`
+or `CONFIRMED_FRAUD` and `analystNotes`. A false positive resumes the prior
+stage; confirmed fraud declines the application. Review requests are rejected
+once funding is pending or complete.
+
+The initial assessment uses data available at submission; rules requiring later
+credit scores or an independently sourced factory book value cannot run until
+those inputs are available. The hold and funding services communicate
+asynchronously: a hold raised outside the application flow cannot reliably
+stop a funding request already in flight.
+
 ## Test dealer markup and EPO clawback
 
 These examples call the services directly: decision service on port 8084 and

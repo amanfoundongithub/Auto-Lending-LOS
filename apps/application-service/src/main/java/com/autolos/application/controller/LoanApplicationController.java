@@ -32,6 +32,7 @@ public class LoanApplicationController {
     private final ApplicationDecisionService     decisionService;
     private final ApplicationCounterOfferService counterOfferService;
     private final ApplicationDraftService        draftService;
+    private final ApplicationFraudService        fraudService;
 
     @PostMapping
     public ResponseEntity<ApplicationResponse> createDraft(
@@ -63,6 +64,11 @@ public class LoanApplicationController {
         @PathVariable String id
     ) {
         return lifecycleService.getById(id).map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
+    }
+
+    @PostMapping("/{id}/fraud-review")
+    public ResponseEntity<ApplicationResponse> requestFraudReview(@PathVariable String id) {
+        return ResponseEntity.ok(fraudService.requestReview(id));
     }
 
     @PostMapping("/{id}/stipulations/{stipCode}/verify")

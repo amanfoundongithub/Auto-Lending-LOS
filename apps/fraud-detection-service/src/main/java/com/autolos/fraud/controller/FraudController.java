@@ -25,6 +25,11 @@ public class FraudController {
         return ResponseEntity.ok(fraudRuleEngineService.evaluate(request));
     }
 
+    @PostMapping("/review")
+    public ResponseEntity<FraudAssessmentResponse> requestReview(@Valid @RequestBody FraudEvaluateRequest request) {
+        return ResponseEntity.ok(fraudRuleEngineService.requestReview(request));
+    }
+
     @GetMapping("/applications/{applicationId}")
     public ResponseEntity<FraudAssessmentResponse> getByApplicationId(@PathVariable String applicationId) {
         return ResponseEntity.ok(fraudRuleEngineService.getByApplicationId(applicationId));

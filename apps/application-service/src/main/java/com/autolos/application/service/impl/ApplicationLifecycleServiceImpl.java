@@ -7,6 +7,7 @@ import com.autolos.application.models.ApplicationResponse;
 import com.autolos.application.repository.ApplicationRepository;
 import com.autolos.application.service.ApplicationContractService;
 import com.autolos.application.service.ApplicationLifecycleService;
+import com.autolos.application.service.FraudHoldGuard;
 import com.autolos.contracts.dto.DealerReserveDetails;
 import com.autolos.contracts.enums.ApplicationStatus;
 import org.slf4j.Logger;
@@ -53,6 +54,7 @@ public class ApplicationLifecycleServiceImpl implements ApplicationLifecycleServ
         ApplicationDocument doc = repository.findById(applicationId)
             .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
 
+        FraudHoldGuard.requireNoHold(doc);
         if (doc.getStatus() != ApplicationStatus.RATE_EXPIRED) {
             throw new IllegalStateException(
                 "Only RATE_EXPIRED applications can be re-rated. Current: " + doc.getStatus());

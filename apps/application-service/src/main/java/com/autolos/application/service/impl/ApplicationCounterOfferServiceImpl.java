@@ -7,6 +7,7 @@ import com.autolos.application.models.ApplicationResponse;
 import com.autolos.application.repository.ApplicationRepository;
 import com.autolos.application.service.ApplicationContractService;
 import com.autolos.application.service.ApplicationCounterOfferService;
+import com.autolos.application.service.FraudHoldGuard;
 import com.autolos.contracts.dto.CounterOfferDetails;
 import com.autolos.contracts.dto.DealStructureDto;
 import com.autolos.contracts.enums.ApplicationStatus;
@@ -34,6 +35,7 @@ public class ApplicationCounterOfferServiceImpl implements ApplicationCounterOff
         ApplicationDocument doc = repository.findById(applicationId)
             .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
 
+        FraudHoldGuard.requireNoHold(doc);
         if (doc.getStatus() != ApplicationStatus.DECIDED_COUNTER_OFFER) {
             throw new IllegalStateException(
                 "Only DECIDED_COUNTER_OFFER applications can be accepted. Current: " + doc.getStatus());
@@ -89,6 +91,7 @@ public class ApplicationCounterOfferServiceImpl implements ApplicationCounterOff
         ApplicationDocument doc = repository.findById(applicationId)
             .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
 
+        FraudHoldGuard.requireNoHold(doc);
         if (doc.getStatus() != ApplicationStatus.DECIDED_COUNTER_OFFER) {
             throw new IllegalStateException(
                 "Only DECIDED_COUNTER_OFFER applications can be rejected. Current: " + doc.getStatus());

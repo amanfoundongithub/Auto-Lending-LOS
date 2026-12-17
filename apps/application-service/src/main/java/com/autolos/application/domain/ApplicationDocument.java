@@ -11,6 +11,7 @@ import com.autolos.contracts.dto.TradeInDetailsDto;
 import com.autolos.contracts.dto.TilaFeeDto;
 import com.autolos.contracts.enums.VehicleCondition;
 import com.autolos.contracts.events.IncomeVerifiedPayload;
+import com.autolos.contracts.events.DecisionRenderedPayload;
 import com.autolos.contracts.new_deal.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -101,6 +102,10 @@ public class ApplicationDocument {
     private String fraudCaseId;
     private Integer fraudScore;
     private String fraudStatus;
+    private ApplicationStatus statusBeforeFraudHold;
+    private DecisionRenderedPayload pendingFraudDecision;
+    private String pendingFraudContractId;
+    private String pendingFraudContractDocumentId;
 
     @Indexed
     private Instant expiresAt;
