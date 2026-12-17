@@ -26,6 +26,8 @@ services:
     url: http://localhost:18132
   dealer:
     url: http://localhost:18073
+  fraud:
+    url: http://localhost:9963
 
 logging:
   structured:

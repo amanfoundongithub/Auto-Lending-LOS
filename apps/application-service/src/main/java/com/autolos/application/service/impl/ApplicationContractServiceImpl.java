@@ -6,6 +6,7 @@ import com.autolos.application.mapper.ApplicationMapper;
 import com.autolos.application.models.ApplicationResponse;
 import com.autolos.application.repository.ApplicationRepository;
 import com.autolos.application.service.ApplicationContractService;
+import com.autolos.application.service.FraudHoldGuard;
 import com.autolos.contracts.constants.ApplicationEvents;
 import com.autolos.contracts.dto.TilaContractRequest;
 import com.autolos.contracts.enums.ApplicationStatus;
@@ -46,6 +47,7 @@ public class ApplicationContractServiceImpl implements ApplicationContractServic
 
     @Override
     public void publishReadyForContract(ApplicationDocument doc) {
+        FraudHoldGuard.requireNoHold(doc);
         if (doc.getDealerSignatureRecord() == null) {
             doc.setDealerSignatureRecord(new SignatureRecord("DEALER", "SYSTEM_AUTOMATED",
                 "SYSTEM_AUTOMATED", "AUTOMATIC_APPROVAL", Instant.now()));
@@ -129,8 +131,16 @@ public class ApplicationContractServiceImpl implements ApplicationContractServic
         ApplicationDocument doc = repository.findById(applicationId)
             .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
 
+        if (doc.isFraudHoldActive()) {
+            doc.setPendingFraudContractId(contractId);
+            doc.setPendingFraudContractDocumentId(contractDocumentId);
+            repository.save(doc);
+            return;
+        }
         doc.setContractId(contractId);
         doc.setContractDocumentId(contractDocumentId);
+        doc.setPendingFraudContractId(null);
+        doc.setPendingFraudContractDocumentId(null);
         doc.setStatus(ApplicationStatus.CONTRACT_GENERATED);
         doc.setUpdatedAt(Instant.now());
 
@@ -146,6 +156,7 @@ public class ApplicationContractServiceImpl implements ApplicationContractServic
         ApplicationDocument doc = repository.findById(applicationId)
             .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
 
+        FraudHoldGuard.requireNoHold(doc);
         String role = (signerRole != null && !signerRole.isBlank()) ? signerRole.toUpperCase() : "PRIMARY";
         boolean dealerSigning = "DEALER".equals(role);
         if (doc.getStatus() != ApplicationStatus.CONTRACT_GENERATED

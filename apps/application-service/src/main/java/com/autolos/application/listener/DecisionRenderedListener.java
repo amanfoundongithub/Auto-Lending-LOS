@@ -34,6 +34,7 @@ public class DecisionRenderedListener {
             decisionService.updateDecision(event.aggregateId(), event.payload());
         } catch (Exception ex) {
             log.error("Failed to update application with decision result", ex);
+            throw ex;
         } finally {
             MDC.remove(CorrelationIdFilter.MDC_KEY);
         }

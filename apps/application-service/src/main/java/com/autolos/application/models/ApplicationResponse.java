@@ -37,5 +37,9 @@ public record ApplicationResponse(
     IncomeVerificationResult incomeVerificationResult,
     String loanId,
     Instant fundedAt,
-    Instant createdAt
+    Instant createdAt,
+    boolean fraudHoldActive,
+    String fraudCaseId,
+    Integer fraudScore,
+    String fraudStatus
 ) {}

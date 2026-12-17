@@ -59,7 +59,7 @@ public class ApplicationExpirationSweeper {
     private void sweepRateLocks(Instant now) {
         List<ApplicationDocument> apps = repository.findAll();
         for (ApplicationDocument doc : apps) {
-            if (RATE_LOCK_ELIGIBLE_STATUSES.contains(doc.getStatus())
+            if (!doc.isFraudHoldActive() && RATE_LOCK_ELIGIBLE_STATUSES.contains(doc.getStatus())
                     && doc.getRateLockExpiresAt() != null
                     && doc.getRateLockExpiresAt().isBefore(now)) {
 
@@ -76,7 +76,7 @@ public class ApplicationExpirationSweeper {
     private void sweepTotalExpirations(Instant now) {
         List<ApplicationDocument> apps = repository.findAll();
         for (ApplicationDocument doc : apps) {
-            if (NON_TERMINAL_STATUSES.contains(doc.getStatus())
+            if (!doc.isFraudHoldActive() && NON_TERMINAL_STATUSES.contains(doc.getStatus())
                     && doc.getApplicationExpiresAt() != null
                     && doc.getApplicationExpiresAt().isBefore(now)) {
 

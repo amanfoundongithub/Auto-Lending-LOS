@@ -54,9 +54,15 @@ public class IncomeVerifiedListener {
                 clearIncomeStipulations(app);
             } else if (payload.toleranceExceeded() || hasUndisclosedDebt) {
                 // Route back to manual underwriting review if already approved/countered
-                if (app.getStatus() == ApplicationStatus.DECIDED_APPROVED
-                    || app.getStatus() == ApplicationStatus.DECIDED_COUNTER_OFFER) {
-                    app.setStatus(ApplicationStatus.PENDING_MANUAL_REVIEW);
+                ApplicationStatus status = app.isFraudHoldActive()
+                    ? app.getStatusBeforeFraudHold() : app.getStatus();
+                if (status == ApplicationStatus.DECIDED_APPROVED
+                    || status == ApplicationStatus.DECIDED_COUNTER_OFFER) {
+                    if (app.isFraudHoldActive()) {
+                        app.setStatusBeforeFraudHold(ApplicationStatus.PENDING_MANUAL_REVIEW);
+                    } else {
+                        app.setStatus(ApplicationStatus.PENDING_MANUAL_REVIEW);
+                    }
                 }
             }
 
