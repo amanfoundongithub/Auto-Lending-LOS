@@ -10,3 +10,6 @@ python -m venv .venv
 This will generate a .venv folder in the scripts folder, and this folder is added to `.gitignore` so that the version control does not check for this one.
 
 
+## System Health
+
+Use the `test_health_check.py` script to test the health of all the services present in the current apps/ directory. 
