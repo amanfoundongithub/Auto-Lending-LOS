@@ -12,7 +12,9 @@ import com.autolos.fraud.repository.VelocityFingerprintRepository;
 import com.autolos.fraud.service.FraudRuleEngineService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -163,7 +165,10 @@ public class FraudRuleEngineServiceImpl implements FraudRuleEngineService {
 
     @Override
     public FraudAssessmentResponse getByApplicationId(String applicationId) {
-        return null;
+        return assessmentRepository.findByApplicationId(applicationId)
+            .map(this::toResponse)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                "No fraud assessment found for application: " + applicationId));
     }
 
     @Override
