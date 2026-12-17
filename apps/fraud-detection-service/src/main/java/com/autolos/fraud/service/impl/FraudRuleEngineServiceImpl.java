@@ -6,6 +6,7 @@ import com.autolos.contracts.enums.FraudRecommendedAction;
 import com.autolos.contracts.enums.FraudRiskLevel;
 import com.autolos.fraud.domain.FraudAssessmentDocument;
 import com.autolos.fraud.domain.FraudCaseDocument;
+import com.autolos.fraud.domain.VelocityFingerprintDocument;
 import com.autolos.fraud.repository.FraudAssessmentRepository;
 import com.autolos.fraud.repository.FraudCaseRepository;
 import com.autolos.fraud.repository.VelocityFingerprintRepository;
@@ -209,9 +210,48 @@ public class FraudRuleEngineServiceImpl implements FraudRuleEngineService {
         return toResponse(assessmentRepository.save(assessment));
     }
 
-    @Override
-    public void checkAndRecordVelocity(String type, String rawValue, String partyRole, String applicationId, String dealerId, Instant windowStart, int scoreContribution, String ruleCode, String description, List<FraudSignalDto> signals) {
+    private void checkAndRecordVelocity(
+        String type,
+        String rawValue,
+        String partyRole,
+        String applicationId,
+        String dealerId,
+        Instant windowStart,
+        int scoreContribution,
+        String ruleCode,
+        String description,
+        List<FraudSignalDto> signals) {
 
+        if (rawValue == null || rawValue.isBlank()) {
+            return;
+        }
+        String hash = sha256(normalize(rawValue));
+        List<VelocityFingerprintDocument> priorHits = fingerprintRepository
+            .findAllByAttributeTypeAndAttributeHashAndRecordedAtAfter(type, hash, windowStart);
+
+        long distinctOtherApps = priorHits.stream()
+            .map(VelocityFingerprintDocument::getApplicationId)
+            .filter(id -> !id.equals(applicationId))
+            .distinct()
+            .count();
+
+        if (distinctOtherApps >= 1) {
+            signals.add(new FraudSignalDto(
+                ruleCode,
+                "VELOCITY",
+                scoreContribution,
+                description + " (" + distinctOtherApps + " prior app(s))"
+            ));
+        }
+
+        fingerprintRepository.save(VelocityFingerprintDocument.builder()
+            .attributeType(type)
+            .attributeHash(hash)
+            .partyRole(partyRole)
+            .applicationId(applicationId)
+            .dealerId(dealerId)
+            .recordedAt(Instant.now())
+            .build());
     }
 
     private FraudRiskLevel resolveRiskLevel(int score) {
