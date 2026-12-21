@@ -154,11 +154,7 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
         ApplicationDocument saved = repository.save(application);
         linkHouseholdRelationships(saved);
         log.info("[APPLICATION_PATCH] Updated draft applicationId={}", applicationId);
-        return toResponse(saved);
-    }
-
-    private ApplicationResponse toResponse(ApplicationDocument document) {
-        return mapper.toResponse(document);
+        return mapper.toResponse(saved);
     }
 
     private void linkHouseholdRelationships(ApplicationDocument application) {
