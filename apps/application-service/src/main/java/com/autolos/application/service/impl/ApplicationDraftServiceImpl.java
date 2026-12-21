@@ -120,17 +120,33 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
 
     @Override
     public ApplicationResponse patch(UpdateApplicationRequest request, String applicationId) {
+
+        log.info("[APPLICATION DRAFT] Received request to update the draft with applicationId={}",
+            applicationId);
         if (request == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Request body is required");
+            log.warn("[APPLICATION DRAFT] No field found to update the application. Aborting...");
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Update body is required to update at least one field."
+            );
         }
 
-        ApplicationDocument application = repository.findById(applicationId)
-            .orElseThrow(() -> new ResponseStatusException(
-                HttpStatus.NOT_FOUND, "Application not found: " + applicationId));
+        Optional<ApplicationDocument> queryApplication = repository.findById(applicationId);
+        if(queryApplication.isEmpty()) {
+            log.warn("[APPLICATION DRAFT] No application found with the given applicationId={}", applicationId);
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "No application found for the id=" + applicationId
+            );
+        }
+        ApplicationDocument application = queryApplication.get();
 
         if (application.getStatus() != ApplicationStatus.DRAFT) {
+            log.warn("[APPLICATION DRAFT] Cannot update the current application(applicationId={}) as it is not in DRAFT stage.",
+                applicationId);
             throw new ResponseStatusException(
-                HttpStatus.CONFLICT, "Only draft applications can be updated: " + applicationId);
+                HttpStatus.CONFLICT,
+                "Only draft applications can be updated. Current applicationId=" + applicationId + " status is: " + application.getStatus().toString());
         }
 
         if (request.primaryApplicant() != null) {
@@ -165,7 +181,7 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
         application.setUpdatedAt(Instant.now());
         ApplicationDocument saved = repository.save(application);
         linkHouseholdRelationships(saved);
-        log.info("[APPLICATION_PATCH] Updated draft applicationId={}", applicationId);
+        log.info("[APPLICATION DRAFT] Updated draft applicationId={} successfully", applicationId);
         return mapper.toResponse(saved);
     }
 
