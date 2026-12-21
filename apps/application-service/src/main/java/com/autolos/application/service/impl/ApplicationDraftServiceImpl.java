@@ -10,7 +10,6 @@ import com.autolos.application.models.NewApplicationRequest;
 import com.autolos.application.models.UpdateApplicationRequest;
 import com.autolos.application.repository.ApplicationRepository;
 import com.autolos.application.service.ApplicationDraftService;
-import com.autolos.application.service.CustomerRelationshipClient;
 import com.autolos.application.service.DealerOriginationProfileClient;
 import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.new_deal.ApplicantRecord;
@@ -37,7 +36,6 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
     private final DeskingCalculator     deskingCalculator;
     private final DealerOriginationProfileClient dealerProfileClient;
     private final CustomerServiceClient customerServiceClient;
-    private final CustomerRelationshipClient customerRelationshipClient;
 
     @Override
     public ApplicationResponse init(NewApplicationRequest request, String idempotencyKey) {
@@ -167,7 +165,7 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
         if (application.getPrimaryApplicant() == null) {
             return;
         }
-        customerRelationshipClient.linkCoApplicants(
+        customerServiceClient.linkCoApplicants(
             application.getId(),
             application.getPrimaryApplicant().getCustomerId(),
             application.getCoApplicants());
