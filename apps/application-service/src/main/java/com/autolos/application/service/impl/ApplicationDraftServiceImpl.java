@@ -2,6 +2,7 @@ package com.autolos.application.service.impl;
 
 import com.autolos.application.calculator.DeskingCalculator;
 import com.autolos.application.client.CustomerServiceClient;
+import com.autolos.application.client.DealerServiceClient;
 import com.autolos.application.domain.ApplicationDocument;
 import com.autolos.application.domain.DealerOptionDetails;
 import com.autolos.application.mapper.ApplicationMapper;
@@ -10,7 +11,6 @@ import com.autolos.application.models.NewApplicationRequest;
 import com.autolos.application.models.UpdateApplicationRequest;
 import com.autolos.application.repository.ApplicationRepository;
 import com.autolos.application.service.ApplicationDraftService;
-import com.autolos.application.service.DealerOriginationProfileClient;
 import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.new_deal.ApplicantRecord;
 import com.autolos.contracts.new_deal.DealRecord;
@@ -34,7 +34,7 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
     private final ApplicationRepository repository;
     private final ApplicationMapper mapper;
     private final DeskingCalculator     deskingCalculator;
-    private final DealerOriginationProfileClient dealerProfileClient;
+    private final DealerServiceClient   dealerServiceClient;
     private final CustomerServiceClient customerServiceClient;
 
     @Override
@@ -172,7 +172,7 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
     }
 
     private void refreshDealerProfile(ApplicationDocument application, String dealerId, String rooftopId) {
-        var profile = dealerProfileClient.getProfile(dealerId, rooftopId);
+        var profile = dealerServiceClient.getProfile(dealerId, rooftopId);
         if (profile == null) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
                 "Dealer service returned an empty origination profile");
