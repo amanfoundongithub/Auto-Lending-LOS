@@ -16,8 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class CustomerServiceClient {
 
     private static final BigDecimal ZERO = BigDecimal.ZERO;
-
-    private final RestClient customerClient;
+    private        final RestClient customerClient;
 
     public CustomerServiceClient(
         @Qualifier("customerClient") RestClient customerClient
