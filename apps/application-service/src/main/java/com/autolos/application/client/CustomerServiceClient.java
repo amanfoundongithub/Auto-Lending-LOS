@@ -1,8 +1,12 @@
 package com.autolos.application.client;
 
+import com.autolos.application.domain.ApplicantDetails;
 import com.autolos.contracts.dto.ApplicantDto;
+import com.autolos.contracts.dto.LinkRelationshipsRequest;
+import com.autolos.contracts.enums.CustomerRelationshipType;
 import com.autolos.contracts.new_deal.ApplicantRecord;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Locale;
 
 import lombok.extern.slf4j.Slf4j;
@@ -63,6 +67,37 @@ public class CustomerServiceClient {
         } catch (ResponseStatusException ex) {
             log.error("[CUSTOMER SERVICE CLIENT] Error while getting response from customer service", ex);
             return null;
+        }
+
+    }
+
+    public void linkCoApplicants(String applicationId, String primaryCustomerId, List<ApplicantDetails> coApplicants) {
+
+        if (!hasText(applicationId) || !hasText(primaryCustomerId) || coApplicants == null) {
+            return;
+        }
+
+        List<LinkRelationshipsRequest.LinkEntry> entries = coApplicants.stream()
+            .filter(applicant -> applicant != null && hasText(applicant.getCustomerId()))
+            .map(applicant -> new LinkRelationshipsRequest.LinkEntry(
+                applicant.getCustomerId(), CustomerRelationshipType.CO_SIGNER))
+            .toList();
+
+        if (entries.isEmpty()) {
+            return;
+        }
+
+        LinkRelationshipsRequest request = new LinkRelationshipsRequest(
+            primaryCustomerId, applicationId, entries);
+        try {
+            log.info("[CUSTOMER SERVICE CLIENT] Sending customer's co-applicants linking request to customer service...");
+            customerClient.post()
+                .uri("/api/v1/customers/relationships/link")
+                .body(request)
+                .retrieve()
+                .toBodilessEntity();
+        } catch (ResponseStatusException ex) {
+            log.error("[CUSTOMER SERVICE CLIENT] Error during resolution of customer links", ex);
         }
 
     }
