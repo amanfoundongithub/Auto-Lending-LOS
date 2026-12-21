@@ -180,7 +180,8 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
     private void refreshDealerProfile(ApplicationDocument application, String dealerId, String rooftopId) {
         var profile = dealerServiceClient.getProfile(dealerId, rooftopId);
         if (profile == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+            throw new ResponseStatusException(
+                HttpStatus.BAD_GATEWAY,
                 "Dealer service returned an empty origination profile");
         }
 
