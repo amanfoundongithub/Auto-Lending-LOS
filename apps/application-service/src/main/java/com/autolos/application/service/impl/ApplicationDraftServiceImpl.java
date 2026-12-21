@@ -40,22 +40,32 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
     @Override
     public ApplicationResponse init(NewApplicationRequest request, String idempotencyKey) {
 
+        log.info("[APPLICATION DRAFT] Received request to create new draft application for borrower={} {}, idempotencyKey={}.",
+            request.primaryApplicant().firstName(),
+            request.primaryApplicant().lastName(),
+            idempotencyKey);
+
         if(idempotencyKey == null || idempotencyKey.isBlank()) {
-            log.warn("[APPLICATION_INIT] No idempotencyKey has been found in the request. Aborting the request.");
-            return null;
+            log.warn("[APPLICATION DRAFT] No idempotencyKey has been found in the request. Please send an idempotencyKey to create application.");
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "No idempotencyKey is there, please send one in the header."
+            );
         }
 
         Optional<ApplicationDocument> documentSearchByIdempotencyKey = repository.findByIdempotencyKey(idempotencyKey);
         if(documentSearchByIdempotencyKey.isPresent()) {
             ApplicationDocument existing = documentSearchByIdempotencyKey.get();
             linkHouseholdRelationships(existing);
-            log.info("[APPLICATION_INIT] Idempotent retry. Returning existing applicationId={}",
+            log.warn("[APPLICATION DRAFT] Found existing application with the idempotencyKey={} (applicationId={}). Returning the found application...",
+                idempotencyKey,
                 existing.getId());
             return mapper.toResponse(existing);
         }
 
+        // Generate new application id
         String applicationId = generateUniqueApplicationId();
-        log.info("[APPLICATION_INIT] Starting request to generate a new application. Generated applicationId={} idempotencyKey={}",
+        log.info("[APPLICATION DRAFT] Starting request to generate a new application. Generated applicationId={} idempotencyKey={}",
             applicationId, idempotencyKey);
 
         ApplicationDocument newApplication =
