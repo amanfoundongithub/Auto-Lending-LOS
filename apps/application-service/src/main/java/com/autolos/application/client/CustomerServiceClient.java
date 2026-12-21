@@ -1,37 +1,31 @@
-package com.autolos.application.service;
+package com.autolos.application.client;
 
 import com.autolos.contracts.dto.ApplicantDto;
 import com.autolos.contracts.new_deal.ApplicantRecord;
 import java.math.BigDecimal;
 import java.util.Locale;
+
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.server.ResponseStatusException;
 
 @Component
-public class CustomerResolveClient {
+@Slf4j
+public class CustomerServiceClient {
 
     private static final BigDecimal ZERO = BigDecimal.ZERO;
 
     private final RestClient customerClient;
 
-    public CustomerResolveClient(@Qualifier("customerClient") RestClient customerClient) {
+    public CustomerServiceClient(
+        @Qualifier("customerClient") RestClient customerClient
+    ) {
         this.customerClient = customerClient;
     }
 
-    /**
-     * Draft applicants can be incomplete. Resolve once the fields required by the current
-     * Customer Service resolve contract are present.
-     */
-    public String resolveCustomerId(String applicationId, ApplicantRecord applicant) {
-        if (!hasText(applicant.firstName())
-            || !hasText(applicant.lastName())
-            || applicant.dateOfBirth() == null
-            || !hasText(applicant.taxIdentifier())
-            || !hasText(applicant.email())
-            || !hasText(applicant.mobileNumber())) {
-            return null;
-        }
+    public String resolveCustomer(String applicationId, ApplicantRecord applicant) {
 
         BigDecimal monthlyIncome = applicant.employment() == null
             ? ZERO
@@ -54,16 +48,24 @@ public class CustomerResolveClient {
             applicationId
         );
 
-        CustomerResolutionResponse response = customerClient.post()
-            .uri("/api/v1/customers/resolve")
-            .body(request)
-            .retrieve()
-            .body(CustomerResolutionResponse.class);
+        try {
+            log.info("[CUSTOMER SERVICE CLIENT] Sending customer resolution request for applicationId={}", applicationId);
 
-        if (response == null || !hasText(response.id())) {
-            throw new IllegalStateException("Customer Service returned no customer ID from resolve");
+            CustomerResolutionResponse response = customerClient.post()
+                .uri("/api/v1/customers/resolve")
+                .body(request)
+                .retrieve()
+                .body(CustomerResolutionResponse.class);
+
+            if (response == null || !hasText(response.id())) {
+                throw new IllegalStateException("Customer Service returned no customer ID from resolve");
+            }
+            return response.id();
+        } catch (ResponseStatusException ex) {
+            log.error("[CUSTOMER SERVICE CLIENT] Error while getting response from customer service", ex);
+            return null;
         }
-        return response.id();
+
     }
 
     private static BigDecimal zero(BigDecimal value) {
