@@ -12,27 +12,20 @@ import com.autolos.messaging.MessagingConstants;
 
 import java.time.Instant;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.stereotype.Component;
 
+@Slf4j
+@RequiredArgsConstructor
 @Component
 public class ApplicationSubmittedListener {
 
-    private static final Logger log = LoggerFactory.getLogger(ApplicationSubmittedListener.class);
-
     private final UnderwritingEngine underwritingEngine;
-    private final EventPublisher eventPublisher;
-
-    public ApplicationSubmittedListener(
-            UnderwritingEngine underwritingEngine,
-            EventPublisher eventPublisher) {
-        this.underwritingEngine = underwritingEngine;
-        this.eventPublisher = eventPublisher;
-    }
+    private final EventPublisher     eventPublisher;
 
     @RabbitListener(queues = MessagingConstants.QUEUE_DECISION_APPLICATION_SUBMITTED)
     public void onApplicationSubmitted(
