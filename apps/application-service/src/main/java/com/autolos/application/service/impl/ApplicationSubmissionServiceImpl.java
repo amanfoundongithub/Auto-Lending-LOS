@@ -149,8 +149,7 @@ public class ApplicationSubmissionServiceImpl implements ApplicationSubmissionSe
     public void resumeSubmission(String applicationId) {
         ApplicationDocument app = repository.findById(applicationId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Application not found: " + applicationId));
-        if (!app.isSubmissionEventDispatched() && app.getSubmittedAt() != null
-            && app.getStatus() == ApplicationStatus.SUBMITTED) {
+        if (!app.isSubmissionEventDispatched() && app.getStatus() == ApplicationStatus.SUBMITTED) {
             FraudHoldGuard.requireNoHold(app);
             dispatchSubmission(app);
         }
