@@ -1,5 +1,6 @@
 package com.autolos.decision.controller;
 
+import com.autolos.contracts.constants.ApplicationEvents;
 import com.autolos.contracts.dto.CapacityRecalculationRequest;
 import com.autolos.contracts.dto.CapacityRecalculationResponse;
 import com.autolos.contracts.dto.DealerReserveDetails;
@@ -36,7 +37,7 @@ public class DecisionController {
 
         // Publish DECISION_RENDERED event
         String correlationId = MDC.get(CorrelationIdFilter.MDC_KEY);
-        DomainEvent<DecisionRenderedPayload> event = DomainEvent.of("DECISION_RENDERED", decision.applicationId(),
+        DomainEvent<DecisionRenderedPayload> event = DomainEvent.of(ApplicationEvents.DECISION_RENDERED_EVENT, decision.applicationId(),
                 correlationId, decision);
 
         eventPublisher.publish(event);
@@ -119,5 +120,5 @@ public class DecisionController {
                 borderlineDtiExceeded
         ));
     }
-    
+
 }
