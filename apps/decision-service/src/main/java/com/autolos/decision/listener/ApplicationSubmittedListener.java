@@ -6,6 +6,7 @@ import com.autolos.contracts.events.ApplicationDeclinedPayload;
 import com.autolos.contracts.events.ApplicationSubmittedPayload;
 import com.autolos.contracts.events.DecisionRenderedPayload;
 import com.autolos.contracts.events.DomainEvent;
+import com.autolos.decision.service.DecisionRenderedService;
 import com.autolos.decision.service.UnderwritingEngine;
 import com.autolos.logging.CorrelationIdFilter;
 import com.autolos.messaging.EventPublisher;
@@ -27,6 +28,7 @@ public class ApplicationSubmittedListener {
 
     private final UnderwritingEngine underwritingEngine;
     private final EventPublisher     eventPublisher;
+    private final DecisionRenderedService decisionRenderedService;
 
     @RabbitListener(queues = MessagingConstants.QUEUE_DECISION_APPLICATION_SUBMITTED)
     public void onApplicationSubmitted(
@@ -57,13 +59,7 @@ public class ApplicationSubmittedListener {
             }
 
             // 2. Publish DECISION_RENDERED back to topic exchange
-            DomainEvent<DecisionRenderedPayload> decisionEvent = DomainEvent.of(
-                    ApplicationEvents.DECISION_RENDERED_EVENT,
-                    decision.applicationId(),
-                    correlationId != null ? correlationId : event.correlationId(),
-                    decision);
-
-            eventPublisher.publish(decisionEvent);
+            decisionRenderedService.dispatchDecision(decision);
 
             if (decision.decisionStatus() == ApplicationStatus.DECIDED_DECLINED) {
                 ApplicationDeclinedPayload declinedPayload = new ApplicationDeclinedPayload(
@@ -80,12 +76,7 @@ public class ApplicationSubmittedListener {
                         event.payload().coApplicants(),
                         decision.coApplicantCreditScores());
 
-                DomainEvent<ApplicationDeclinedPayload> declinedEvent = DomainEvent.of(
-                        ApplicationEvents.AAN_GENERATION_EVENT,
-                        decision.applicationId(),
-                        correlationId,
-                        declinedPayload);
-                eventPublisher.publish(declinedEvent);
+                decisionRenderedService.dispatchAANGeneration(declinedPayload);
                 log.info("[APPLICATION_DECLINED EMITTED] AppId='{}', Reasons={}",
                         decision.applicationId(), decision.adverseActionReasons());
             }
