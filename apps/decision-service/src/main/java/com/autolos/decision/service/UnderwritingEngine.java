@@ -20,12 +20,15 @@ import com.autolos.contracts.events.CoApplicantCreditScore;
 import com.autolos.contracts.events.DecisionRenderedPayload;
 import com.autolos.contracts.events.SubmissionApplicantDetails;
 import com.autolos.contracts.events.SubmissionDealScenario;
+import com.autolos.decision.client.CreditServiceClient;
 import com.autolos.decision.client.DealerServiceClient;
 import com.autolos.decision.client.IncomeServiceClient;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -41,25 +44,25 @@ import java.util.UUID;
 public class UnderwritingEngine {
 
     private final RestClient collateralClient;
-    private final RestClient creditClient;
     private final ComplianceScreeningEngine complianceEngine;
     private final RestClient customerClient;
     private final IncomeServiceClient incomeServiceClient;
     private final DealerServiceClient dealerServiceClient;
+    private final CreditServiceClient creditServiceClient;
 
     public UnderwritingEngine(
         @Qualifier("collateralClient") RestClient collateralClient,
-        @Qualifier("creditClient") RestClient creditClient,
         @Qualifier("customerClient") RestClient customerClient,
         ComplianceScreeningEngine complianceEngine,
         IncomeServiceClient incomeServiceClient,
-        DealerServiceClient dealerServiceClient) {
+        DealerServiceClient dealerServiceClient,
+        CreditServiceClient creditServiceClient) {
         this.collateralClient = collateralClient;
-        this.creditClient = creditClient;
         this.customerClient = customerClient;
         this.complianceEngine = complianceEngine;
         this.incomeServiceClient = incomeServiceClient;
         this.dealerServiceClient = dealerServiceClient;
+        this.creditServiceClient = creditServiceClient;
     }
 
     public DecisionRenderedPayload evaluate(ApplicationSubmittedPayload app) {
@@ -142,15 +145,19 @@ public class UnderwritingEngine {
             app.primaryApplicant().dateOfBirth().toString()
         );
 
-        CreditBureauReportResponse primaryCredit = creditClient.post()
-            .uri("/api/v1/credit/bureau-pull")
-            .body(primaryCredReq)
-            .retrieve()
-            .body(CreditBureauReportResponse.class);
+        Optional<CreditBureauReportResponse> fetchedCreditResponse = creditServiceClient.getCreditReport(primaryCredReq);
+        if(fetchedCreditResponse.isEmpty()) {
+            log.warn("[EVALUATION ENGINE] Credit report could not be obtained");
+            throw new ResponseStatusException(
+                HttpStatus.BAD_GATEWAY, "Credit service is down"
+            );
+        }
+        CreditBureauReportResponse primaryCredit = fetchedCreditResponse.get();
 
-        int primaryScore = (primaryCredit != null) ? primaryCredit.creditScore() : 580;
-        BigDecimal primaryBureauDebt = (primaryCredit != null) ? primaryCredit.totalMonthlyDebtObligations() : BigDecimal.ZERO;
-        boolean primaryBankruptcy = primaryCredit != null && primaryCredit.hasBankruptcy();
+
+        int primaryScore = primaryCredit.creditScore();
+        BigDecimal primaryBureauDebt = primaryCredit.totalMonthlyDebtObligations();
+        boolean primaryBankruptcy = primaryCredit.hasBankruptcy();
 
         if (primaryBankruptcy) {
             adverseReasons.add("BANKRUPTCY_DISQUALIFICATION: Primary applicant has active/recent bankruptcy");
@@ -169,18 +176,21 @@ public class UnderwritingEngine {
                 coApp.dateOfBirth().toString()
             );
 
-            CreditBureauReportResponse coCredit = creditClient.post()
-                .uri("/api/v1/credit/bureau-pull")
-                .body(coCredReq)
-                .retrieve()
-                .body(CreditBureauReportResponse.class);
+            fetchedCreditResponse = creditServiceClient.getCreditReport(coCredReq);
+            if(fetchedCreditResponse.isEmpty()) {
+                log.warn("[EVALUATION ENGINE] Credit report could not be obtained");
+                throw new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY, "Credit service is down"
+                );
+            }
+            CreditBureauReportResponse coCredit = fetchedCreditResponse.get();
 
-            Integer score = coCredit == null ? null : coCredit.creditScore();
-            BigDecimal debt = coCredit == null || coCredit.totalMonthlyDebtObligations() == null
+            Integer score = coCredit.creditScore();
+            BigDecimal debt = coCredit.totalMonthlyDebtObligations() == null
                 ? BigDecimal.ZERO : coCredit.totalMonthlyDebtObligations();
-            boolean bankruptcy = coCredit != null && coCredit.hasBankruptcy();
+            boolean bankruptcy = coCredit.hasBankruptcy();
             coBureauDebt = coBureauDebt.add(debt);
-            if (score != null) availableCoScores.add(score);
+            availableCoScores.add(score);
             coApplicantCreditScores.add(new CoApplicantCreditScore(
                 coApp.customerId(), coApp.firstName(), coApp.lastName(), score, debt, bankruptcy));
             if (bankruptcy) {
