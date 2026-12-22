@@ -11,6 +11,7 @@ import com.autolos.application.service.FraudHoldGuard;
 import com.autolos.application.validator.SubmissionReadinessValidator;
 import com.autolos.contracts.constants.ApplicationEvents;
 import com.autolos.contracts.enums.ApplicationStatus;
+import com.autolos.contracts.enums.FraudDisposition;
 import com.autolos.contracts.events.ApplicationSubmittedPayload;
 import com.autolos.contracts.events.DomainEvent;
 import com.autolos.logging.CorrelationIdFilter;
@@ -28,6 +29,8 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 
 @Service
 @Slf4j
@@ -35,21 +38,8 @@ import java.util.List;
 public class ApplicationSubmissionServiceImpl implements ApplicationSubmissionService {
 
     private static final List<ApplicationStatus> ACTIVE_STATUSES = List.copyOf(EnumSet.of(
-        ApplicationStatus.SUBMITTED,
-        ApplicationStatus.IN_REVIEW,
-        ApplicationStatus.UNDER_FRAUD_REVIEW,
-        ApplicationStatus.PENDING_MANUAL_REVIEW,
-        ApplicationStatus.DECIDED_APPROVED,
-        ApplicationStatus.DECIDED_CONDITIONALLY_APPROVED,
-        ApplicationStatus.DECIDED_COUNTER_OFFER,
-        ApplicationStatus.COUNTER_OFFER_ACCEPTED,
-        ApplicationStatus.STIPULATIONS_PENDING,
-        ApplicationStatus.STIPULATIONS_CLEARED,
-        ApplicationStatus.CONTRACT_GENERATED,
-        ApplicationStatus.PARTIALLY_SIGNED,
-        ApplicationStatus.CONTRACT_SIGNED,
-        ApplicationStatus.FUNDING_PENDING,
-        ApplicationStatus.FUNDED));
+        ApplicationStatus.DRAFT
+    ));
 
     private final ApplicationMapper mapper;
     private final ApplicationRepository repository;
@@ -59,74 +49,100 @@ public class ApplicationSubmissionServiceImpl implements ApplicationSubmissionSe
 
     @Override
     public ApplicationResponse submit(String applicationId, String idempotencyKey) {
-        log.info("[APPLICATION_SUBMIT] Received request to submit applicationId={}", applicationId);
-        ApplicationDocument application = repository.findById(applicationId)
-            .orElseThrow(() -> new ResponseStatusException(
-                HttpStatus.NOT_FOUND, "Application not found: " + applicationId));
 
-        if (application.getStatus() != ApplicationStatus.DRAFT) {
-            if ("PENDING_AUTO".equals(application.getFraudStatus())
-                && java.util.Objects.equals(idempotencyKey, application.getSubmissionIdempotencyKey())) {
-                application = fraudService.evaluateSubmission(application);
-                if (!application.isFraudHoldActive()) {
-                    application = dispatchSubmission(application);
-                }
-                return mapper.toResponse(application);
-            }
-            if (idempotencyKey != null && idempotencyKey.equals(application.getSubmissionIdempotencyKey())) {
-                log.info("[APPLICATION_SUBMIT] Idempotent retry for applicationId={}", applicationId);
-                if (!application.isFraudHoldActive() && !application.isSubmissionEventDispatched()) {
-                    application = dispatchSubmission(application);
-                }
-                return mapper.toResponse(application);
-            }
-            FraudHoldGuard.requireNoHold(application);
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                "Application " + applicationId + " cannot be submitted from state " + application.getStatus());
+        log.info("[APPLICATION SUBMISSION] Received request to submit applicationId={} (Idempotency key={})",
+            applicationId, idempotencyKey);
+
+        if(idempotencyKey == null || idempotencyKey.isBlank()) {
+            log.warn("[APPLICATION SUBMISSION] No idempotencyKey found in the request. Aborting the submission...");
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST, "No Idempotency Key has been provided for the given request."
+            );
         }
 
-        FraudHoldGuard.requireNoHold(application);
-        List<String> validationErrors = submissionReadinessValidator.validate(application);
-        if (!validationErrors.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                "Application failed pre-submission checks: " + String.join("; ", validationErrors));
+        Optional<ApplicationDocument> searchedApplication = repository.findById(applicationId);
+        if(searchedApplication.isEmpty()) {
+            log.warn("[APPLICATION SUBMISSION] No application found with applicationId={}", applicationId);
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND, "No application has been found with applicationId=" + applicationId
+            );
         }
+        ApplicationDocument application = searchedApplication.get();
 
-        String taxIdentifier = application.getPrimaryApplicant().getTaxIdentifier();
-        String vin = application.getVehicleDetails().getVin();
-        String dealerId = application.getDealerDetails().getDealerId();
-        String currentApplicationId = application.getId();
-        if (taxIdentifier != null && vin != null && dealerId != null) {
-            repository.findFirstByPrimaryApplicantTaxIdentifierAndVehicleDetailsVinAndDealerDetailsDealerIdAndStatusIn(
-                    taxIdentifier, vin, dealerId, ACTIVE_STATUSES)
-                .filter(existing -> !existing.getId().equals(currentApplicationId))
-                .ifPresent(existing -> {
-                    throw new ResponseStatusException(HttpStatus.CONFLICT,
-                        "An active application already exists for this applicant and vehicle: " + existing.getId());
-                });
+        if(Objects.equals(application.getSubmissionIdempotencyKey(), idempotencyKey)) {
+            log.warn("[APPLICATION SUBMISSION] The same idempotency key is used to submit again. Returning current application status...");
+            return mapper.toResponse(application);
         }
-
-        UserContext user = UserContextHolder.get();
-        Instant now = Instant.now();
-        application.setSubmittedByUserId(user == null ? "SYSTEM" : user.userId());
         application.setSubmissionIdempotencyKey(idempotencyKey);
-        application.setSubmittedAt(now);
-        application.setExpiresAt(now.plus(30, ChronoUnit.DAYS));
-        application.setStatusBeforeFraudHold(ApplicationStatus.SUBMITTED);
-        application.setStatus(ApplicationStatus.UNDER_FRAUD_REVIEW);
-        application.setFraudHoldActive(true);
-        application.setFraudStatus("PENDING_AUTO");
-        application.setSubmissionEventDispatched(false);
-        application.setUpdatedAt(now);
 
-        application = repository.save(application);
-        application = fraudService.evaluateSubmission(application);
-        if (!application.isFraudHoldActive()) {
-            application = dispatchSubmission(application);
+        if(application.getStatus() == ApplicationStatus.DRAFT) {
+
+            // Submission validator must be applied
+            List<String> validationErrors = submissionReadinessValidator.validate(application);
+            if (!validationErrors.isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Application failed pre-submission checks: " + String.join("; ", validationErrors));
+            }
+
+            // Now we will check if any application has the car loan
+            String taxIdentifier = application.getPrimaryApplicant().getTaxIdentifier();
+            String vin = application.getVehicleDetails().getVin();
+            String dealerId = application.getDealerDetails().getDealerId();
+            String currentApplicationId = application.getId();
+            if (taxIdentifier != null && vin != null && dealerId != null) {
+                repository.findFirstByPrimaryApplicantTaxIdentifierAndVehicleDetailsVinAndDealerDetailsDealerIdAndStatusNotIn(
+                        taxIdentifier, vin, dealerId, ACTIVE_STATUSES)
+                    .filter(existing -> !existing.getId().equals(currentApplicationId))
+                    .ifPresent(existing -> {
+                        throw new ResponseStatusException(HttpStatus.CONFLICT,
+                            "An active application already exists for this applicant and vehicle: " + existing.getId());
+                    });
+            }
+
+            // Safe-guard to enforce the constraints
+            application.setStatusBeforeFraudHold(ApplicationStatus.SUBMITTED);
+            application.setStatus(ApplicationStatus.UNDER_FRAUD_REVIEW);
+            application.setFraudHoldActive(true);
+            application.setFraudStatus("PENDING_AUTO");
+            application.setSubmissionEventDispatched(false);
+            application.setUpdatedAt(Instant.now());
+
+            application = repository.save(application);
+
+            log.info("[APPLICATION SUBMISSION] Evaluating draft for fraud review before submission...");
+            application = fraudService.evaluateSubmission(application);
+
+            log.info("[APPLICATION SUBMISSION] Successfully received fraud review results for applicationId={}. Result = {}.",
+                application.getId(),
+                application.getFraudStatus());
+
+            if(!application.isFraudHoldActive()) {
+                application = dispatchSubmission(application);
+                log.info("[APPLICATION SUBMISSION] No fraud detected, so auto-submitting the application (applicationId={})",applicationId);
+            } else {
+                log.warn("[APPLICATION SUBMISSION] Fraud detected by system, so putting the status on HOLD!");
+            }
+            return mapper.toResponse(application);
+
+        } else if(application.getStatus() == ApplicationStatus.UNDER_FRAUD_REVIEW) {
+            if(!application.isFraudHoldActive()) {
+                log.info("[APPLICATION SUBMISSION] Fraud detection resolved so auto-submitting the application (applicationId={})",applicationId);
+                application = dispatchSubmission(application);
+            } else {
+                log.warn("[APPLICATION SUBMISSION] Fraud hold guard is still in place. Current fraud status={}", application.getFraudStatus());
+                if(Objects.equals(application.getFraudStatus(), FraudDisposition.CONFIRMED_FRAUD.name())) {
+                    log.warn("[APPLICATION SUBMISSION] Confirmed fraud status, so cancelling the application.");
+                    application.setStatus(ApplicationStatus.CANCELLED);
+                } else {
+                    log.info("[APPLICATION SUBMISSION] Please review and decide on fraud status, as fraud hold is still active.");
+                }
+            }
+            return mapper.toResponse(application);
+        } else {
+            log.warn("[APPLICATION SUBMISSION] Cannot submit an application with the following status: {} (applicationId={})",
+                application.getStatus(), applicationId);
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Application not in DRAFT/FRAUD_REVIEW stage");
         }
-
-        log.info("[APPLICATION_SUBMIT] Successfully submitted applicationId={}", applicationId);
-        return mapper.toResponse(application);
     }
 
     @Override
