@@ -1,5 +1,6 @@
 package com.autolos.application.listener;
 
+import com.autolos.application.constants.ApplicationConstants;
 import com.autolos.application.domain.ApplicationDocument;
 import com.autolos.application.repository.ApplicationRepository;
 import com.autolos.application.service.ApplicationContractService;
@@ -75,7 +76,7 @@ public class FraudEventListener {
             return;
         }
         String currentFraudStatus = searchedApplication.get().getFraudStatus();
-        if(Objects.equals(currentFraudStatus, "PENDING_AUTO") || Objects.equals(currentFraudStatus, "PENDING_MANUAL")) {
+        if(ApplicationConstants.isPendingFraudStatus(currentFraudStatus)) {
             log.warn("[FRAUD HOLD CLEARED LISTENER] The current fraud case is still showing pending status. Please clear that before releasing hold");
             return;
         }
@@ -122,7 +123,7 @@ public class FraudEventListener {
             return;
         }
         String currentFraudStatus = searchedApplication.get().getFraudStatus();
-        if(Objects.equals(currentFraudStatus, "PENDING_AUTO") || Objects.equals(currentFraudStatus, "PENDING_MANUAL")) {
+        if(ApplicationConstants.isPendingFraudStatus(currentFraudStatus)) {
             log.warn("[FRAUD CONFIRMED LISTENER] The current fraud case is still showing pending status. Please clear that before confirmation.");
             return;
         }

@@ -1,5 +1,6 @@
 package com.autolos.application.service.impl;
 
+import com.autolos.application.constants.ApplicationConstants;
 import com.autolos.application.domain.ApplicationDocument;
 import com.autolos.application.domain.DealerOptionDetails;
 import com.autolos.application.mapper.ApplicationMapper;
@@ -103,7 +104,7 @@ public class ApplicationSubmissionServiceImpl implements ApplicationSubmissionSe
             application.setStatusBeforeFraudHold(ApplicationStatus.SUBMITTED);
             application.setStatus(ApplicationStatus.UNDER_FRAUD_REVIEW);
             application.setFraudHoldActive(true);
-            application.setFraudStatus("PENDING_AUTO");
+            application.setFraudStatus(ApplicationConstants.FRAUD_AUTOMATIC_PENDING_STATUS);
             application.setSubmissionEventDispatched(false);
             application.setUpdatedAt(Instant.now());
 
