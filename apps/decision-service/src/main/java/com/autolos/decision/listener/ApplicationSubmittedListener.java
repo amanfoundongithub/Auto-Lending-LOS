@@ -1,5 +1,6 @@
 package com.autolos.decision.listener;
 
+import com.autolos.contracts.constants.ApplicationEvents;
 import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.events.ApplicationDeclinedPayload;
 import com.autolos.contracts.events.ApplicationSubmittedPayload;
@@ -29,8 +30,9 @@ public class ApplicationSubmittedListener {
 
     @RabbitListener(queues = MessagingConstants.QUEUE_DECISION_APPLICATION_SUBMITTED)
     public void onApplicationSubmitted(
-            DomainEvent<ApplicationSubmittedPayload> event,
-            @Header(name = CorrelationIdFilter.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        DomainEvent<ApplicationSubmittedPayload> event,
+        @Header(name = CorrelationIdFilter.CORRELATION_ID_HEADER, required = false) String correlationId
+    ) {
         log.info("[RABBITMQ CONSUME] CorrelationId: {}", correlationId);
         ApplicationSubmittedPayload submission = event.payload();
         log.info("[RABBITMQ CONSUME] Type='{}', AppId='{}', CoApplicants={}, Scenarios={}, SelectedScenario='{}'",
@@ -56,7 +58,7 @@ public class ApplicationSubmittedListener {
 
             // 2. Publish DECISION_RENDERED back to topic exchange
             DomainEvent<DecisionRenderedPayload> decisionEvent = DomainEvent.of(
-                    "DECISION_RENDERED",
+                    ApplicationEvents.DECISION_RENDERED_EVENT,
                     decision.applicationId(),
                     correlationId != null ? correlationId : event.correlationId(),
                     decision);
@@ -79,7 +81,7 @@ public class ApplicationSubmittedListener {
                         decision.coApplicantCreditScores());
 
                 DomainEvent<ApplicationDeclinedPayload> declinedEvent = DomainEvent.of(
-                        "APPLICATION_DECLINED",
+                        ApplicationEvents.AAN_GENERATION_EVENT,
                         decision.applicationId(),
                         correlationId,
                         declinedPayload);
