@@ -4,7 +4,6 @@ import com.autolos.application.domain.ApplicationDocument;
 import com.autolos.application.domain.ApplicantDetails;
 import com.autolos.application.domain.DealerOptionDetails;
 import com.autolos.application.models.ApplicationResponse;
-import com.autolos.application.models.CreateApplicationRequest;
 import com.autolos.contracts.events.ApplicationSubmittedPayload;
 import com.autolos.contracts.dto.ApplicantDto;
 

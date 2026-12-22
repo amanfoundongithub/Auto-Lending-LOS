@@ -1,6 +1,8 @@
 package com.autolos.application.service.impl;
 
 import com.autolos.application.calculator.DeskingCalculator;
+import com.autolos.application.client.CustomerServiceClient;
+import com.autolos.application.client.DealerServiceClient;
 import com.autolos.application.domain.ApplicationDocument;
 import com.autolos.application.domain.DealerOptionDetails;
 import com.autolos.application.mapper.ApplicationMapper;
@@ -9,9 +11,6 @@ import com.autolos.application.models.NewApplicationRequest;
 import com.autolos.application.models.UpdateApplicationRequest;
 import com.autolos.application.repository.ApplicationRepository;
 import com.autolos.application.service.ApplicationDraftService;
-import com.autolos.application.service.CustomerRelationshipClient;
-import com.autolos.application.service.CustomerResolveClient;
-import com.autolos.application.service.DealerOriginationProfileClient;
 import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.new_deal.ApplicantRecord;
 import com.autolos.contracts.new_deal.DealRecord;
@@ -35,29 +34,38 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
     private final ApplicationRepository repository;
     private final ApplicationMapper mapper;
     private final DeskingCalculator     deskingCalculator;
-    private final DealerOriginationProfileClient dealerProfileClient;
-    private final CustomerResolveClient customerResolveClient;
-    private final CustomerRelationshipClient customerRelationshipClient;
+    private final DealerServiceClient   dealerServiceClient;
+    private final CustomerServiceClient customerServiceClient;
 
     @Override
     public ApplicationResponse init(NewApplicationRequest request, String idempotencyKey) {
 
+        log.info("[APPLICATION DRAFT] Received request to create new draft application for borrower={} {}, idempotencyKey={}.",
+            request.primaryApplicant().firstName(),
+            request.primaryApplicant().lastName(),
+            idempotencyKey);
+
         if(idempotencyKey == null || idempotencyKey.isBlank()) {
-            log.warn("[APPLICATION_INIT] No idempotencyKey has been found in the request. Aborting the request.");
-            return null;
+            log.warn("[APPLICATION DRAFT] No idempotencyKey has been found in the request. Please send an idempotencyKey to create application.");
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "No idempotencyKey is there, please send one in the header."
+            );
         }
 
         Optional<ApplicationDocument> documentSearchByIdempotencyKey = repository.findByIdempotencyKey(idempotencyKey);
         if(documentSearchByIdempotencyKey.isPresent()) {
             ApplicationDocument existing = documentSearchByIdempotencyKey.get();
             linkHouseholdRelationships(existing);
-            log.info("[APPLICATION_INIT] Idempotent retry. Returning existing applicationId={}",
+            log.warn("[APPLICATION DRAFT] Found existing application with the idempotencyKey={} (applicationId={}). Returning the found application...",
+                idempotencyKey,
                 existing.getId());
             return mapper.toResponse(existing);
         }
 
+        // Generate new application id
         String applicationId = generateUniqueApplicationId();
-        log.info("[APPLICATION_INIT] Starting request to generate a new application. Generated applicationId={} idempotencyKey={}",
+        log.info("[APPLICATION DRAFT] Starting request to generate a new application. Generated applicationId={} idempotencyKey={}",
             applicationId, idempotencyKey);
 
         ApplicationDocument newApplication =
@@ -65,14 +73,14 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
 
         // 1. Add primary applicant details if present
         if(request.primaryApplicant() != null) {
-            String customerId = customerResolveClient.resolveCustomerId(applicationId, request.primaryApplicant());
+            String customerId = customerServiceClient.resolveCustomer(applicationId, request.primaryApplicant());
             newApplication.addPrimaryApplicant(request.primaryApplicant(), customerId);
         }
 
         // 2. Add co-applicant details if present
         if(request.coApplicants() != null) {
             for(ApplicantRecord applicantRecord : request.coApplicants()) {
-                String customerId = customerResolveClient.resolveCustomerId(applicationId, applicantRecord);
+                String customerId = customerServiceClient.resolveCustomer(applicationId, applicantRecord);
                 newApplication.addCoApplicant(applicantRecord, customerId);
             }
         }
@@ -105,31 +113,49 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
         // Save the application
         ApplicationDocument saved = repository.save(newApplication);
         linkHouseholdRelationships(saved);
+        log.info("[APPLICATION DRAFT] Saved new application draft for applicationId={}", applicationId);
+
         return mapper.toResponse(saved);
     }
 
     @Override
     public ApplicationResponse patch(UpdateApplicationRequest request, String applicationId) {
+
+        log.info("[APPLICATION DRAFT] Received request to update the draft with applicationId={}",
+            applicationId);
         if (request == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Request body is required");
+            log.warn("[APPLICATION DRAFT] No field found to update the application. Aborting...");
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Update body is required to update at least one field."
+            );
         }
 
-        ApplicationDocument application = repository.findById(applicationId)
-            .orElseThrow(() -> new ResponseStatusException(
-                HttpStatus.NOT_FOUND, "Application not found: " + applicationId));
+        Optional<ApplicationDocument> queryApplication = repository.findById(applicationId);
+        if(queryApplication.isEmpty()) {
+            log.warn("[APPLICATION DRAFT] No application found with the given applicationId={}", applicationId);
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "No application found for the id=" + applicationId
+            );
+        }
+        ApplicationDocument application = queryApplication.get();
 
         if (application.getStatus() != ApplicationStatus.DRAFT) {
+            log.warn("[APPLICATION DRAFT] Cannot update the current application(applicationId={}) as it is not in DRAFT stage.",
+                applicationId);
             throw new ResponseStatusException(
-                HttpStatus.CONFLICT, "Only draft applications can be updated: " + applicationId);
+                HttpStatus.CONFLICT,
+                "Only draft applications can be updated. Current applicationId=" + applicationId + " status is: " + application.getStatus().toString());
         }
 
         if (request.primaryApplicant() != null) {
-            String customerId = customerResolveClient.resolveCustomerId(applicationId, request.primaryApplicant());
+            String customerId = customerServiceClient.resolveCustomer(applicationId, request.primaryApplicant());
             application.updatePrimaryApplicant(request.primaryApplicant(), customerId);
         }
         if (request.coApplicants() != null) {
             List<String> customerIds = request.coApplicants().stream()
-                .map(applicant -> customerResolveClient.resolveCustomerId(applicationId, applicant))
+                .map(applicant -> customerServiceClient.resolveCustomer(applicationId, applicant))
                 .toList();
             application.replaceCoApplicants(request.coApplicants(), customerIds);
         }
@@ -155,28 +181,25 @@ public class ApplicationDraftServiceImpl implements ApplicationDraftService {
         application.setUpdatedAt(Instant.now());
         ApplicationDocument saved = repository.save(application);
         linkHouseholdRelationships(saved);
-        log.info("[APPLICATION_PATCH] Updated draft applicationId={}", applicationId);
-        return toResponse(saved);
-    }
-
-    private ApplicationResponse toResponse(ApplicationDocument document) {
-        return mapper.toResponse(document);
+        log.info("[APPLICATION DRAFT] Updated draft applicationId={} successfully", applicationId);
+        return mapper.toResponse(saved);
     }
 
     private void linkHouseholdRelationships(ApplicationDocument application) {
         if (application.getPrimaryApplicant() == null) {
             return;
         }
-        customerRelationshipClient.linkCoApplicants(
+        customerServiceClient.linkCoApplicants(
             application.getId(),
             application.getPrimaryApplicant().getCustomerId(),
             application.getCoApplicants());
     }
 
     private void refreshDealerProfile(ApplicationDocument application, String dealerId, String rooftopId) {
-        var profile = dealerProfileClient.getProfile(dealerId, rooftopId);
+        var profile = dealerServiceClient.getProfile(dealerId, rooftopId);
         if (profile == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+            throw new ResponseStatusException(
+                HttpStatus.BAD_GATEWAY,
                 "Dealer service returned an empty origination profile");
         }
 

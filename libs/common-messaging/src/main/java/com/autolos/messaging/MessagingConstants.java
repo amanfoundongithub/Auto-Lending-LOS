@@ -59,5 +59,13 @@ public final class MessagingConstants {
     public static final String QUEUE_APPLICATION_FRAUD_CONFIRMED = "autolos.application.fraud-confirmed";
     public static final String QUEUE_FUNDING_FRAUD_ALERT_RAISED = "autolos.funding.fraud-alert-raised";
 
+    public static final String QUEUE_NOTIFICATION_APPLICATION_SUBMITTED = "autolos.notification.application-submitted";
+    public static final String QUEUE_NOTIFICATION_DECISION_RENDERED = "autolos.notification.decision-rendered";
+    public static final String QUEUE_NOTIFICATION_APPLICATION_DECLINED = "autolos.notification.application-declined";
+    public static final String QUEUE_NOTIFICATION_FRAUD_ALERT_RAISED = "autolos.notification.fraud-alert-raised";
+    public static final String QUEUE_NOTIFICATION_FRAUD_HOLD_CLEARED = "autolos.notification.fraud-hold-cleared";
+    public static final String QUEUE_NOTIFICATION_CONTRACT_GENERATED = "autolos.notification.contract-generated";
+    public static final String QUEUE_NOTIFICATION_LOAN_FUNDED = "autolos.notification.loan-funded";
+
 
 }

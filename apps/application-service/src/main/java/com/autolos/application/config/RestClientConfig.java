@@ -25,7 +25,9 @@ public class RestClientConfig {
 
     @Bean("fraudClient")
     RestClient fraudClient() {
-        return RestClient.builder().baseUrl(fraudServiceUrl).build();
+        return RestClient.builder()
+                .baseUrl(fraudServiceUrl)
+                .build();
     }
 
     @Bean("decisionClient")

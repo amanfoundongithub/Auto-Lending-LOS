@@ -227,10 +227,6 @@ public class ApplicationDocument {
         addPrimaryApplicant(applicantRecord, customerId);
     }
 
-    public void addCoApplicant(ApplicantRecord applicantRecord) {
-        addCoApplicant(applicantRecord, null);
-    }
-
     public void addCoApplicant(ApplicantRecord applicantRecord, String customerId) {
         this.coApplicants.add(getApplicantFromRequest(applicantRecord, customerId));
     }

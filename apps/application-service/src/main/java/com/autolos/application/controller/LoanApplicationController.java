@@ -1,13 +1,11 @@
 package com.autolos.application.controller;
 
 import com.autolos.application.models.ApplicationResponse;
-import com.autolos.application.models.CreateApplicationRequest;
 import com.autolos.application.models.NewApplicationRequest;
 import com.autolos.application.models.UpdateApplicationRequest;
 import com.autolos.application.models.SignContractRequest;
 import com.autolos.application.service.*;
 import com.autolos.contracts.dto.ManualUnderwritingDecisionRequest;
-import com.autolos.contracts.dto.PaystubVerificationRequest;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;

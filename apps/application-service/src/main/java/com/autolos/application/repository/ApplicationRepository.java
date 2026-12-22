@@ -17,6 +17,6 @@ public interface ApplicationRepository extends MongoRepository<ApplicationDocume
     List<ApplicationDocument> findByPrimaryApplicantCustomerIdOrCoApplicantsCustomerId(
         String primaryCustomerId, String coApplicantCustomerId);
 
-    Optional<ApplicationDocument> findFirstByPrimaryApplicantTaxIdentifierAndVehicleDetailsVinAndDealerDetailsDealerIdAndStatusIn(
+    Optional<ApplicationDocument> findFirstByPrimaryApplicantTaxIdentifierAndVehicleDetailsVinAndDealerDetailsDealerIdAndStatusNotIn(
         String taxIdentifier, String vin, String dealerId, Collection<ApplicationStatus> statuses);
 }
