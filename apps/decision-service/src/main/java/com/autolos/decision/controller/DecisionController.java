@@ -1,47 +1,34 @@
 package com.autolos.decision.controller;
 
-import com.autolos.contracts.constants.ApplicationEvents;
 import com.autolos.contracts.dto.CapacityRecalculationRequest;
 import com.autolos.contracts.dto.CapacityRecalculationResponse;
 import com.autolos.contracts.dto.DealerReserveDetails;
 import com.autolos.contracts.enums.CreditTier;
 import com.autolos.contracts.events.ApplicationSubmittedPayload;
 import com.autolos.contracts.events.DecisionRenderedPayload;
-import com.autolos.contracts.events.DomainEvent;
+import com.autolos.decision.service.DecisionRenderedService;
 import com.autolos.decision.service.UnderwritingEngine;
-import com.autolos.logging.CorrelationIdFilter;
-import com.autolos.messaging.EventPublisher;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
-import org.slf4j.MDC;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
+@RequiredArgsConstructor
 @RequestMapping("/api/v1/decisions")
 public class DecisionController {
 
     private final UnderwritingEngine engine;
-    private final EventPublisher eventPublisher;
-
-    public DecisionController(UnderwritingEngine engine, EventPublisher eventPublisher) {
-        this.engine = engine;
-        this.eventPublisher = eventPublisher;
-    }
+    private final DecisionRenderedService decisionRenderedService;
 
     @PostMapping("/evaluate")
     public ResponseEntity<DecisionRenderedPayload> evaluateApplication(
-            @RequestBody ApplicationSubmittedPayload payload) {
+            @RequestBody ApplicationSubmittedPayload payload
+    ) {
         DecisionRenderedPayload decision = engine.evaluate(payload);
-
-        // Publish DECISION_RENDERED event
-        String correlationId = MDC.get(CorrelationIdFilter.MDC_KEY);
-        DomainEvent<DecisionRenderedPayload> event = DomainEvent.of(ApplicationEvents.DECISION_RENDERED_EVENT, decision.applicationId(),
-                correlationId, decision);
-
-        eventPublisher.publish(event);
-
+        decisionRenderedService.dispatchDecision(decision);
         return ResponseEntity.ok(decision);
     }
 
