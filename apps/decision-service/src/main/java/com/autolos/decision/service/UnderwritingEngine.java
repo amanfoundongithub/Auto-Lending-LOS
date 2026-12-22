@@ -42,6 +42,8 @@ import java.util.UUID;
 public class UnderwritingEngine {
 
     private final ComplianceScreeningEngine complianceEngine;
+
+    // External service clients for other microservices
     private final IncomeServiceClient     incomeServiceClient;
     private final DealerServiceClient     dealerServiceClient;
     private final CreditServiceClient     creditServiceClient;
