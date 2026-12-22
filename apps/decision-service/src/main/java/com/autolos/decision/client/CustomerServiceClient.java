@@ -2,6 +2,8 @@ package com.autolos.decision.client;
 
 import com.autolos.contracts.dto.CustomerExposureResponse;
 
+import java.util.Optional;
+
 public interface CustomerServiceClient {
-    CustomerExposureResponse getExposure(String customerId);
+    Optional<CustomerExposureResponse> getExposure(String customerId);
 }
