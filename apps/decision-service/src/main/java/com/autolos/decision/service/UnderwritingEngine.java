@@ -21,6 +21,7 @@ import com.autolos.contracts.events.DecisionRenderedPayload;
 import com.autolos.contracts.events.SubmissionApplicantDetails;
 import com.autolos.contracts.events.SubmissionDealScenario;
 import com.autolos.decision.client.CreditServiceClient;
+import com.autolos.decision.client.CustomerServiceClient;
 import com.autolos.decision.client.DealerServiceClient;
 import com.autolos.decision.client.IncomeServiceClient;
 import lombok.extern.slf4j.Slf4j;
@@ -45,24 +46,24 @@ public class UnderwritingEngine {
 
     private final RestClient collateralClient;
     private final ComplianceScreeningEngine complianceEngine;
-    private final RestClient customerClient;
-    private final IncomeServiceClient incomeServiceClient;
-    private final DealerServiceClient dealerServiceClient;
-    private final CreditServiceClient creditServiceClient;
+    private final IncomeServiceClient   incomeServiceClient;
+    private final DealerServiceClient   dealerServiceClient;
+    private final CreditServiceClient   creditServiceClient;
+    private final CustomerServiceClient customerServiceClient;
 
     public UnderwritingEngine(
         @Qualifier("collateralClient") RestClient collateralClient,
-        @Qualifier("customerClient") RestClient customerClient,
         ComplianceScreeningEngine complianceEngine,
         IncomeServiceClient incomeServiceClient,
         DealerServiceClient dealerServiceClient,
-        CreditServiceClient creditServiceClient) {
+        CreditServiceClient creditServiceClient,
+        CustomerServiceClient customerServiceClient) {
         this.collateralClient = collateralClient;
-        this.customerClient = customerClient;
         this.complianceEngine = complianceEngine;
         this.incomeServiceClient = incomeServiceClient;
         this.dealerServiceClient = dealerServiceClient;
         this.creditServiceClient = creditServiceClient;
+        this.customerServiceClient = customerServiceClient;
     }
 
     public DecisionRenderedPayload evaluate(ApplicationSubmittedPayload app) {
@@ -548,10 +549,7 @@ public class UnderwritingEngine {
             customerId = app.primaryApplicant() == null ? null : app.primaryApplicant().customerId();
         }
         if (customerId == null || customerId.isBlank()) return null;
-        return customerClient.get()
-            .uri("/api/v1/customers/{customerId}/exposure", customerId)
-            .retrieve()
-            .body(CustomerExposureResponse.class);
+        return customerServiceClient.getExposure(customerId).get();
     }
 
     private boolean hasSanctionsFlag(CustomerExposureResponse exposure) {
