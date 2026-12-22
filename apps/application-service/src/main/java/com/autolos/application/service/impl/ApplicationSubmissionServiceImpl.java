@@ -147,6 +147,7 @@ public class ApplicationSubmissionServiceImpl implements ApplicationSubmissionSe
 
     @Override
     public void resumeSubmission(String applicationId) {
+        log.info("[APPLICATION SUBMISSION] Resuming application submission with applicationId={}", applicationId);
         ApplicationDocument app = repository.findById(applicationId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Application not found: " + applicationId));
         if (!app.isSubmissionEventDispatched() && app.getStatus() == ApplicationStatus.SUBMITTED) {
