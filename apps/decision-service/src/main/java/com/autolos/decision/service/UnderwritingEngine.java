@@ -20,6 +20,7 @@ import com.autolos.contracts.events.CoApplicantCreditScore;
 import com.autolos.contracts.events.DecisionRenderedPayload;
 import com.autolos.contracts.events.SubmissionApplicantDetails;
 import com.autolos.contracts.events.SubmissionDealScenario;
+import com.autolos.decision.client.DealerServiceClient;
 import com.autolos.decision.client.IncomeServiceClient;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -42,23 +43,23 @@ public class UnderwritingEngine {
     private final RestClient collateralClient;
     private final RestClient creditClient;
     private final ComplianceScreeningEngine complianceEngine;
-    private final RestClient dealerClient;
     private final RestClient customerClient;
     private final IncomeServiceClient incomeServiceClient;
+    private final DealerServiceClient dealerServiceClient;
 
     public UnderwritingEngine(
         @Qualifier("collateralClient") RestClient collateralClient,
         @Qualifier("creditClient") RestClient creditClient,
-        @Qualifier("dealerClient") RestClient dealerClient,
         @Qualifier("customerClient") RestClient customerClient,
         ComplianceScreeningEngine complianceEngine,
-        IncomeServiceClient incomeServiceClient) {
+        IncomeServiceClient incomeServiceClient,
+        DealerServiceClient dealerServiceClient) {
         this.collateralClient = collateralClient;
         this.creditClient = creditClient;
-        this.dealerClient = dealerClient;
         this.customerClient = customerClient;
         this.complianceEngine = complianceEngine;
         this.incomeServiceClient = incomeServiceClient;
+        this.dealerServiceClient = dealerServiceClient;
     }
 
     public DecisionRenderedPayload evaluate(ApplicationSubmittedPayload app) {
@@ -652,15 +653,11 @@ public class UnderwritingEngine {
             requestedMarkupBps,
             discountBps
         );
-        DealerReserveDetails reserve = dealerClient.post()
-            .uri("/api/v1/dealers/{dealerId}/reserve", dealerId)
-            .body(request)
-            .retrieve()
-            .body(DealerReserveDetails.class);
-        if (reserve == null) {
+        Optional<DealerReserveDetails> reserve = dealerServiceClient.getDealerReserve(dealerId, request);
+        if (reserve.isEmpty()) {
             throw new IllegalStateException("Dealer service returned an empty reserve calculation");
         }
-        return reserve;
+        return reserve.get();
     }
 
     private int toBasisPoints(BigDecimal rate) {
@@ -670,18 +667,6 @@ public class UnderwritingEngine {
             .intValueExact();
     }
 
-    public BigDecimal calculateMonthlyPayment(BigDecimal principal, BigDecimal monthlyRate, int months) {
-        if (principal == null || principal.compareTo(BigDecimal.ZERO) == 0 || months <= 0) {
-            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-        }
-        if (monthlyRate.compareTo(BigDecimal.ZERO) == 0) {
-            return principal.divide(BigDecimal.valueOf(months), 2, RoundingMode.HALF_UP);
-        }
-        double r = monthlyRate.doubleValue();
-        double denom = 1.0 - Math.pow(1.0 + r, -months);
-        return principal.multiply(BigDecimal.valueOf(r / denom)).setScale(2, RoundingMode.HALF_UP);
-    }
-
     private CreditTier determineCreditTier(int score) {
         if (score >= 740) return CreditTier.SUPER_PRIME;
         if (score >= 680) return CreditTier.PRIME;
@@ -689,77 +674,4 @@ public class UnderwritingEngine {
         return CreditTier.SUBPRIME;
     }
 
-    public DecisionRenderedPayload reevaluateIncomeCapacity(
-        DecisionRenderedPayload currentSnapshot,
-        BigDecimal verifiedMonthlyIncome,
-        BigDecimal undisclosedMonthlyDebt,
-        BigDecimal variancePercentage) {
-
-        if (verifiedMonthlyIncome == null || verifiedMonthlyIncome.compareTo(BigDecimal.ZERO) <= 0) {
-            return currentSnapshot;
-        }
-
-        BigDecimal monthlyPayment = currentSnapshot.dealerReserve() != null
-            ? currentSnapshot.dealerReserve().contractMonthlyPayment()
-            : BigDecimal.ZERO;
-
-        // Back out prior monthly debt from existing DTI if bureau/housing breakdown isn't passed separately,
-        // or recompute PTI directly and flag for manual review if variance > 10%
-        BigDecimal updatedPti = monthlyPayment
-            .divide(verifiedMonthlyIncome, 4, RoundingMode.HALF_UP)
-            .multiply(BigDecimal.valueOf(100))
-            .setScale(2, RoundingMode.HALF_UP);
-
-        List<String> updatedReasons = new ArrayList<>(
-            currentSnapshot.adverseActionReasons() != null ? currentSnapshot.adverseActionReasons() : List.of()
-        );
-        List<String> updatedStips = new ArrayList<>(
-            currentSnapshot.requiredStipulations() != null ? currentSnapshot.requiredStipulations() : List.of()
-        );
-
-        boolean needsManualReview = false;
-        if (variancePercentage != null && variancePercentage.abs().compareTo(BigDecimal.valueOf(10.00)) > 0) {
-            updatedReasons.add("INCOME_VARIANCE_EXCEEDED: Verified income variance of " + variancePercentage + "% exceeds 10% tolerance");
-            needsManualReview = true;
-        }
-        if (updatedPti.compareTo(BigDecimal.valueOf(15.00)) > 0) {
-            updatedReasons.add("ELEVATED_PTI_POST_VERIFICATION: Verified PTI of " + updatedPti + "% exceeds 15% guideline");
-            needsManualReview = true;
-        }
-        if (undisclosedMonthlyDebt != null && undisclosedMonthlyDebt.compareTo(BigDecimal.ZERO) > 0) {
-            if (!updatedStips.contains("UNDISCLOSED_DEBT_VERIFICATION")) {
-                updatedStips.add("UNDISCLOSED_DEBT_VERIFICATION");
-            }
-            needsManualReview = true;
-        }
-
-        ApplicationStatus nextStatus = (needsManualReview && currentSnapshot.decisionStatus() == ApplicationStatus.DECIDED_APPROVED)
-            ? ApplicationStatus.PENDING_MANUAL_REVIEW
-            : currentSnapshot.decisionStatus();
-
-        return new DecisionRenderedPayload(
-            currentSnapshot.applicationId(),
-            nextStatus,
-            currentSnapshot.creditTier(),
-            currentSnapshot.creditScore(),
-            currentSnapshot.primaryCreditScore(),
-            currentSnapshot.coApplicantCreditScore(),
-            currentSnapshot.approvedAmount(),
-            currentSnapshot.buyRate(),
-            currentSnapshot.contractApr(),
-            currentSnapshot.ltvRatio(),
-            currentSnapshot.dtiRatio(),
-            updatedPti,
-            updatedStips,
-            updatedReasons,
-            currentSnapshot.counterOffer(),
-            currentSnapshot.dealerReserve(),
-            currentSnapshot.complianceCheckResult(),
-            Instant.now(),
-            currentSnapshot.evaluatedScenarioId(),
-            currentSnapshot.coApplicantCreditScores(),
-            currentSnapshot.householdExposureAtDecision(),
-            currentSnapshot.kycVerificationStatus()
-        );
-    }
 }
