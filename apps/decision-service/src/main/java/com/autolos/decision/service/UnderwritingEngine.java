@@ -20,15 +20,11 @@ import com.autolos.contracts.events.CoApplicantCreditScore;
 import com.autolos.contracts.events.DecisionRenderedPayload;
 import com.autolos.contracts.events.SubmissionApplicantDetails;
 import com.autolos.contracts.events.SubmissionDealScenario;
-import com.autolos.decision.client.CreditServiceClient;
-import com.autolos.decision.client.CustomerServiceClient;
-import com.autolos.decision.client.DealerServiceClient;
-import com.autolos.decision.client.IncomeServiceClient;
+import com.autolos.decision.client.*;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
@@ -40,31 +36,18 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-@Slf4j
 @Service
+@Slf4j
+@RequiredArgsConstructor
 public class UnderwritingEngine {
 
-    private final RestClient collateralClient;
     private final ComplianceScreeningEngine complianceEngine;
-    private final IncomeServiceClient   incomeServiceClient;
-    private final DealerServiceClient   dealerServiceClient;
-    private final CreditServiceClient   creditServiceClient;
-    private final CustomerServiceClient customerServiceClient;
+    private final IncomeServiceClient     incomeServiceClient;
+    private final DealerServiceClient     dealerServiceClient;
+    private final CreditServiceClient     creditServiceClient;
+    private final CustomerServiceClient   customerServiceClient;
+    private final CollateralServiceClient collateralServiceClient;
 
-    public UnderwritingEngine(
-        @Qualifier("collateralClient") RestClient collateralClient,
-        ComplianceScreeningEngine complianceEngine,
-        IncomeServiceClient incomeServiceClient,
-        DealerServiceClient dealerServiceClient,
-        CreditServiceClient creditServiceClient,
-        CustomerServiceClient customerServiceClient) {
-        this.collateralClient = collateralClient;
-        this.complianceEngine = complianceEngine;
-        this.incomeServiceClient = incomeServiceClient;
-        this.dealerServiceClient = dealerServiceClient;
-        this.creditServiceClient = creditServiceClient;
-        this.customerServiceClient = customerServiceClient;
-    }
 
     public DecisionRenderedPayload evaluate(ApplicationSubmittedPayload app) {
         List<String> adverseReasons = new ArrayList<>();
@@ -127,11 +110,7 @@ public class UnderwritingEngine {
             app.vehicle().purchasePrice()
         );
 
-        VehicleValuationResponse valuation = collateralClient.post()
-            .uri("/api/v1/collateral/valuate")
-            .body(valReq)
-            .retrieve()
-            .body(VehicleValuationResponse.class);
+        VehicleValuationResponse valuation = collateralServiceClient.getValuation(valReq).get();
 
         boolean collateralEligible = valuation == null || valuation.eligibleForFinancing();
         if (valuation != null && !valuation.eligibleForFinancing()) {
