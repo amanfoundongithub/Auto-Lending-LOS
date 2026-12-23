@@ -6,6 +6,7 @@ import com.autolos.contracts.enums.CreditTier;
 import com.autolos.decision.client.DealerServiceClient;
 import com.autolos.decision.dealerReserve.DealerReserveService;
 import com.autolos.decision.utils.BpsUtility;
+import com.autolos.decision.utils.BuyRateUtility;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -26,7 +27,7 @@ public class DealerReserveServiceImpl implements DealerReserveService {
             applicationId,
             principal,
             tenor,
-            determineBuyRate(tier),
+            BuyRateUtility.determineBuyRate(tier),
             requestedMarkupBps,
             discountBps
         );
@@ -35,15 +36,6 @@ public class DealerReserveServiceImpl implements DealerReserveService {
             throw new IllegalStateException("Dealer service returned an empty reserve calculation");
         }
         return reserve.get();
-    }
-
-    private BigDecimal determineBuyRate(CreditTier tier) {
-        return switch (tier) {
-            case SUPER_PRIME -> BigDecimal.valueOf(5.49);
-            case PRIME -> BigDecimal.valueOf(6.99);
-            case NEAR_PRIME -> BigDecimal.valueOf(9.49);
-            default -> BigDecimal.valueOf(13.99);
-        };
     }
 
 }
