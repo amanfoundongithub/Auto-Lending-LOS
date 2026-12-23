@@ -1,10 +1,9 @@
-package com.autolos.decision.service;
+package com.autolos.decision.decisionService;
 
 import com.autolos.contracts.dto.DealerReserveDetails;
 import com.autolos.contracts.dto.ManualUnderwritingDecisionRequest;
 import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.events.DecisionRenderedPayload;
-import com.autolos.decision.client.*;
 import com.autolos.decision.dealerReserve.DealerReserveService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

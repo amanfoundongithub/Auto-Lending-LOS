@@ -1,4 +1,4 @@
-package com.autolos.decision.service;
+package com.autolos.decision.decisionService;
 
 import com.autolos.contracts.events.ApplicationDeclinedPayload;
 import com.autolos.contracts.events.DecisionRenderedPayload;

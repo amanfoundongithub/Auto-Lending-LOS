@@ -1,10 +1,10 @@
-package com.autolos.decision.service.impl;
+package com.autolos.decision.decisionService.impl;
 
 import com.autolos.contracts.constants.ApplicationEvents;
 import com.autolos.contracts.events.ApplicationDeclinedPayload;
 import com.autolos.contracts.events.DecisionRenderedPayload;
 import com.autolos.contracts.events.DomainEvent;
-import com.autolos.decision.service.DecisionRenderedService;
+import com.autolos.decision.decisionService.DecisionRenderedService;
 import com.autolos.logging.CorrelationIdFilter;
 import com.autolos.messaging.EventPublisher;
 import lombok.RequiredArgsConstructor;

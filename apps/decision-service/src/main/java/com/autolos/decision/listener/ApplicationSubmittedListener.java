@@ -5,7 +5,7 @@ import com.autolos.contracts.events.ApplicationDeclinedPayload;
 import com.autolos.contracts.events.ApplicationSubmittedPayload;
 import com.autolos.contracts.events.DecisionRenderedPayload;
 import com.autolos.contracts.events.DomainEvent;
-import com.autolos.decision.service.DecisionRenderedService;
+import com.autolos.decision.decisionService.DecisionRenderedService;
 import com.autolos.decision.underwriting.UnderwritingService;
 import com.autolos.logging.CorrelationIdFilter;
 import com.autolos.messaging.MessagingConstants;

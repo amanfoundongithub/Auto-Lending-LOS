@@ -6,7 +6,7 @@ import com.autolos.contracts.events.ApplicationSubmittedPayload;
 import com.autolos.contracts.events.DecisionRenderedPayload;
 import com.autolos.contracts.events.SubmissionDealScenario;
 import com.autolos.decision.client.CustomerServiceClient;
-import com.autolos.decision.service.DecisionRenderedService;
+import com.autolos.decision.decisionService.DecisionRenderedService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
