@@ -8,13 +8,13 @@ import com.autolos.contracts.events.ApplicationSubmittedPayload;
 import com.autolos.decision.client.DealerServiceClient;
 import com.autolos.decision.underwriting.UnderwritingContext;
 import com.autolos.decision.underwriting.UnderwritingHandler;
+import com.autolos.decision.utils.BpsUtility;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.Optional;
 
 @Component
@@ -55,8 +55,8 @@ public class DealerReserveSplitHandler implements UnderwritingHandler {
         BigDecimal principal,
         BigDecimal requestedMarkup) {
 
-        int requestedMarkupBps = toBasisPoints(requestedMarkup);
-        int discountBps = toBasisPoints(BigDecimal.ZERO);
+        int requestedMarkupBps = BpsUtility.toBasisPoints(requestedMarkup);
+        int discountBps = BpsUtility.toBasisPoints(BigDecimal.ZERO);
         DealerReserveCalculationRequest request = new DealerReserveCalculationRequest(
             applicationId,
             principal,
@@ -70,13 +70,6 @@ public class DealerReserveSplitHandler implements UnderwritingHandler {
             throw new IllegalStateException("Dealer service returned an empty reserve calculation");
         }
         return reserve.get();
-    }
-
-    private int toBasisPoints(BigDecimal rate) {
-        return (rate == null ? BigDecimal.ZERO : rate.max(BigDecimal.ZERO))
-            .movePointRight(2)
-            .setScale(0, RoundingMode.HALF_UP)
-            .intValueExact();
     }
 
     public BigDecimal determineBuyRate(CreditTier tier) {
