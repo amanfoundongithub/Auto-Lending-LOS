@@ -1,11 +1,6 @@
 package com.autolos.application.mapper.impl;
 
-import com.autolos.application.domain.AncillaryProductDetails;
-import com.autolos.application.domain.ApplicantDetails;
-import com.autolos.application.domain.ApplicationDocument;
-import com.autolos.application.domain.DealerOptionDetails;
-import com.autolos.application.domain.TradeInDetails;
-import com.autolos.application.domain.VehicleDetails;
+import com.autolos.application.domain.*;
 import com.autolos.application.mapper.ApplicationMapper;
 import com.autolos.application.models.ApplicationResponse;
 import com.autolos.contracts.dto.ApplicantDto;
@@ -13,13 +8,10 @@ import com.autolos.contracts.dto.DealStructureDto;
 import com.autolos.contracts.dto.TilaFeeDto;
 import com.autolos.contracts.dto.TradeInDetailsDto;
 import com.autolos.contracts.dto.VehicleDto;
+import com.autolos.contracts.enums.ApplicationStatus;
+import com.autolos.contracts.enums.CreditTier;
 import com.autolos.contracts.enums.VehicleCondition;
-import com.autolos.contracts.events.ApplicationSubmittedPayload;
-import com.autolos.contracts.events.SubmissionApplicantDetails;
-import com.autolos.contracts.events.SubmissionConsentDetails;
-import com.autolos.contracts.events.SubmissionDealScenario;
-import com.autolos.contracts.events.SubmissionDealerDetails;
-import com.autolos.contracts.events.SubmissionVehicleDetails;
+import com.autolos.contracts.events.*;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -90,6 +82,37 @@ public class ApplicationMapperImpl implements ApplicationMapper {
             toSubmissionConsentDetails(doc),
             doc.getSubmittedAt(),
             doc.getSubmittedByUserId());
+    }
+
+    @Override
+    public DecisionRenderedPayload toDecisionRenderedPayload(String applicationId, UnderwritingSnapshot s) {
+        if (s == null) {
+            return null;
+        }
+        return new DecisionRenderedPayload(
+            applicationId,
+            s.decisionStatus() != null ? ApplicationStatus.valueOf(s.decisionStatus()) : null,
+            s.creditTier() != null ? CreditTier.valueOf(s.creditTier()) : null,
+            s.creditScore(),
+            s.primaryCreditScore(),
+            s.coApplicantCreditScore(),
+            s.approvedAmount(),
+            s.buyRate(),
+            s.contractApr(),
+            s.ltvRatio(),
+            s.dtiRatio(),
+            s.ptiRatio(),
+            s.requiredStipulations() != null ? s.requiredStipulations() : List.of(),
+            s.adverseActionReasons() != null ? s.adverseActionReasons() : List.of(),
+            s.counterOffer(),
+            s.dealerReserve(),
+            s.complianceCheckResult(),
+            s.decidedAt(),
+            s.evaluatedScenarioId(),
+            s.coApplicantCreditScoreDetails(),
+            s.householdExposureAtDecision(),
+            s.kycVerificationStatus()
+        );
     }
 
     private SubmissionApplicantDetails toApplicantDetails(ApplicantDetails applicant) {

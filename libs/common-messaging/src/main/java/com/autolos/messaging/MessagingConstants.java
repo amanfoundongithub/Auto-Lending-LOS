@@ -31,6 +31,7 @@ public final class MessagingConstants {
     public static final String ROUTING_KEY_FRAUD_ALERT_RAISED = "autolos.event.fraud_alert_raised";
     public static final String ROUTING_KEY_FRAUD_HOLD_CLEARED = "autolos.event.fraud_hold_cleared";
     public static final String ROUTING_KEY_FRAUD_CONFIRMED = "autolos.event.fraud_confirmed";
+    public static final String ROUTING_KEY_MANUAL_DECISION_REQUESTED = "autolos.event.manual_decision_requested";
 
     // Dedicated service queues
     public static final String QUEUE_DECISION_APPLICATION_SUBMITTED = "autolos.decision.application-submitted";
@@ -57,6 +58,7 @@ public final class MessagingConstants {
     public static final String QUEUE_APPLICATION_FRAUD_ALERT_RAISED = "autolos.application.fraud-alert-raised";
     public static final String QUEUE_APPLICATION_FRAUD_HOLD_CLEARED = "autolos.application.fraud-hold-cleared";
     public static final String QUEUE_APPLICATION_FRAUD_CONFIRMED = "autolos.application.fraud-confirmed";
+    public static final String QUEUE_DECISION_MANUAL_DECISION_REQUESTED = "autolos.decision.manual-decision-requested";
     public static final String QUEUE_FUNDING_FRAUD_ALERT_RAISED = "autolos.funding.fraud-alert-raised";
 
     public static final String QUEUE_NOTIFICATION_APPLICATION_SUBMITTED = "autolos.notification.application-submitted";

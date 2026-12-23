@@ -1,11 +1,13 @@
-package com.autolos.decision.decisionService;
+package com.autolos.decision.manualDecision.impl;
 
 import com.autolos.contracts.dto.DealerReserveDetails;
 import com.autolos.contracts.dto.ManualUnderwritingDecisionRequest;
 import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.events.DecisionRenderedPayload;
 import com.autolos.decision.dealerReserve.DealerReserveService;
+import com.autolos.decision.manualDecision.ManualDecisionService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -13,21 +15,15 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
-/// @deprecated This class is scheduled to be deprecated as a chain handler is already present for the same.
-@Deprecated(since = "New release", forRemoval = true)
 @Service
+@Slf4j
 @RequiredArgsConstructor
-public class UnderwritingEngine {
+public class ManualDecisionServiceImpl implements ManualDecisionService {
 
     private final DealerReserveService dealerReserveService;
 
-    public DecisionRenderedPayload applyManualDecision(
-        DecisionRenderedPayload currentSnapshot,
-        String dealerId,
-        int tenor,
-        BigDecimal requestedMarkup,
-        ManualUnderwritingDecisionRequest request) {
-
+    @Override
+    public DecisionRenderedPayload apply(DecisionRenderedPayload currentSnapshot, String dealerId, int tenor, BigDecimal requestedMarkup, ManualUnderwritingDecisionRequest request) {
         if ("DECLINE".equalsIgnoreCase(request.action())) {
             List<String> reasons = (request.adverseReasonsIfDeclined() != null && !request.adverseReasonsIfDeclined().isEmpty())
                 ? request.adverseReasonsIfDeclined()
@@ -101,7 +97,7 @@ public class UnderwritingEngine {
             currentSnapshot.dtiRatio(),
             currentSnapshot.ptiRatio(),
             combinedStips,
-            List.of(), // cleared adverse reasons upon override
+            List.of(),
             null,
             freshReserve,
             currentSnapshot.complianceCheckResult(),

@@ -57,6 +57,7 @@ public class RabbitEventPublisher implements EventPublisher {
             case "FRAUD_ALERT_RAISED" -> MessagingConstants.ROUTING_KEY_FRAUD_ALERT_RAISED;
             case "FRAUD_HOLD_CLEARED" -> MessagingConstants.ROUTING_KEY_FRAUD_HOLD_CLEARED;
             case "FRAUD_CONFIRMED" -> MessagingConstants.ROUTING_KEY_FRAUD_CONFIRMED;
+            case "MANUAL_DECISION_REQUESTED" -> MessagingConstants.ROUTING_KEY_MANUAL_DECISION_REQUESTED;
 			default -> "autolos.event." + eventType.toLowerCase();
 		};
 	}
