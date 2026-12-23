@@ -44,4 +44,18 @@ public class DecisionMessagingConfig {
             .to(autoLosTopicExchange)
             .with(MessagingConstants.ROUTING_KEY_INCOME_ASSESSMENT_COMPLETED);
     }
+
+    @Bean
+    public Queue decisionManualDecisionRequestedQueue() {
+        return new Queue(MessagingConstants.QUEUE_DECISION_MANUAL_DECISION_REQUESTED, true);
+    }
+
+    @Bean
+    public Binding decisionManualDecisionRequestedBinding(
+        Queue decisionManualDecisionRequestedQueue,
+        TopicExchange autoLosTopicExchange) {
+        return BindingBuilder.bind(decisionManualDecisionRequestedQueue)
+            .to(autoLosTopicExchange)
+            .with(MessagingConstants.ROUTING_KEY_MANUAL_DECISION_REQUESTED);
+    }
 }
