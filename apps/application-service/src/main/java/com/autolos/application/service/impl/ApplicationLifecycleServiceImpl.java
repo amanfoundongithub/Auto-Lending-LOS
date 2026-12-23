@@ -9,9 +9,9 @@ import com.autolos.application.service.ApplicationContractService;
 import com.autolos.application.service.ApplicationLifecycleService;
 import com.autolos.application.service.FraudHoldGuard;
 import com.autolos.contracts.dto.DealerReserveDetails;
+import com.autolos.contracts.dto.RateRefreshRequest;
 import com.autolos.contracts.enums.ApplicationStatus;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -21,10 +21,9 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 
+@Slf4j
 @Service
 public class ApplicationLifecycleServiceImpl implements ApplicationLifecycleService {
-
-    private static final Logger log = LoggerFactory.getLogger(ApplicationLifecycleServiceImpl.class);
 
     private final ApplicationRepository  repository;
     private final ApplicationMapper          mapper;
@@ -71,6 +70,7 @@ public class ApplicationLifecycleServiceImpl implements ApplicationLifecycleServ
 
         RateRefreshRequest refreshReq = new RateRefreshRequest(
             applicationId,
+            doc.getDealerId(),
             doc.getSnapshot().creditTier(),
             doc.getDealStructure().tenorMonths(),
             totalFinanced,
@@ -126,14 +126,6 @@ public class ApplicationLifecycleServiceImpl implements ApplicationLifecycleServ
             applicationId, freshRates.buyRate(), freshRates.contractApr(), saved.getRateLockExpiresAt());
 
         return mapper.toResponse(saved);
-    }
-
-    public record RateRefreshRequest(
-        String applicationId,
-        String creditTier,
-        int tenorMonths,
-        BigDecimal totalFinanced,
-        BigDecimal dealerMarkupRate) {
     }
 
     public record RateRefreshResponse(
