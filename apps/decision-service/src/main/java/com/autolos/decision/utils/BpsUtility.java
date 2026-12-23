@@ -3,9 +3,9 @@ package com.autolos.decision.utils;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
-public class MarkupUtility {
+public class BpsUtility {
 
-    private MarkupUtility() {
+    private BpsUtility() {
         throw new UnsupportedOperationException("This method is not supported!");
     }
 
