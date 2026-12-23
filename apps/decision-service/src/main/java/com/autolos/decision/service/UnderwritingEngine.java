@@ -14,10 +14,11 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
+/// @deprecated This class is scheduled to be deprecated as a chain handler is already present for the same.
+@Deprecated(since = "New release", forRemoval = true)
 @Service
 @RequiredArgsConstructor
 public class UnderwritingEngine {
-
 
     private final DealerReserveService dealerReserveService;
 
