@@ -55,9 +55,6 @@ public class ApplicationSubmittedListener {
                     decision.evaluatedScenarioId(), decision.decisionStatus());
             }
 
-            // 2. Publish DECISION_RENDERED back to topic exchange
-            decisionRenderedService.dispatchDecision(decision);
-
             if (decision.decisionStatus() == ApplicationStatus.DECIDED_DECLINED) {
                 ApplicationDeclinedPayload declinedPayload = new ApplicationDeclinedPayload(
                         event.payload().applicationId(),
