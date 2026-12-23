@@ -3,6 +3,7 @@ package com.autolos.decision.controller;
 import com.autolos.contracts.dto.CapacityRecalculationRequest;
 import com.autolos.contracts.dto.CapacityRecalculationResponse;
 import com.autolos.contracts.dto.DealerReserveDetails;
+import com.autolos.contracts.dto.RateRefreshRequest;
 import com.autolos.contracts.enums.CreditTier;
 import com.autolos.contracts.events.ApplicationSubmittedPayload;
 import com.autolos.contracts.events.DecisionRenderedPayload;
@@ -34,14 +35,6 @@ public class DecisionController {
         return ResponseEntity.ok(decision);
     }
 
-    public record RateRefreshRequest(
-            String applicationId,
-            String dealerId,
-            String creditTier,
-            int tenorMonths,
-            BigDecimal totalFinanced,
-            BigDecimal dealerMarkupRate) {}
-
     public record RateRefreshResponse(
             BigDecimal buyRate,
             BigDecimal contractApr,
@@ -51,7 +44,7 @@ public class DecisionController {
     public ResponseEntity<RateRefreshResponse> refreshRate(@RequestBody RateRefreshRequest req) {
         CreditTier tier = CreditTier.valueOf(req.creditTier());
         DealerReserveDetails reserve = engine.calculateDealerReserve(
-                req.applicationId() != null ? req.applicationId() : "RATE-REFRESH-" + req.dealerId(),
+                req.applicationId(),
                 req.dealerId(),
                 tier,
                 req.tenorMonths(),
