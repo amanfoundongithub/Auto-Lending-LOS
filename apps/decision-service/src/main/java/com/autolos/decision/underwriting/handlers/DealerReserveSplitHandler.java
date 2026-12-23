@@ -1,21 +1,17 @@
 package com.autolos.decision.underwriting.handlers;
 
 import com.autolos.contracts.dto.DealStructureDto;
-import com.autolos.contracts.dto.DealerReserveCalculationRequest;
 import com.autolos.contracts.dto.DealerReserveDetails;
-import com.autolos.contracts.enums.CreditTier;
 import com.autolos.contracts.events.ApplicationSubmittedPayload;
-import com.autolos.decision.client.DealerServiceClient;
+import com.autolos.decision.dealerReserve.DealerReserveService;
 import com.autolos.decision.underwriting.UnderwritingContext;
 import com.autolos.decision.underwriting.UnderwritingHandler;
-import com.autolos.decision.utils.BpsUtility;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
-import java.util.Optional;
 
 @Component
 @Order(6)
@@ -23,7 +19,7 @@ import java.util.Optional;
 @Slf4j
 public class DealerReserveSplitHandler implements UnderwritingHandler {
 
-    private final DealerServiceClient dealerServiceClient;
+    private final DealerReserveService dealerReserveService;
 
     @Override
     public void handle(UnderwritingContext context) {
@@ -33,7 +29,7 @@ public class DealerReserveSplitHandler implements UnderwritingHandler {
         ApplicationSubmittedPayload app = context.getApp();
 
         BigDecimal requestedMarkup = dealStructure.dealerMarkupRate() != null ? dealStructure.dealerMarkupRate() : BigDecimal.ZERO;
-        DealerReserveDetails dealerReserve = calculateDealerReserve(
+        DealerReserveDetails dealerReserve = dealerReserveService.calculateDealerReserve(
             app.applicationId(),
             app.dealerId(),
             context.getTier(),
@@ -45,40 +41,6 @@ public class DealerReserveSplitHandler implements UnderwritingHandler {
         context.setBuyRate(dealerReserve.finalBuyRate());
         context.setContractApr(dealerReserve.contractApr());
         context.setContractMonthlyPayment(dealerReserve.contractMonthlyPayment());
-    }
-
-    private DealerReserveDetails calculateDealerReserve(
-        String applicationId,
-        String dealerId,
-        CreditTier tier,
-        int tenor,
-        BigDecimal principal,
-        BigDecimal requestedMarkup) {
-
-        int requestedMarkupBps = BpsUtility.toBasisPoints(requestedMarkup);
-        int discountBps = BpsUtility.toBasisPoints(BigDecimal.ZERO);
-        DealerReserveCalculationRequest request = new DealerReserveCalculationRequest(
-            applicationId,
-            principal,
-            tenor,
-            determineBuyRate(tier),
-            requestedMarkupBps,
-            discountBps
-        );
-        Optional<DealerReserveDetails> reserve = dealerServiceClient.getDealerReserve(dealerId, request);
-        if (reserve.isEmpty()) {
-            throw new IllegalStateException("Dealer service returned an empty reserve calculation");
-        }
-        return reserve.get();
-    }
-
-    public BigDecimal determineBuyRate(CreditTier tier) {
-        return switch (tier) {
-            case SUPER_PRIME -> BigDecimal.valueOf(5.49);
-            case PRIME -> BigDecimal.valueOf(6.99);
-            case NEAR_PRIME -> BigDecimal.valueOf(9.49);
-            default -> BigDecimal.valueOf(13.99);
-        };
     }
 
 }
