@@ -6,6 +6,7 @@ import com.autolos.contracts.events.ApplicationSubmittedPayload;
 import com.autolos.contracts.events.DecisionRenderedPayload;
 import com.autolos.contracts.events.SubmissionDealScenario;
 import com.autolos.decision.client.CustomerServiceClient;
+import com.autolos.decision.service.DecisionRenderedService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -19,6 +20,7 @@ public class UnderwritingService {
 
     private final List<UnderwritingHandler> handlers;
     private final CustomerServiceClient customerServiceClient;
+    private final DecisionRenderedService decisionRenderedService;
 
     public DecisionRenderedPayload evaluate(ApplicationSubmittedPayload app) {
         log.info("[UNDERWRITING SERVICE] Starting evaluation pipeline for appId={}", app.applicationId());
@@ -35,7 +37,9 @@ public class UnderwritingService {
                 log.info("[UNDERWRITING SERVICE] Pipeline terminated at {} with status={}",
                     handler.getClass().getSimpleName(),
                     context.getTerminalDecision().decisionStatus());
-                return context.getTerminalDecision();
+                DecisionRenderedPayload payload =  context.getTerminalDecision();
+                decisionRenderedService.dispatchDecision(payload);
+                return payload;
             }
         }
 
