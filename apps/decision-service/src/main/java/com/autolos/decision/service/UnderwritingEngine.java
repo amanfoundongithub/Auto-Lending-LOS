@@ -7,6 +7,7 @@ import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.enums.CreditTier;
 import com.autolos.contracts.events.DecisionRenderedPayload;
 import com.autolos.decision.client.*;
+import com.autolos.decision.utils.BpsUtility;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -135,8 +136,8 @@ public class UnderwritingEngine {
         BigDecimal requestedMarkup,
         BigDecimal discretionaryDiscount) {
 
-        int requestedMarkupBps = toBasisPoints(requestedMarkup);
-        int discountBps = toBasisPoints(discretionaryDiscount);
+        int requestedMarkupBps = BpsUtility.toBasisPoints(requestedMarkup);
+        int discountBps = BpsUtility.toBasisPoints(discretionaryDiscount);
         DealerReserveCalculationRequest request = new DealerReserveCalculationRequest(
             applicationId,
             principal,
