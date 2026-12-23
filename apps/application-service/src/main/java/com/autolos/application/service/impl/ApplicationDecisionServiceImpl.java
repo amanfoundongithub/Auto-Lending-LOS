@@ -12,7 +12,6 @@ import com.autolos.application.service.FraudHoldGuard;
 import com.autolos.contracts.dto.ManualUnderwritingDecisionRequest;
 import com.autolos.contracts.dto.PolicyOverrideRecord;
 import com.autolos.contracts.enums.ApplicationStatus;
-import com.autolos.contracts.enums.CreditTier;
 import com.autolos.contracts.events.DecisionRenderedPayload;
 import com.autolos.contracts.events.DomainEvent;
 import com.autolos.contracts.events.UnderwriterManualOverride;
@@ -234,79 +233,6 @@ public class ApplicationDecisionServiceImpl implements ApplicationDecisionServic
         }
     }
 
-    private ApplicationResponse declineApplication(ApplicationDocument doc,
-            ManualUnderwritingDecisionRequest request) {
-        doc.setStatus(ApplicationStatus.DECIDED_DECLINED);
-        doc.setUpdatedAt(Instant.now());
-        DecisionRenderedPayload declinedPayload = buildDeclinedPayload(doc, request);
-        eventPublisher.publish(DomainEvent.of("DECISION_RENDERED", doc.getId(),
-            MDC.get(CorrelationIdFilter.MDC_KEY), declinedPayload));
-        return mapper.toResponse(repository.save(doc));
-    }
-
-    private DecisionRenderedPayload buildDeclinedPayload(ApplicationDocument doc,
-            ManualUnderwritingDecisionRequest request) {
-        UnderwritingSnapshot snapshot = doc.getSnapshot();
-        return new DecisionRenderedPayload(
-            doc.getId(),
-            ApplicationStatus.DECIDED_DECLINED,
-            snapshot != null ? CreditTier.valueOf(snapshot.creditTier()) : CreditTier.SUBPRIME,
-            snapshot != null ? snapshot.creditScore() : 600,
-            snapshot != null ? snapshot.primaryCreditScore() : 600,
-            snapshot != null ? snapshot.coApplicantCreditScore() : null,
-            BigDecimal.ZERO,
-            BigDecimal.ZERO,
-            BigDecimal.ZERO,
-            snapshot != null ? snapshot.ltvRatio() : BigDecimal.ZERO,
-            snapshot != null ? snapshot.dtiRatio() : BigDecimal.ZERO,
-            snapshot != null ? snapshot.ptiRatio() : BigDecimal.ZERO,
-            List.of(),
-            request.adverseReasonsIfDeclined() != null ? request.adverseReasonsIfDeclined()
-                : List.of("MANUAL_UNDERWRITER_DECLINE"),
-            null,
-            null,
-            null,
-            Instant.now(),
-            snapshot == null ? null : snapshot.evaluatedScenarioId(),
-            snapshot == null ? List.of() : snapshot.coApplicantCreditScoreDetails(),
-            snapshot == null ? null : snapshot.householdExposureAtDecision(),
-            snapshot == null ? null : snapshot.kycVerificationStatus());
-    }
-
-    private ApplicationResponse approveWithException(String applicationId, ApplicationDocument doc,
-            ManualUnderwritingDecisionRequest request) {
-        BigDecimal approvedAmt = request.approvedAmountOverride() != null
-            ? request.approvedAmountOverride()
-            : doc.getDealStructure().requestedLoanAmount();
-        BigDecimal discountBps = request.discretionaryRateDiscountBps() != null
-            ? request.discretionaryRateDiscountBps() : BigDecimal.ZERO;
-        RateTerms rates = calculateRateTerms(doc, discountBps);
-        recordOverride(doc, request, approvedAmt, discountBps);
-        List<StipulationItem> stips = addCustomStipulations(doc, request);
-        refreshSnapshot(doc, stips, approvedAmt, rates);
-        updateStatusFromStipulations(doc);
-
-        doc.setUpdatedAt(Instant.now());
-        log.info("[MANUAL OVERRIDE APPROVED] AppId='{}' by '{}' ({}), Discount='-{} bps', Status='{}'",
-            applicationId, request.underwriterId(), request.reasonCode(), discountBps, doc.getStatus());
-        return mapper.toResponse(repository.save(doc));
-    }
-
-    private RateTerms calculateRateTerms(ApplicationDocument doc, BigDecimal discountBps) {
-        CreditTier tier = CreditTier.valueOf(doc.getSnapshot().creditTier());
-        BigDecimal baseBuyRate = switch (tier) {
-            case SUPER_PRIME -> BigDecimal.valueOf(5.49);
-            case PRIME -> BigDecimal.valueOf(6.99);
-            case NEAR_PRIME -> BigDecimal.valueOf(9.49);
-            default -> BigDecimal.valueOf(13.99);
-        };
-        BigDecimal discountedBuyRate = baseBuyRate.subtract(discountBps).max(BigDecimal.valueOf(2.00));
-        BigDecimal markup = doc.getDealStructure().dealerMarkupRate();
-        BigDecimal contractApr = discountedBuyRate.add(markup != null
-            ? markup.min(BigDecimal.valueOf(2.00)) : BigDecimal.ZERO);
-        return new RateTerms(discountedBuyRate, contractApr);
-    }
-
     private void recordOverride(ApplicationDocument doc, ManualUnderwritingDecisionRequest request,
             BigDecimal approvedAmt, BigDecimal discountBps) {
         PolicyOverrideRecord audit = new PolicyOverrideRecord(
@@ -327,69 +253,9 @@ public class ApplicationDecisionServiceImpl implements ApplicationDecisionServic
         doc.setUnderwriterOverrides(overrides);
     }
 
-    private List<StipulationItem> addCustomStipulations(ApplicationDocument doc,
-            ManualUnderwritingDecisionRequest request) {
-        List<StipulationItem> stips = doc.getStipulations() != null ? doc.getStipulations() : new ArrayList<>();
-        if (request.customStipulationsToAdd() != null) {
-            for (String c : request.customStipulationsToAdd()) {
-                if (stips.stream().noneMatch(s -> s.getStipulationCode().equalsIgnoreCase(c))) {
-                    stips.add(new StipulationItem(c));
-                }
-            }
-        }
-        doc.setStipulations(stips);
-        return stips;
-    }
-
-    private void refreshSnapshot(ApplicationDocument doc, List<StipulationItem> stips,
-            BigDecimal approvedAmt, RateTerms rates) {
-        UnderwritingSnapshot old = doc.getSnapshot();
-        UnderwritingSnapshot refreshedSnap = new UnderwritingSnapshot(
-            ApplicationStatus.DECIDED_APPROVED.name(),
-            old.creditTier(),
-            old.creditScore(),
-            old.primaryCreditScore(),
-            old.coApplicantCreditScore(),
-            approvedAmt,
-            rates.buyRate(),
-            rates.contractApr(),
-            old.ltvRatio(),
-            old.dtiRatio(),
-            old.ptiRatio(),
-            stips.stream().map(StipulationItem::getStipulationCode).toList(),
-            List.of(),
-            null,
-            old.dealerReserve(),
-            old.complianceCheckResult(),
-            Instant.now(),
-            old.evaluatedScenarioId(),
-            old.coApplicantCreditScores(),
-            old.coApplicantCreditScoreDetails(),
-            old.decisionSource(),
-            old.decidedByUserId(),
-            old.approvedTermMonths(),
-            old.approvedMonthlyPayment(),
-            old.householdExposureAtDecision(),
-            old.kycVerificationStatus(),
-            old.policyOverrides());
-
-        doc.setSnapshot(refreshedSnap);
-        doc.setRateLockExpiresAt(Instant.now().plus(14, ChronoUnit.DAYS));
-    }
-
-    private void updateStatusFromStipulations(ApplicationDocument doc) {
-        if (doc.areAllStipulationsCleared()) {
-            doc.setStatus(ApplicationStatus.STIPULATIONS_CLEARED);
-            contractService.publishReadyForContract(doc);
-        } else {
-            doc.setStatus(ApplicationStatus.STIPULATIONS_PENDING);
-        }
-    }
 
     private ApplicationResponse toRes(ApplicationDocument doc) {
         return mapper.toResponse(doc);
     }
-
-    private record RateTerms(BigDecimal buyRate, BigDecimal contractApr) {}
 
 }
