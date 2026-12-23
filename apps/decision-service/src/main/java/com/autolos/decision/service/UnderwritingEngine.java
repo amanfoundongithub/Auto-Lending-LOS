@@ -1,30 +1,25 @@
 package com.autolos.decision.service;
 
-import com.autolos.contracts.dto.DealerReserveCalculationRequest;
 import com.autolos.contracts.dto.DealerReserveDetails;
 import com.autolos.contracts.dto.ManualUnderwritingDecisionRequest;
 import com.autolos.contracts.enums.ApplicationStatus;
-import com.autolos.contracts.enums.CreditTier;
 import com.autolos.contracts.events.DecisionRenderedPayload;
 import com.autolos.decision.client.*;
-import com.autolos.decision.utils.BpsUtility;
+import com.autolos.decision.dealerReserve.DealerReserveService;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
 public class UnderwritingEngine {
 
-    // External service clients for other microservices
-    private final DealerServiceClient     dealerServiceClient;
+
+    private final DealerReserveService dealerReserveService;
 
     public DecisionRenderedPayload applyManualDecision(
         DecisionRenderedPayload currentSnapshot,
@@ -73,7 +68,7 @@ public class UnderwritingEngine {
             ? request.discretionaryRateDiscountBps()
             : BigDecimal.ZERO;
 
-        DealerReserveDetails freshReserve = calculateDealerReserve(
+        DealerReserveDetails freshReserve = dealerReserveService.calculateDealerReserve(
             currentSnapshot.applicationId(),
             dealerId,
             currentSnapshot.creditTier(),
@@ -116,41 +111,6 @@ public class UnderwritingEngine {
             currentSnapshot.householdExposureAtDecision(),
             currentSnapshot.kycVerificationStatus()
         );
-    }
-
-    public BigDecimal determineBuyRate(CreditTier tier) {
-        return switch (tier) {
-            case SUPER_PRIME -> BigDecimal.valueOf(5.49);
-            case PRIME -> BigDecimal.valueOf(6.99);
-            case NEAR_PRIME -> BigDecimal.valueOf(9.49);
-            default -> BigDecimal.valueOf(13.99);
-        };
-    }
-
-    public DealerReserveDetails calculateDealerReserve(
-        String applicationId,
-        String dealerId,
-        CreditTier tier,
-        int tenor,
-        BigDecimal principal,
-        BigDecimal requestedMarkup,
-        BigDecimal discretionaryDiscount) {
-
-        int requestedMarkupBps = BpsUtility.toBasisPoints(requestedMarkup);
-        int discountBps = BpsUtility.toBasisPoints(discretionaryDiscount);
-        DealerReserveCalculationRequest request = new DealerReserveCalculationRequest(
-            applicationId,
-            principal,
-            tenor,
-            determineBuyRate(tier),
-            requestedMarkupBps,
-            discountBps
-        );
-        Optional<DealerReserveDetails> reserve = dealerServiceClient.getDealerReserve(dealerId, request);
-        if (reserve.isEmpty()) {
-            throw new IllegalStateException("Dealer service returned an empty reserve calculation");
-        }
-        return reserve.get();
     }
 
 }
