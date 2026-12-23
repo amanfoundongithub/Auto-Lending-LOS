@@ -153,12 +153,4 @@ public class UnderwritingEngine {
         return reserve.get();
     }
 
-    private int toBasisPoints(BigDecimal rate) {
-        return (rate == null ? BigDecimal.ZERO : rate.max(BigDecimal.ZERO))
-            .movePointRight(2)
-            .setScale(0, RoundingMode.HALF_UP)
-            .intValueExact();
-    }
-
-
 }
