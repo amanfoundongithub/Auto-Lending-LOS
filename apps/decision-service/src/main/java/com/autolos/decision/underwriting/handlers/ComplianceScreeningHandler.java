@@ -2,7 +2,7 @@ package com.autolos.decision.underwriting.handlers;
 
 import com.autolos.contracts.dto.ComplianceCheckResult;
 import com.autolos.contracts.dto.CustomerExposureResponse;
-import com.autolos.decision.service.ComplianceScreeningEngine;
+import com.autolos.decision.compliance.ComplianceScreeningService;
 import com.autolos.decision.underwriting.UnderwritingContext;
 import com.autolos.decision.underwriting.UnderwritingHandler;
 import lombok.RequiredArgsConstructor;
@@ -19,12 +19,12 @@ import java.util.List;
 @Slf4j
 public class ComplianceScreeningHandler implements UnderwritingHandler {
 
-    private final ComplianceScreeningEngine complianceScreeningEngine;
+    private final ComplianceScreeningService complianceScreeningService;
 
     @Override
     public void handle(UnderwritingContext context) {
         log.info("[COMPLIANCE SCREENING HANDLER] Starting compliance screening stage...");
-        ComplianceCheckResult complianceCheckResult = complianceScreeningEngine.screen(
+        ComplianceCheckResult complianceCheckResult = complianceScreeningService.screen(
             context.getApp().primaryApplicant(), context.getCoApplicants(),
             context.getApp().primaryApplicantDetails(), context.getApp().coApplicantDetails()
         );
