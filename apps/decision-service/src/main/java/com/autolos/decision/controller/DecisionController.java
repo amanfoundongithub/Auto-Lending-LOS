@@ -7,10 +7,11 @@ import com.autolos.contracts.enums.CreditTier;
 import com.autolos.contracts.events.ApplicationSubmittedPayload;
 import com.autolos.contracts.events.DecisionRenderedPayload;
 import com.autolos.decision.service.DecisionRenderedService;
-import com.autolos.decision.service.UnderwritingEngine;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
+import com.autolos.decision.service.UnderwritingEngine;
+import com.autolos.decision.underwriting.UnderwritingService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -20,14 +21,15 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/decisions")
 public class DecisionController {
 
-    private final UnderwritingEngine engine;
+    private final UnderwritingService underwritingService;
     private final DecisionRenderedService decisionRenderedService;
+    private final UnderwritingEngine engine;
 
     @PostMapping("/evaluate")
     public ResponseEntity<DecisionRenderedPayload> evaluateApplication(
             @RequestBody ApplicationSubmittedPayload payload
     ) {
-        DecisionRenderedPayload decision = engine.evaluate(payload);
+        DecisionRenderedPayload decision = underwritingService.evaluate(payload);
         decisionRenderedService.dispatchDecision(decision);
         return ResponseEntity.ok(decision);
     }
