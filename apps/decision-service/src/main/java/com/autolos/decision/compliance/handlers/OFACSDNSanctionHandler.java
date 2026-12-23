@@ -3,6 +3,7 @@ package com.autolos.decision.compliance.handlers;
 import com.autolos.contracts.dto.ApplicantDto;
 import com.autolos.decision.compliance.ComplianceContext;
 import com.autolos.decision.compliance.ComplianceHandler;
+import com.autolos.decision.utils.StringUtility;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.annotation.Order;
@@ -36,7 +37,7 @@ public class OFACSDNSanctionHandler implements ComplianceHandler {
             if (coApplicant == null) {
                 continue;
             }
-            String coFullName = (nullToEmpty(coApplicant.firstName()) + " " + nullToEmpty(coApplicant.lastName()))
+            String coFullName = (StringUtility.nullToEmpty(coApplicant.firstName()) + " " + StringUtility.nullToEmpty(coApplicant.lastName()))
                 .trim()
                 .toUpperCase();
             if (SANCTIONED_ENTITIES.contains(coFullName)) {
@@ -49,7 +50,4 @@ public class OFACSDNSanctionHandler implements ComplianceHandler {
         }
     }
 
-    private String nullToEmpty(String value) {
-        return value == null ? "" : value;
-    }
 }

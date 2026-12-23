@@ -4,6 +4,7 @@ import com.autolos.contracts.dto.ApplicantDto;
 import com.autolos.contracts.events.SubmissionApplicantDetails;
 import com.autolos.decision.compliance.ComplianceContext;
 import com.autolos.decision.compliance.ComplianceHandler;
+import com.autolos.decision.utils.StringUtility;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.annotation.Order;
@@ -38,10 +39,10 @@ public class HighRiskAddressHandler implements ComplianceHandler {
             .map(SubmissionApplicantDetails::address)
             .filter(Objects::nonNull)
             .map(address -> String.join(" ",
-                nullToEmpty(address.addressLine1()),
-                nullToEmpty(address.addressLine2()),
-                nullToEmpty(address.city()),
-                nullToEmpty(address.state())))
+                StringUtility.nullToEmpty(address.addressLine1()),
+                StringUtility.nullToEmpty(address.addressLine2()),
+                StringUtility.nullToEmpty(address.city()),
+                StringUtility.nullToEmpty(address.state())))
             .map(String::toUpperCase)
             .anyMatch(address -> HIGH_RISK_ADDRESS_INDICATORS.stream().anyMatch(address::contains));
 
@@ -51,7 +52,4 @@ public class HighRiskAddressHandler implements ComplianceHandler {
         }
     }
 
-    private String nullToEmpty(String value) {
-        return value == null ? "" : value;
-    }
 }
