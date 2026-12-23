@@ -1,15 +1,13 @@
 package com.autolos.decision.listener;
 
-import com.autolos.contracts.constants.ApplicationEvents;
 import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.events.ApplicationDeclinedPayload;
 import com.autolos.contracts.events.ApplicationSubmittedPayload;
 import com.autolos.contracts.events.DecisionRenderedPayload;
 import com.autolos.contracts.events.DomainEvent;
 import com.autolos.decision.service.DecisionRenderedService;
-import com.autolos.decision.service.UnderwritingEngine;
+import com.autolos.decision.underwriting.UnderwritingService;
 import com.autolos.logging.CorrelationIdFilter;
-import com.autolos.messaging.EventPublisher;
 import com.autolos.messaging.MessagingConstants;
 
 import java.time.Instant;
@@ -26,8 +24,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class ApplicationSubmittedListener {
 
-    private final UnderwritingEngine underwritingEngine;
-    private final EventPublisher     eventPublisher;
+    private final UnderwritingService underwritingService;
     private final DecisionRenderedService decisionRenderedService;
 
     @RabbitListener(queues = MessagingConstants.QUEUE_DECISION_APPLICATION_SUBMITTED)
@@ -49,7 +46,7 @@ public class ApplicationSubmittedListener {
             log.info("[RABBITMQ CONSUME] Received ApplicationSubmittedEvent for AppId='{}'", event.aggregateId());
 
             // 1. Run Underwriting Engine
-            DecisionRenderedPayload decision = underwritingEngine.evaluate(event.payload());
+            DecisionRenderedPayload decision = underwritingService.evaluate(event.payload());
             if (decision.decisionStatus() == ApplicationStatus.DECIDED_DECLINED) {
                 log.warn("[UNDERWRITING DECLINED] AppId='{}', Scenario='{}', Reasons={}",
                     decision.applicationId(), decision.evaluatedScenarioId(), decision.adverseActionReasons());
