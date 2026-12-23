@@ -1,14 +1,12 @@
 package com.autolos.decision.controller;
 
 import com.autolos.contracts.dto.*;
-import com.autolos.contracts.enums.CreditTier;
 import com.autolos.contracts.events.ApplicationSubmittedPayload;
 import com.autolos.contracts.events.DecisionRenderedPayload;
-import com.autolos.decision.dealerReserve.DealerReserveService;
-import com.autolos.decision.service.DecisionRenderedService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
+import com.autolos.decision.rateRefresh.RateRefreshService;
 import com.autolos.decision.underwriting.UnderwritingService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -20,11 +18,11 @@ import org.springframework.web.bind.annotation.*;
 public class DecisionController {
 
     private final UnderwritingService underwritingService;
-    private final DealerReserveService dealerReserveService;
+    private final RateRefreshService  rateRefreshService;
 
     @PostMapping("/evaluate")
     public ResponseEntity<DecisionRenderedPayload> evaluateApplication(
-            @RequestBody ApplicationSubmittedPayload payload
+        @RequestBody ApplicationSubmittedPayload payload
     ) {
         return ResponseEntity.ok(
             underwritingService.evaluate(payload)
@@ -32,23 +30,12 @@ public class DecisionController {
     }
 
     @PostMapping("/rate-refresh")
-    public ResponseEntity<RateRefreshResponse> refreshRate(@RequestBody RateRefreshRequest req) {
-        CreditTier tier = CreditTier.valueOf(req.creditTier());
-        DealerReserveDetails reserve = dealerReserveService.calculateDealerReserve(
-                req.applicationId(),
-                req.dealerId(),
-                tier,
-                req.tenorMonths(),
-                req.totalFinanced(),
-                req.dealerMarkupRate(),
-                BigDecimal.ZERO
+    public ResponseEntity<RateRefreshResponse> refreshRate(
+        @RequestBody RateRefreshRequest req
+    ) {
+        return ResponseEntity.ok(
+            rateRefreshService.refreshRate(req)
         );
-
-        return ResponseEntity.ok(new RateRefreshResponse(
-                reserve.finalBuyRate(),
-                reserve.contractApr(),
-                reserve
-        ));
     }
 
     @PostMapping("/recalculate-capacity")
