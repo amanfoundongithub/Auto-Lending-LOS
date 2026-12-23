@@ -20,16 +20,15 @@ import org.springframework.web.bind.annotation.*;
 public class DecisionController {
 
     private final UnderwritingService underwritingService;
-    private final DecisionRenderedService decisionRenderedService;
     private final DealerReserveService dealerReserveService;
 
     @PostMapping("/evaluate")
     public ResponseEntity<DecisionRenderedPayload> evaluateApplication(
             @RequestBody ApplicationSubmittedPayload payload
     ) {
-        DecisionRenderedPayload decision = underwritingService.evaluate(payload);
-        decisionRenderedService.dispatchDecision(decision);
-        return ResponseEntity.ok(decision);
+        return ResponseEntity.ok(
+            underwritingService.evaluate(payload)
+        );
     }
 
     @PostMapping("/rate-refresh")
