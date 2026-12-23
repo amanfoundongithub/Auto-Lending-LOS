@@ -20,9 +20,9 @@ public class DealerReserveServiceImpl implements DealerReserveService {
     private final DealerServiceClient dealerServiceClient;
 
     @Override
-    public DealerReserveDetails calculateDealerReserve(String applicationId, String dealerId, CreditTier tier, int tenor, BigDecimal principal, BigDecimal requestedMarkup) {
+    public DealerReserveDetails calculateDealerReserve(String applicationId, String dealerId, CreditTier tier, int tenor, BigDecimal principal, BigDecimal requestedMarkup, BigDecimal discretionaryDiscount) {
         int requestedMarkupBps = BpsUtility.toBasisPoints(requestedMarkup);
-        int discountBps = BpsUtility.toBasisPoints(BigDecimal.ZERO);
+        int discountBps = BpsUtility.toBasisPoints(discretionaryDiscount);
         DealerReserveCalculationRequest request = new DealerReserveCalculationRequest(
             applicationId,
             principal,
