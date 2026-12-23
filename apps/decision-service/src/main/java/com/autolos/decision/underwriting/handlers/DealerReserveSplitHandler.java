@@ -35,7 +35,8 @@ public class DealerReserveSplitHandler implements UnderwritingHandler {
             context.getTier(),
             dealStructure.tenorMonths(),
             context.getTotalFinanced(),
-            requestedMarkup
+            requestedMarkup,
+            BigDecimal.ZERO
         );
         context.setDealerReserve(dealerReserve);
         context.setBuyRate(dealerReserve.finalBuyRate());
