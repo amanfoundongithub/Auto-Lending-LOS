@@ -1,17 +1,14 @@
 package com.autolos.decision.controller;
 
-import com.autolos.contracts.dto.CapacityRecalculationRequest;
-import com.autolos.contracts.dto.CapacityRecalculationResponse;
-import com.autolos.contracts.dto.DealerReserveDetails;
-import com.autolos.contracts.dto.RateRefreshRequest;
+import com.autolos.contracts.dto.*;
 import com.autolos.contracts.enums.CreditTier;
 import com.autolos.contracts.events.ApplicationSubmittedPayload;
 import com.autolos.contracts.events.DecisionRenderedPayload;
+import com.autolos.decision.dealerReserve.DealerReserveService;
 import com.autolos.decision.service.DecisionRenderedService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
-import com.autolos.decision.service.UnderwritingEngine;
 import com.autolos.decision.underwriting.UnderwritingService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -24,7 +21,7 @@ public class DecisionController {
 
     private final UnderwritingService underwritingService;
     private final DecisionRenderedService decisionRenderedService;
-    private final UnderwritingEngine engine;
+    private final DealerReserveService dealerReserveService;
 
     @PostMapping("/evaluate")
     public ResponseEntity<DecisionRenderedPayload> evaluateApplication(
@@ -35,15 +32,10 @@ public class DecisionController {
         return ResponseEntity.ok(decision);
     }
 
-    public record RateRefreshResponse(
-            BigDecimal buyRate,
-            BigDecimal contractApr,
-            DealerReserveDetails dealerReserve) {}
-
     @PostMapping("/rate-refresh")
     public ResponseEntity<RateRefreshResponse> refreshRate(@RequestBody RateRefreshRequest req) {
         CreditTier tier = CreditTier.valueOf(req.creditTier());
-        DealerReserveDetails reserve = engine.calculateDealerReserve(
+        DealerReserveDetails reserve = dealerReserveService.calculateDealerReserve(
                 req.applicationId(),
                 req.dealerId(),
                 tier,
