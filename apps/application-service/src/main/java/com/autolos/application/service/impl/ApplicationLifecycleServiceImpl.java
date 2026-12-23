@@ -10,6 +10,7 @@ import com.autolos.application.service.ApplicationLifecycleService;
 import com.autolos.application.service.FraudHoldGuard;
 import com.autolos.contracts.dto.DealerReserveDetails;
 import com.autolos.contracts.dto.RateRefreshRequest;
+import com.autolos.contracts.dto.RateRefreshResponse;
 import com.autolos.contracts.enums.ApplicationStatus;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -126,12 +127,6 @@ public class ApplicationLifecycleServiceImpl implements ApplicationLifecycleServ
             applicationId, freshRates.buyRate(), freshRates.contractApr(), saved.getRateLockExpiresAt());
 
         return mapper.toResponse(saved);
-    }
-
-    public record RateRefreshResponse(
-        BigDecimal buyRate,
-        BigDecimal contractApr,
-        DealerReserveDetails dealerReserve) {
     }
 
     private ApplicationResponse toRes(ApplicationDocument doc) {
