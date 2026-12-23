@@ -12,5 +12,6 @@ public interface DealerReserveService {
         CreditTier tier,
         int tenor,
         BigDecimal principal,
-        BigDecimal requestedMarkup);
+        BigDecimal requestedMarkup,
+        BigDecimal discretionaryDiscount);
 }
