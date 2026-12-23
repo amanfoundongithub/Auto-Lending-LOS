@@ -15,6 +15,7 @@ import com.autolos.contracts.enums.ApplicationStatus;
 import com.autolos.contracts.enums.CreditTier;
 import com.autolos.contracts.events.DecisionRenderedPayload;
 import com.autolos.contracts.events.DomainEvent;
+import com.autolos.contracts.events.UnderwriterManualOverride;
 import com.autolos.logging.CorrelationIdFilter;
 import com.autolos.messaging.EventPublisher;
 import lombok.RequiredArgsConstructor;
@@ -56,12 +57,15 @@ public class ApplicationDecisionServiceImpl implements ApplicationDecisionServic
         ApplicationDocument doc = repository.findById(applicationId)
             .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
 
-        if (doc.getStatus() != ApplicationStatus.SUBMITTED && doc.getStatus() != ApplicationStatus.IN_REVIEW) {
+        if (doc.getStatus() != ApplicationStatus.SUBMITTED
+            && doc.getStatus() != ApplicationStatus.IN_REVIEW
+            && doc.getStatus() != ApplicationStatus.PENDING_MANUAL_REVIEW) {
             throw new IllegalStateException(
-                "Application must be in SUBMITTED/IN_REVIEW state before applying a decision. Current: "
+                "Application must be in SUBMITTED/IN_REVIEW/PENDING_MANUAL_REVIEW state before applying a decision. Current: "
                     + doc.getStatus());
         }
 
+        UnderwritingSnapshot prev = doc.getSnapshot();
         UnderwritingSnapshot snapshot = new UnderwritingSnapshot(
             payload.decisionStatus() != null ? payload.decisionStatus().name() : null,
             payload.creditTier() != null ? payload.creditTier().name() : null,
@@ -82,13 +86,16 @@ public class ApplicationDecisionServiceImpl implements ApplicationDecisionServic
             Instant.now(),
             payload.evaluatedScenarioId(),
             payload.coApplicantCreditScores(),
-            null,
-            null,
-            null,
-            null,
+            prev != null ? prev.decisionSource() : null,
+            prev != null ? prev.decidedByUserId() : null,
+            prev != null ? prev.approvedTermMonths() : null,
+            payload.dealerReserve() != null
+                ? payload.dealerReserve().contractMonthlyPayment()
+                : (prev != null ? prev.approvedMonthlyPayment() : null),
             payload.householdExposureAtDecision(),
             payload.kycVerificationStatus(),
-            List.of());
+            prev != null && prev.policyOverrides() != null ? prev.policyOverrides() : List.of()
+        );
 
         doc.setSnapshot(snapshot);
         doc.setRateLockExpiresAt(Instant.now().plus(14, ChronoUnit.DAYS));
@@ -174,11 +181,36 @@ public class ApplicationDecisionServiceImpl implements ApplicationDecisionServic
         FraudHoldGuard.requireNoHold(doc);
         requireManualReview(doc);
 
-        if ("DECLINE".equalsIgnoreCase(request.action())) {
-            return declineApplication(doc, request);
-        }
+        BigDecimal approvedAmt = request.approvedAmountOverride() != null
+            ? request.approvedAmountOverride()
+            : doc.getDealStructure().requestedLoanAmount();
+        BigDecimal discountBps = request.discretionaryRateDiscountBps() != null
+            ? request.discretionaryRateDiscountBps()
+            : BigDecimal.ZERO;
 
-        return approveWithException(applicationId, doc, request);
+        recordOverride(doc, request, approvedAmt, discountBps);
+
+        DecisionRenderedPayload currentSnapshot = mapper.toDecisionRenderedPayload(doc.getId(), doc.getSnapshot());
+        UnderwriterManualOverride eventPayload = new UnderwriterManualOverride(
+            doc.getId(),
+            currentSnapshot,
+            doc.getDealerId(),
+            doc.getDealStructure().tenorMonths(),
+            doc.getDealStructure().dealerMarkupRate(),
+            request
+        );
+
+        eventPublisher.publish(DomainEvent.of(
+            "MANUAL_DECISION_REQUESTED",
+            doc.getId(),
+            MDC.get(CorrelationIdFilter.MDC_KEY),
+            eventPayload
+        ));
+
+        doc.setUpdatedAt(Instant.now());
+        log.info("[MANUAL_DECISION_REQUESTED EMITTED] AppId='{}' by '{}', Action='{}'",
+            applicationId, request.underwriterId(), request.action());
+        return mapper.toResponse(repository.save(doc));
     }
 
     @Override
