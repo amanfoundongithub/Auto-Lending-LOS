@@ -34,7 +34,7 @@ public class DealerSlaBreachServiceImpl implements DealerSlaBreachService {
         if (telemetry == null) telemetry = DealerRiskTelemetry.init();
         if (!telemetry.recordTitleSlaBreach(eventId, payload.breachedAt())) {
             log.info("[DEALER RISK] Ignoring duplicate title breach eventId={}", eventId);
-            return true;
+            return false;
         }
 
         dealer.setRiskTelemetry(telemetry);
