@@ -4,4 +4,6 @@ import com.autolos.contracts.events.TitleSlaBreachedPayload;
 
 public interface DealerSlaBreachService {
     boolean processSlaBreach(TitleSlaBreachedPayload payload);
+    int getSlaBreachProbationThreshold();
+    int getSlaBreachSuspensionThreshold();
 }
