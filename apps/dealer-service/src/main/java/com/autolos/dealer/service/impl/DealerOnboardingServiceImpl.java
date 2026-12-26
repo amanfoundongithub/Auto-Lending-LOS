@@ -1,5 +1,6 @@
 package com.autolos.dealer.service.impl;
 
+import com.autolos.contracts.enums.DealerStatus;
 import com.autolos.contracts.enums.DealerTier;
 import com.autolos.dealer.domain.*;
 import com.autolos.dealer.models.OnboardDealerRequest;

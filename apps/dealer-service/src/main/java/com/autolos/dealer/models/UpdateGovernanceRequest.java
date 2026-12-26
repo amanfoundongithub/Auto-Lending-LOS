@@ -1,7 +1,7 @@
 package com.autolos.dealer.models;
 
 import com.autolos.contracts.enums.DealerTier;
-import com.autolos.dealer.domain.DealerStatus;
+import com.autolos.contracts.enums.DealerStatus;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 

@@ -2,7 +2,7 @@ package com.autolos.dealer.service.impl;
 
 import com.autolos.contracts.dto.DealerOriginationProfileDto;
 import com.autolos.dealer.domain.DealerDocument;
-import com.autolos.dealer.domain.DealerStatus;
+import com.autolos.contracts.enums.DealerStatus;
 import com.autolos.dealer.domain.RooftopBranch;
 import com.autolos.dealer.repository.DealerRepository;
 import com.autolos.dealer.mapper.DealerOriginationProfileMapper;

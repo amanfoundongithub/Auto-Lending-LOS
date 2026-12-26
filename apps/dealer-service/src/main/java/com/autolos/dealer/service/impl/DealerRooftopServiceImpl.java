@@ -1,7 +1,7 @@
 package com.autolos.dealer.service.impl;
 
 import com.autolos.dealer.domain.DealerDocument;
-import com.autolos.dealer.domain.DealerStatus;
+import com.autolos.contracts.enums.DealerStatus;
 import com.autolos.dealer.domain.RooftopBranch;
 import com.autolos.dealer.models.AddRooftopRequest;
 import com.autolos.dealer.repository.DealerRepository;

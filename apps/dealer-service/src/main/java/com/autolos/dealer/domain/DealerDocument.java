@@ -1,5 +1,6 @@
 package com.autolos.dealer.domain;
 
+import com.autolos.contracts.enums.DealerStatus;
 import com.autolos.contracts.enums.DealerTier;
 import lombok.*;
 import org.springframework.data.annotation.CreatedDate;
