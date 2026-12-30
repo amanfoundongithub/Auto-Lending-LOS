@@ -20,6 +20,7 @@ valuation:
     max-allowable-age-in-years: 10
     max-allowable-mileage: 120000
     max-price-to-retail-ratio: 1.30
+    max-end-of-term-age-in-years: 12
     min-wholesale-value: 3000.00
     retail-markup: 1.18
 
