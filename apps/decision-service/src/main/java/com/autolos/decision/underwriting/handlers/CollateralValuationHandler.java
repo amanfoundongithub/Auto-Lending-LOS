@@ -30,7 +30,8 @@ public class CollateralValuationHandler implements UnderwritingHandler {
             app.vehicle().year(),
             app.vehicle().mileage(),
             app.vehicle().condition().toString(),
-            app.vehicle().purchasePrice()
+            app.vehicle().purchasePrice(),
+            app.dealStructure().tenorMonths()
         );
         VehicleValuationResponse valuation = collateralServiceClient.getValuation(valReq).get();
         context.setValuation(valuation);
