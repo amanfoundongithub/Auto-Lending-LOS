@@ -16,6 +16,7 @@ public class BlackBookValuationProperties {
     private int maxAllowableAgeInYears;
     private int maxAllowableMileage;
     private BigDecimal retailMarkup;
+    private BigDecimal maxPriceToRetailRatio;
 
     private Depreciation depreciation;
     private Mileage mileage;
@@ -31,6 +32,7 @@ public class BlackBookValuationProperties {
     @Setter
     public static class Mileage {
         private int expectedPerYear;
+        private int maxAnnualUsage;
         private BigDecimal ratePer10k;
         private BigDecimal maxAdjustment;
     }
