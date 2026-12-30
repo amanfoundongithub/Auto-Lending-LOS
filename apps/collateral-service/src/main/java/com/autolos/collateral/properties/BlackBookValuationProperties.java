@@ -18,18 +18,18 @@ public class BlackBookValuationProperties {
     private BigDecimal retailMarkup;
 
     private Depreciation depreciation;
-    private Mileage      mileage;
+    private Mileage mileage;
 
     @Getter
     @Setter
-    public class Depreciation {
+    public static class Depreciation {
         private BigDecimal firstYearFloor;
         private BigDecimal residualFactor;
     }
 
     @Getter
     @Setter
-    public class Mileage {
+    public static class Mileage {
         private int expectedPerYear;
         private BigDecimal ratePer10k;
         private BigDecimal maxAdjustment;
