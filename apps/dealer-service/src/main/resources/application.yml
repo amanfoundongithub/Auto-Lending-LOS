@@ -12,3 +12,7 @@ management:
     web:
       exposure:
         include: health,info
+
+sla-breach:
+  probation-threshold: 3
+  suspension-threshold: 5

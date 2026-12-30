@@ -5,7 +5,7 @@ import com.autolos.contracts.dto.DealerReserveDetails;
 import com.autolos.contracts.enums.DealerTier;
 import com.autolos.dealer.domain.DealerDocument;
 import com.autolos.dealer.domain.DealerProgramTerms;
-import com.autolos.dealer.domain.DealerStatus;
+import com.autolos.contracts.enums.DealerStatus;
 import com.autolos.dealer.repository.DealerRepository;
 import com.autolos.dealer.service.DealerReserveService;
 import java.math.BigDecimal;

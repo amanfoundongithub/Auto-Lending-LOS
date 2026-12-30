@@ -3,7 +3,7 @@ package com.autolos.dealer.service.impl;
 import com.autolos.contracts.dto.DealerSettlementInstructionsDto;
 import com.autolos.dealer.domain.DealerDocument;
 import com.autolos.dealer.domain.DealerRiskTelemetry;
-import com.autolos.dealer.domain.DealerStatus;
+import com.autolos.contracts.enums.DealerStatus;
 import com.autolos.dealer.domain.SettlementBankAccount;
 import com.autolos.dealer.repository.DealerRepository;
 import com.autolos.dealer.service.DealerSettlementService;

@@ -1,7 +1,9 @@
 package com.autolos.dealer.service.impl;
 
+import com.autolos.contracts.enums.DealerStatus;
 import com.autolos.contracts.enums.DealerTier;
 import com.autolos.dealer.domain.*;
+import com.autolos.dealer.mapper.SettlementAccountMapper;
 import com.autolos.dealer.models.OnboardDealerRequest;
 import com.autolos.dealer.repository.DealerRepository;
 import com.autolos.dealer.service.DealerOnboardingService;
@@ -20,6 +22,8 @@ public class DealerOnboardingServiceImpl implements DealerOnboardingService {
 
     private final DealerRepository repository;
 
+    private final SettlementAccountMapper settlementAccountMapper;
+
     @Override
     public DealerDocument onboard(OnboardDealerRequest request) {
 
@@ -36,17 +40,8 @@ public class DealerOnboardingServiceImpl implements DealerOnboardingService {
             request.customProgramTerms() :
             DealerProgramTerms.fromTierDefaults(tier, LocalDate.now());
 
-        SettlementBankAccount bankAccount = SettlementBankAccount.builder()
-            .beneficiaryLegalName(request.settlementAccount().beneficiaryLegalName())
-            .bankName(request.settlementAccount().bankName())
-            .accountType(request.settlementAccount().accountType())
-            .accountNumberMasked(request.settlementAccount().rawAccountNumber())
-            .accountVaultToken(request.settlementAccount().rawAccountNumber())  // TODO: Replace with tokenized account vault
-            .routingOrIfscCode(request.settlementAccount().routingOrIfscCode())
-            .holdbackReservePercent(tier.getHoldbackReservePercent())
-            .pennyDropVerified(false)
-            .verifiedAt(null)
-            .build();
+        // Map the settlement account using a mapper
+        SettlementBankAccount bankAccount = settlementAccountMapper.toBankAccount(request.settlementAccount(), tier);
 
         String dealerId = "DLR-" + request.stateCode() + "-" + UUID.randomUUID().toString().substring(0, 10);
 

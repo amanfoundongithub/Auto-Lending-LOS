@@ -1,35 +1,40 @@
-package com.autolos.dealer.listener;
+package com.autolos.dealer.service.impl;
 
 import com.autolos.contracts.events.DealerAutoSuspendedPayload;
 import com.autolos.contracts.events.DomainEvent;
-import com.autolos.contracts.events.RecourseClawbackPayload;
 import com.autolos.contracts.events.TitleSlaBreachedPayload;
 import com.autolos.dealer.domain.DealerDocument;
 import com.autolos.dealer.domain.DealerRiskTelemetry;
-import com.autolos.dealer.domain.DealerStatus;
+import com.autolos.contracts.enums.DealerStatus;
 import com.autolos.dealer.repository.DealerRepository;
+import com.autolos.dealer.service.DealerSlaBreachService;
 import com.autolos.messaging.EventPublisher;
-import com.autolos.messaging.MessagingConstants;
-import java.math.BigDecimal;
-import java.time.Instant;
+import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.amqp.rabbit.annotation.RabbitListener;
-import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
 
-@Component
+import java.time.Instant;
+
 @RequiredArgsConstructor
+@Service
 @Slf4j
-public class DealerRiskEventListener {
+public class DealerSlaBreachServiceImpl implements DealerSlaBreachService {
 
-    private static final int PROBATION_TITLE_DEFECT_THRESHOLD = 3;
-    private static final int SUSPENSION_TITLE_DEFECT_THRESHOLD = 5;
+    @Getter
+    @Value("${sla-breach.probation-threshold}")
+    private int slaBreachProbationThreshold;
+
+    @Getter
+    @Value("${sla-breach.suspension-threshold}")
+    private int slaBreachSuspensionThreshold;
 
     private final DealerRepository dealerRepository;
-    private final EventPublisher eventPublisher;
+    private final EventPublisher   eventPublisher;
 
-    @RabbitListener(queues = MessagingConstants.QUEUE_DEALER_TITLE_SLA_BREACHED)
-    public void onTitleSlaBreached(DomainEvent<TitleSlaBreachedPayload> event) {
+    @Override
+    public void processSlaBreach(DomainEvent<TitleSlaBreachedPayload> event) {
         TitleSlaBreachedPayload payload = event.payload();
         DealerDocument dealer = findDealer(payload.dealerId());
         DealerRiskTelemetry telemetry = dealer.getRiskTelemetry();
@@ -40,13 +45,13 @@ public class DealerRiskEventListener {
         }
 
         dealer.setRiskTelemetry(telemetry);
-        boolean autoSuspended = telemetry.getOpenTitleDefectCount() >= SUSPENSION_TITLE_DEFECT_THRESHOLD
+        boolean autoSuspended = telemetry.getOpenTitleDefectCount() >= this.getSlaBreachSuspensionThreshold()
             && dealer.getStatus() != DealerStatus.SUSPENDED
             && dealer.getStatus() != DealerStatus.TERMINATED;
         if (autoSuspended) {
             dealer.setStatus(DealerStatus.SUSPENDED);
-        } else if (telemetry.getOpenTitleDefectCount() >= PROBATION_TITLE_DEFECT_THRESHOLD
-                && dealer.getStatus() == DealerStatus.ACTIVE) {
+        } else if (telemetry.getOpenTitleDefectCount() >= this.getSlaBreachProbationThreshold()
+            && dealer.getStatus() == DealerStatus.ACTIVE) {
             dealer.setStatus(DealerStatus.PROBATION);
         }
 
@@ -62,26 +67,9 @@ public class DealerRiskEventListener {
         }
     }
 
-    @RabbitListener(queues = MessagingConstants.QUEUE_DEALER_RECOURSE_CLAWBACK_TRIGGERED)
-    public void onRecourseClawbackTriggered(DomainEvent<RecourseClawbackPayload> event) {
-        RecourseClawbackPayload payload = event.payload();
-        if (payload.clawbackAmount() == null || payload.clawbackAmount().compareTo(BigDecimal.ZERO) <= 0) {
-            return;
-        }
-
-        DealerDocument dealer = findDealer(payload.dealerId());
-        DealerRiskTelemetry telemetry = dealer.getRiskTelemetry();
-        if (telemetry == null) telemetry = DealerRiskTelemetry.init();
-        if (!telemetry.recordClawback(event.eventId(), payload.clawbackAmount())) {
-            log.info("[DEALER RISK] Ignoring duplicate clawback eventId={}", event.eventId());
-            return;
-        }
-        dealer.setRiskTelemetry(telemetry);
-        dealerRepository.save(dealer);
-    }
-
     private DealerDocument findDealer(String dealerId) {
         return dealerRepository.findById(dealerId)
             .orElseThrow(() -> new IllegalStateException("Dealer not found for risk event: " + dealerId));
     }
+
 }

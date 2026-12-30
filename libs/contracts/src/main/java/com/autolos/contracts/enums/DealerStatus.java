@@ -1,4 +1,4 @@
-package com.autolos.dealer.domain;
+package com.autolos.contracts.enums;
 
 public enum DealerStatus {
     ACTIVE,
