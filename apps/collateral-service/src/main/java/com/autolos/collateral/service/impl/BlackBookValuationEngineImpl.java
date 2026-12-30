@@ -4,6 +4,7 @@ import com.autolos.collateral.external.BookValueProvider;
 import com.autolos.collateral.models.BookValueQuote;
 import com.autolos.collateral.properties.BlackBookValuationProperties;
 import com.autolos.collateral.service.ValuationEngine;
+import com.autolos.collateral.utils.VinYearDecoder;
 import com.autolos.contracts.collateral.VehicleCondition;
 import com.autolos.contracts.collateral.VehicleValuationRequest;
 import com.autolos.contracts.collateral.VehicleValuationResponse;
@@ -84,6 +85,13 @@ public class BlackBookValuationEngineImpl implements ValuationEngine {
         } else if (condition.isKnockout()) {
             knockouts.add("INELIGIBLE_CONDITION: Condition " + condition.name() + " is not eligible for financing");
         }
+
+        VinYearDecoder.matchesModelYear(request.vin(), request.year())
+            .filter(matches -> !matches)
+            .ifPresent(ignored -> knockouts.add(String.format(
+                "VIN_YEAR_MISMATCH: VIN %s 10th character '%s' does not match claimed model year %d",
+                request.vin(), request.vin().trim().charAt(9), request.year()
+            )));
 
         // Knockout #3. Book value lookup
         Optional<BookValueQuote> quoteOpt = bookValueProvider.lookup(
