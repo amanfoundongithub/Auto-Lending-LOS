@@ -1,29 +1,38 @@
 package com.autolos.collateral.properties;
 
-import jakarta.validation.constraints.DecimalMax;
-import jakarta.validation.constraints.DecimalMin;
-import jakarta.validation.constraints.Positive;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.validation.annotation.Validated;
+import org.springframework.context.annotation.Configuration;
 
 import java.math.BigDecimal;
 
 @Getter
 @Setter
-@Validated
+@Configuration
 @ConfigurationProperties(prefix = "valuation.blackbook")
 public class BlackBookValuationProperties {
 
-    @Positive
     private int maxAllowableAgeInYears;
-
-    @Positive
     private int maxAllowableMileage;
+    private BigDecimal retailMarkup;
 
-    @DecimalMin("0.0")
-    @DecimalMax("1.0")
-    private BigDecimal baseAnnualDepreciation;
+    private Depreciation depreciation;
+    private Mileage      mileage;
+
+    @Getter
+    @Setter
+    public class Depreciation {
+        private BigDecimal firstYearFloor;
+        private BigDecimal residualFactor;
+    }
+
+    @Getter
+    @Setter
+    public class Mileage {
+        private int expectedPerYear;
+        private BigDecimal ratePer10k;
+        private BigDecimal maxAdjustment;
+    }
 
 }
