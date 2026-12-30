@@ -62,6 +62,15 @@ public class BlackBookValuationEngineImpl implements ValuationEngine {
             knockouts.add("VEHICLE_TOO_OLD_FOR_TERM: Vehicle exceeds " + maxAllowableAgeYears + " years limit");
         }
 
+        double termYears = request.loanTermMonths() / 12.0;
+        double endOfTermAge = age + termYears;
+        if (endOfTermAge > blackBookValuationProperties.getMaxEndOfTermAgeInYears()) {
+            knockouts.add(String.format(
+                "EXCEEDS_END_OF_TERM_AGE: Vehicle will be %.1f years old at loan maturity (limit %d years)",
+                endOfTermAge, blackBookValuationProperties.getMaxEndOfTermAgeInYears()
+            ));
+        }
+
         int maxAllowableMileage = blackBookValuationProperties.getMaxAllowableMileage();
         if (request.mileage() > maxAllowableMileage) {
             knockouts.add("EXCESSIVE_MILEAGE: Mileage " + request.mileage() + " exceeds " + maxAllowableMileage + " limit");

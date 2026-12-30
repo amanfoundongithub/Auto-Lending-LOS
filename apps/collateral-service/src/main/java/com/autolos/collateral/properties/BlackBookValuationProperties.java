@@ -18,6 +18,7 @@ public class BlackBookValuationProperties {
     private BigDecimal retailMarkup;
     private BigDecimal maxPriceToRetailRatio;
     private BigDecimal minWholesaleValue;
+    private int maxEndOfTermAgeInYears;
 
     private Depreciation depreciation;
     private Mileage mileage;
