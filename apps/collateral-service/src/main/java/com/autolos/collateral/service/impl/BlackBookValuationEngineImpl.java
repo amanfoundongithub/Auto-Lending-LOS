@@ -118,6 +118,14 @@ public class BlackBookValuationEngineImpl implements ValuationEngine {
             .multiply(conditionFactor)
             .setScale(2, RoundingMode.HALF_UP);
 
+        if (condition != null && !condition.isKnockout()
+            && wholesale.compareTo(blackBookValuationProperties.getMinWholesaleValue()) < 0) {
+            knockouts.add(String.format(
+                "COLLATERAL_VALUE_BELOW_MINIMUM: Wholesale value %s is below minimum floor %s",
+                wholesale, blackBookValuationProperties.getMinWholesaleValue()
+            ));
+        }
+
         BigDecimal retail = wholesale
             .multiply(blackBookValuationProperties.getRetailMarkup())
             .setScale(2, RoundingMode.HALF_UP);
