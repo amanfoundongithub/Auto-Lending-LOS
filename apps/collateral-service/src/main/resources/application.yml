@@ -7,6 +7,12 @@ spring:
   application:
     name: collateral-service
 
+valuation:
+  blackbook:
+    max-allowable-age-in-years: 10
+    max-allowable-mileage: 150000
+    base-annual-depreciation: 0.15
+
 management:
   endpoints:
     web:
