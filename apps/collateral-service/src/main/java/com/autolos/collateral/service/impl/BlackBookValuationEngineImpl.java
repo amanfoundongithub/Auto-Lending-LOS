@@ -66,6 +66,17 @@ public class BlackBookValuationEngineImpl implements ValuationEngine {
             knockouts.add("EXCESSIVE_MILEAGE: Mileage " + request.mileage() + " exceeds " + maxAllowableMileage + " limit");
         }
 
+        int effectiveAge = Math.max(1, age);
+        int annualMileage = request.mileage() / effectiveAge;
+        int maxAnnualUsage = blackBookValuationProperties.getMileage().getMaxAnnualUsage();
+
+        if (annualMileage > maxAnnualUsage) {
+            knockouts.add(String.format(
+                "EXCESSIVE_ANNUAL_USAGE: Estimated %d miles/year exceeds %d miles/year limit",
+                annualMileage, maxAnnualUsage
+            ));
+        }
+
         // Knockout #2. Condition parsing & title knockouts
         VehicleCondition condition = VehicleCondition.from(request.condition()).orElse(null);
         if (condition == null) {
@@ -102,6 +113,22 @@ public class BlackBookValuationEngineImpl implements ValuationEngine {
         BigDecimal retail = wholesale
             .multiply(blackBookValuationProperties.getRetailMarkup())
             .setScale(2, RoundingMode.HALF_UP);
+
+        if (retail.compareTo(BigDecimal.ZERO) > 0) {
+            BigDecimal priceToRetailRatio = request.purchasePrice()
+                .divide(retail, 4, RoundingMode.HALF_UP);
+
+            if (priceToRetailRatio.compareTo(blackBookValuationProperties.getMaxPriceToRetailRatio()) > 0) {
+                BigDecimal ratioPercent = priceToRetailRatio.multiply(BigDecimal.valueOf(100))
+                    .setScale(1, RoundingMode.HALF_UP);
+                BigDecimal limitPercent = blackBookValuationProperties.getMaxPriceToRetailRatio().multiply(BigDecimal.valueOf(100))
+                    .setScale(1, RoundingMode.HALF_UP);
+                knockouts.add(String.format(
+                    "PRICE_EXCEEDS_BOOK_THRESHOLD: Purchase price %s is %s%% of retail book %s (limit %s%%)",
+                    request.purchasePrice(), ratioPercent, retail, limitPercent
+                ));
+            }
+        }
 
         BigDecimal ltvLimit = condition != null ? condition.maxLtv() : BigDecimal.ZERO;
         boolean eligible = knockouts.isEmpty();
