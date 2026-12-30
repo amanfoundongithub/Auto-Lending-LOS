@@ -37,5 +37,4 @@ public final class VinYearDecoder {
         return Optional.of(matches);
     }
 
-
 }
