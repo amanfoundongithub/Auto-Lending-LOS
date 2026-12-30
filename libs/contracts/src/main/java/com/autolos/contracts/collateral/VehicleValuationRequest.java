@@ -33,6 +33,8 @@ public record VehicleValuationRequest(
 
         @NotNull(message = "Loan term months is required.")
         @PositiveOrZero(message = "The value must be positive")
+        @Min(12)
+        @Max(84)
         int loanTermMonths
 
 ) {}
