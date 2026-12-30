@@ -9,9 +9,16 @@ spring:
 
 valuation:
   blackbook:
+    depreciation:
+      first-year-floor: 0.20
+      residual-factor: 0.25
+    mileage:
+      expected-per-year: 12000
+      ratePer10k: 0.05
+      max-adjustment: 0.20
     max-allowable-age-in-years: 10
-    max-allowable-mileage: 150000
-    base-annual-depreciation: 0.15
+    max-allowable-mileage: 120000
+    retail-markup: 1.18
 
 management:
   endpoints:
