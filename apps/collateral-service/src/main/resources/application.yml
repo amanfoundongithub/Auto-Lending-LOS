@@ -16,8 +16,10 @@ valuation:
       expected-per-year: 12000
       ratePer10k: 0.05
       max-adjustment: 0.20
+      max-annual-usage: 30000
     max-allowable-age-in-years: 10
     max-allowable-mileage: 120000
+    max-price-to-retail-ratio: 1.30
     retail-markup: 1.18
 
 management:
