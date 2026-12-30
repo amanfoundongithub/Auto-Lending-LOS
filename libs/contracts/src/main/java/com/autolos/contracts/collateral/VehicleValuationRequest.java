@@ -29,6 +29,10 @@ public record VehicleValuationRequest(
 
         @NotNull(message = "Purchase price is required")
         @DecimalMin(value = "0.01", message = "Purchase price must be greater than zero")
-        BigDecimal purchasePrice
+        BigDecimal purchasePrice,
+
+        @NotNull(message = "Loan term months is required.")
+        @PositiveOrZero(message = "The value must be positive")
+        int loanTermMonths
 
 ) {}
