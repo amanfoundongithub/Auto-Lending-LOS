@@ -45,17 +45,17 @@ public class IncomeVerificationServiceImpl implements IncomeVerificationService 
     private final EventPublisher eventPublisher;
 
     @Override
-    public void initializeFromSubmission(ApplicationSubmittedPayload payload, String eventId) {
-        IncomeAssessmentDocument doc = assessmentRepository.findByApplicationId(payload.applicationId())
-            .orElseGet(() -> IncomeAssessmentDocument.builder()
-                .assessmentId("INC-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase())
-                .applicationId(payload.applicationId())
-                .status(IncomeAssessmentStatus.PENDING)
-                .verificationMethod(IncomeVerificationMethod.STATED_ONLY)
-                .build());
+    public void initializeFromSubmission(
+        ApplicationSubmittedPayload payload,
+        String eventId
+    ) {
 
+        // Get/create document
+        IncomeAssessmentDocument doc = getOrCreateBlank(payload.applicationId());
+
+        // Idempotency guard
         if (eventId != null && doc.getProcessedEventIds().contains(eventId)) {
-            return; // Idempotent guard
+            return;
         }
 
         List<ApplicantIncomeBreakdown> breakdowns = new ArrayList<>();
@@ -297,7 +297,7 @@ public class IncomeVerificationServiceImpl implements IncomeVerificationService 
             ? applicant.employment().statedGrossMonthlyIncome()
             : BigDecimal.ZERO;
 
-        EmploymentType empType = resolveEmploymentType(
+        EmploymentType empType = EmploymentType.from(
             applicant.employment() != null ? applicant.employment().employmentStatus() : null
         );
 
@@ -310,19 +310,9 @@ public class IncomeVerificationServiceImpl implements IncomeVerificationService 
             BigDecimal.ZERO,
             stated,
             IncomeVerificationMethod.STATED_ONLY,
+            List.of(),
             "Initial stated income from application submission"
         );
-    }
-
-    private EmploymentType resolveEmploymentType(String rawStatus) {
-        if (rawStatus == null || rawStatus.isBlank()) {
-            return EmploymentType.SALARIED;
-        }
-        try {
-            return EmploymentType.valueOf(rawStatus.trim().toUpperCase());
-        } catch (IllegalArgumentException ex) {
-            return EmploymentType.SALARIED;
-        }
     }
 
     private BigDecimal resolveExistingStated(IncomeAssessmentDocument doc, String customerId, BigDecimal fallback) {
