@@ -136,7 +136,7 @@ public class IncomeVerificationServiceImpl implements IncomeVerificationService 
             result.calculationNotes()
         );
 
-        upsertApplicantBreakdown(doc, updated);
+        doc.addUpdatedIncomeBreakdown(updated);
         doc.setVerificationMethod(IncomeVerificationMethod.PAYSTUB_YTD);
         recalculateAndPublish(
             doc,
@@ -310,13 +310,6 @@ public class IncomeVerificationServiceImpl implements IncomeVerificationService 
             .map(ApplicantIncomeBreakdown::statedMonthlyGross)
             .findFirst()
             .orElse(fallback);
-    }
-
-    private void upsertApplicantBreakdown(IncomeAssessmentDocument doc, ApplicantIncomeBreakdown updated) {
-        List<ApplicantIncomeBreakdown> list = new ArrayList<>(doc.getApplicantBreakdowns());
-        list.removeIf(b -> b.customerId().equals(updated.customerId()));
-        list.add(updated);
-        doc.setApplicantBreakdowns(list);
     }
 
     private IncomeAssessmentDocument getOrThrow(String applicationId) {
