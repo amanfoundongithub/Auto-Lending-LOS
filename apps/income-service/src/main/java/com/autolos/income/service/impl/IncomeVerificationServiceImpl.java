@@ -1,7 +1,6 @@
 package com.autolos.income.service.impl;
 
 import com.autolos.contracts.constants.ApplicationEvents;
-import com.autolos.contracts.constants.IncomeVerificationConstants;
 import com.autolos.contracts.dto.QualifyingIncomeSummary;
 import com.autolos.contracts.enums.EmploymentType;
 import com.autolos.contracts.enums.IncomeAssessmentStatus;
@@ -58,6 +57,10 @@ public class IncomeVerificationServiceImpl implements IncomeVerificationService 
 
         // Idempotency guard
         if (eventId != null && doc.getProcessedEventIds().contains(eventId)) {
+            return;
+        }
+
+        if (doc.getStatus() != IncomeAssessmentStatus.PENDING) {
             return;
         }
 
@@ -150,6 +153,7 @@ public class IncomeVerificationServiceImpl implements IncomeVerificationService 
 
     @Override
     public IncomeAssessmentResponse verifyTaxReturn(String applicationId, VerifyTaxReturnRequest req, String actorId) {
+
         IncomeAssessmentDocument doc = getOrCreateBlank(applicationId);
         BigDecimal qualifyingMonthly = taxReturnEngine.calculateQualifyingMonthly(
             req.priorYearNetIncome(),
@@ -158,7 +162,9 @@ public class IncomeVerificationServiceImpl implements IncomeVerificationService 
             req.safeRecentDepreciation()
         );
 
-        BigDecimal stated = getExistingStatedMonthlyGross(doc, req.customerId(), qualifyingMonthly);
+        BigDecimal stated = getExistingStatedMonthlyGross(
+            doc, req.customerId(), qualifyingMonthly
+        );
         String note = String.format("2-year tax return (%d & %d) for %s -> qualifying %s/mo",
             req.priorTaxYear(), req.mostRecentTaxYear(), req.businessName(), qualifyingMonthly);
 
@@ -196,10 +202,11 @@ public class IncomeVerificationServiceImpl implements IncomeVerificationService 
             BigDecimal.ZERO,
             result.qualifyingMonthlyIncome(),
             IncomeVerificationMethod.BANK_CASHFLOW,
+            List.of(req.documentId()),
             result.calculationNotes()
         );
 
-        upsertApplicantBreakdown(doc, updated);
+        doc.addUpdatedIncomeBreakdown(updated);
         doc.setCashFlowSignals(result.riskSignals());
         doc.setVerificationMethod(IncomeVerificationMethod.BANK_CASHFLOW);
         recalculateAndPublish(doc, req.applicantRole(), req.bankInstitutionName(), result.qualifyingMonthlyIncome(), result.qualifyingMonthlyIncome(), actorId);
