@@ -22,6 +22,7 @@ import com.autolos.income.service.CashFlowAnalysisEngine;
 import com.autolos.income.service.IncomeVerificationService;
 import com.autolos.income.service.PaystubCalculationEngine;
 import com.autolos.income.service.TaxReturnCalculationEngine;
+import com.autolos.income.utils.IncomeAssessmentNoteHelper;
 import com.autolos.messaging.EventPublisher;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -155,18 +156,18 @@ public class IncomeVerificationServiceImpl implements IncomeVerificationService 
     public IncomeAssessmentResponse verifyTaxReturn(String applicationId, VerifyTaxReturnRequest req, String actorId) {
 
         IncomeAssessmentDocument doc = getOrCreateBlank(applicationId);
+
         BigDecimal qualifyingMonthly = taxReturnEngine.calculateQualifyingMonthly(
             req.priorYearNetIncome(),
             req.safePriorDepreciation(),
             req.mostRecentYearNetIncome(),
             req.safeRecentDepreciation()
         );
+        String note = IncomeAssessmentNoteHelper.getCalculationNoteForTaxReturn(req, qualifyingMonthly);
 
         BigDecimal stated = getExistingStatedMonthlyGross(
             doc, req.customerId(), qualifyingMonthly
         );
-        String note = String.format("2-year tax return (%d & %d) for %s -> qualifying %s/mo",
-            req.priorTaxYear(), req.mostRecentTaxYear(), req.businessName(), qualifyingMonthly);
 
         ApplicantIncomeBreakdown updated = new ApplicantIncomeBreakdown(
             req.customerId(),
