@@ -5,6 +5,9 @@ export type DealerStatus = 'ACTIVE' | 'PROBATION' | 'SUSPENDED' | 'TERMINATED';
 // Dealer tier enum mapper
 export type DealerTier = 'PLATINUM' | 'GOLD' | 'STANDARD' | 'RESTRICTED';
 
+// Settlement account type
+export type SettlementAccountType = 'COMMERCIAL_CHECKING' | 'CURRENT_ACCOUNT';
+
 // Rooftop branch
 export interface RooftopBranch {
   rooftopId: string;
@@ -82,4 +85,63 @@ export interface DealerDocument {
 
   createdAt?: string;
   updatedAt?: string;
+}
+
+// --------- DEALER ONBOARDING -----------------
+export const DEALER_VALIDATION = {
+  TAX_ID: /^[A-Z0-9-]{8,20}$/,
+  STATE_CODE: /^[A-Z]{2}$/,
+  ROOFTOP_ID: /^RT-[A-Z0-9]{2,8}$/,
+  POSTAL_CODE: /^[A-Z0-9 -]{5,10}$/,
+  PHONE: /^\+?[0-9]{10,15}$/,
+  ACCOUNT_NUMBER: /^[0-9]{8,20}$/,
+  ROUTING_OR_IFSC: /^([A-Z]{4}0[A-Z0-9]{6}|[0-9]{9})$/,
+} as const;
+
+export interface AddRooftopRequest {
+  rooftopId: string;
+  name: string;
+  streetAddress: string;
+  city: string;
+  state: string;
+  postalCode: string;
+  phone: string;
+  generalManagerName: string;
+}
+
+export interface SettlementAccountSetupRequest {
+  beneficiaryLegalName: string;
+  bankName: string;
+  accountType: SettlementAccountType;
+  rawAccountNumber: string;
+  routingOrIfscCode: string;
+}
+
+export interface OnboardDealerRequest {
+  legalBusinessName: string;
+  dbaName: string;
+  taxId: string;
+  dealerLicenseNumber: string;
+  licenseExpiryDate: string;
+  stateCode: string;
+  dealerTier?: DealerTier;
+  initialRooftop: AddRooftopRequest;
+  settlementAccount: SettlementAccountSetupRequest;
+  customProgramTerms?: Partial<DealerProgramTerms>;
+}
+
+export interface UpdateGovernanceRequest {
+  newStatus?: DealerStatus | null;
+  newTier?: DealerTier | null;
+  resetTermsToTierDefaults: boolean;
+  auditReason: string;
+}
+
+export interface DealerReserveCalculationRequest {
+  applicationId: string;
+  amountFinanced: number;
+  termMonths: number;
+  baseTierBuyRate: number;
+  requestedMarkupBps: number;
+  discretionaryRateDiscountBps: number;
 }
