@@ -145,3 +145,47 @@ export interface DealerReserveCalculationRequest {
   requestedMarkupBps: number;
   discretionaryRateDiscountBps: number;
 }
+
+export interface DealerOriginationProfileDto {
+  dealerId: string;
+  rooftopId: string;
+  legalBusinessName: string;
+  dealerTier: DealerTier;
+  maxMarkupBpsStandard: number;
+  maxMarkupBpsExtendedTerm: number;
+  reserveSplitPercent: number;
+  maxAdvanceLtvPercentNew: number;
+  maxAdvanceLtvPercentUsed: number;
+  maxBackEndAncillaryPercent: number;
+  flatOriginationFee: number;
+  epoClawbackWindowDays: number;
+  titlePerfectionSlaDays: number;
+  licenseExpiryDate: string;
+}
+
+export interface DealerReserveDetails {
+  dealerId: string;
+  appliedTier: DealerTier;
+  baseBuyRate: number;
+  finalBuyRate: number;
+  markupRate: number;
+  contractApr: number;
+  approvedAmount: number;
+  tenorMonths: number;
+  buyRateMonthlyPayment: number;
+  contractMonthlyPayment: number;
+  totalInterestSpread: number;
+  dealerSplitRatio: number;
+  upfrontReserveDisbursement: number;
+  lenderRetainedReserve: number;
+  subjectToNinetyDayRecourse: boolean;
+}
+
+export interface DealerResponse {
+  dealerId: string;
+  legalBusinessName: string;
+  status: DealerStatus;
+  tier: DealerTier;
+  programTerms?: DealerProgramTerms;
+  updatedAt?: string;
+}
