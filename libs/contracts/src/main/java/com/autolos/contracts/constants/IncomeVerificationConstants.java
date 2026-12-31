@@ -12,4 +12,8 @@ public final class IncomeVerificationConstants {
     public static final String VERIFICATION_STATUS_COMPLETED = "INCOME_VERIFIED";
 
 
+    // Disposition action naming for income service
+    public static final String DISPOSITION_ACTION_MANUAL_REVIEW = "ROUTED_TO_MANUAL_REVIEW";
+    public static final String DISPOSITION_ACTION_CLEARED = "CLEARED";
+
 }
