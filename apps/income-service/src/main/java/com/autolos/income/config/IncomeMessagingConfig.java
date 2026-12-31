@@ -42,9 +42,5 @@ public class IncomeMessagingConfig {
     public EventPublisher eventPublisher(RabbitTemplate rabbitTemplate) {
         return new RabbitEventPublisher(rabbitTemplate, MessagingConstants.AUTO_LOS_TOPIC_EXCHANGE);
     }
-//
-//    @Bean
-//    public JacksonJsonMessageConverter jacksonJsonMessageConverter() {
-//        return new JacksonJsonMessageConverter();
-//    }
+
 }

@@ -14,4 +14,7 @@ public class ApplicationEvents {
     // Decisioning service
     public static final String DECISION_RENDERED_EVENT = "DECISION_RENDERED";
     public static final String AAN_GENERATION_EVENT = "APPLICATION_DECLINED";
+
+    // Income service
+    public static final String INCOME_ASSESSMENT_COMPLETED_EVENT = "INCOME_ASSESSMENT_COMPLETED";
 }

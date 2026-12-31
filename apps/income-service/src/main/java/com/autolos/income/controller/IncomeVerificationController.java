@@ -3,7 +3,7 @@ package com.autolos.income.controller;
 import com.autolos.contracts.dto.QualifyingIncomeSummary;
 import com.autolos.income.models.AnalyzeBankCashflowRequest;
 import com.autolos.income.models.IncomeAssessmentResponse;
-import com.autolos.income.models.VerifyPaystubRequest;
+import com.autolos.income.models.VerifyPayStubRequest;
 import com.autolos.income.models.VerifyTaxReturnRequest;
 import com.autolos.income.service.IncomeVerificationService;
 import com.autolos.security.UserContextHolder;
@@ -32,7 +32,7 @@ public class IncomeVerificationController {
     @PostMapping("/paystub")
     public ResponseEntity<IncomeAssessmentResponse> verifyPaystub(
         @PathVariable String applicationId,
-        @Valid @RequestBody VerifyPaystubRequest request) {
+        @Valid @RequestBody VerifyPayStubRequest request) {
         return ResponseEntity.ok(incomeService.verifyPaystub(applicationId, request, currentActor()));
     }
 

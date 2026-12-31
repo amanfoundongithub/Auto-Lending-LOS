@@ -15,6 +15,7 @@ import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -68,4 +69,41 @@ public class IncomeAssessmentDocument {
 
     @LastModifiedDate
     private Instant updatedAt;
+
+    public void addUpdatedIncomeBreakdown(ApplicantIncomeBreakdown newBreakdown) {
+        this.applicantBreakdowns.removeIf(b -> b.customerId().equals(newBreakdown.customerId()));
+        this.applicantBreakdowns.add(newBreakdown);
+    }
+
+    public BigDecimal getTotalStatedIncomeFromApplicants() {
+        BigDecimal totalStated = this.applicantBreakdowns.stream()
+            .map(ApplicantIncomeBreakdown::statedMonthlyGross)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        this.totalStatedMonthlyIncome = totalStated;
+        return totalStated;
+    }
+
+    public BigDecimal getTotalQualifyingIncomeFromApplicants() {
+        BigDecimal totalQualifying = this.applicantBreakdowns.stream()
+            .map(ApplicantIncomeBreakdown::qualifyingMonthlyTotal)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        this.totalQualifyingMonthlyIncome = totalQualifying;
+        return totalQualifying;
+    }
+
+    public BigDecimal getStatedAndQualifiedVariancePct() {
+        BigDecimal totalStated     = getTotalStatedIncomeFromApplicants();
+        BigDecimal totalQualifying = getTotalQualifyingIncomeFromApplicants();
+
+        BigDecimal variancePct = BigDecimal.ZERO;
+        if (totalStated.compareTo(BigDecimal.ZERO) > 0) {
+            variancePct = totalQualifying.subtract(totalStated)
+                .divide(totalStated, 4, RoundingMode.HALF_UP)
+                .multiply(new BigDecimal("100"))
+                .setScale(2, RoundingMode.HALF_UP);
+        }
+        this.incomeVariancePercent = variancePct;
+        return variancePct;
+    }
+
 }
