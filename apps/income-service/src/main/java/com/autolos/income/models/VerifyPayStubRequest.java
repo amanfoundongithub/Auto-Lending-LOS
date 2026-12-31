@@ -9,7 +9,7 @@ import jakarta.validation.constraints.PastOrPresent;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-public record VerifyPaystubRequest(
+public record VerifyPayStubRequest(
 
     @NotBlank
     String customerId,

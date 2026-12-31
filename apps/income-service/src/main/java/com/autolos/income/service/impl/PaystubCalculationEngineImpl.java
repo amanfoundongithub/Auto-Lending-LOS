@@ -1,7 +1,7 @@
 package com.autolos.income.service.impl;
 
 import com.autolos.income.models.PaystubCalcResult;
-import com.autolos.income.models.VerifyPaystubRequest;
+import com.autolos.income.models.VerifyPayStubRequest;
 import com.autolos.income.service.PaystubCalculationEngine;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -18,7 +18,7 @@ public class PaystubCalculationEngineImpl implements PaystubCalculationEngine {
     private static final BigDecimal VARIABLE_INCOME_HAIRCUT = new BigDecimal("0.50");
 
     @Override
-    public PaystubCalcResult calculate(VerifyPaystubRequest request) {
+    public PaystubCalcResult calculate(VerifyPayStubRequest request) {
 
         BigDecimal periodsPerYear = request.payFrequency().getPeriodsPerYear();
         BigDecimal annualizedBase = request.periodBaseGross().multiply(periodsPerYear);
