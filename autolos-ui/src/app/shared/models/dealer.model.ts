@@ -189,3 +189,13 @@ export interface DealerResponse {
   programTerms?: DealerProgramTerms;
   updatedAt?: string;
 }
+
+export interface DealerSettlementInstructionsDto {
+  dealerId: string;
+  beneficiaryLegalName: string;
+  bankName: string;
+  accountVaultToken: string;
+  routingOrIfscCode: string;
+  holdbackReservePercent: number;
+  epoClawbackBalance: number;
+}
