@@ -4,6 +4,7 @@ import com.autolos.income.domain.CashFlowRiskSignals;
 import com.autolos.income.models.AnalyzeBankCashflowRequest;
 import com.autolos.income.models.CashFlowResult;
 import com.autolos.income.service.CashFlowAnalysisEngine;
+import com.autolos.income.utils.IncomeAssessmentNoteHelper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -76,11 +77,7 @@ public class CashFlowAnalysisEngineImpl implements CashFlowAnalysisEngine {
             flags
         );
 
-        String notes = String.format(
-            "Analyzed %d months at %s (****%s): qualifying inflows=%s/mo, undisclosed debt=%s/mo, NSFs=%d",
-            req.monthsCovered(), req.bankInstitutionName(), req.accountLastFour(),
-            qualifyingMonthlyIncome, monthlyUndisclosedDebt, req.nsfOverdraftCount()
-        );
+        String notes = IncomeAssessmentNoteHelper.getCalculationNoteForCashFlow(req, qualifyingMonthlyIncome, monthlyUndisclosedDebt);
 
         return new CashFlowResult(qualifyingMonthlyIncome, signals, notes);
     }
