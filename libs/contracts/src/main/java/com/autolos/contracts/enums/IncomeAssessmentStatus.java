@@ -5,5 +5,9 @@ public enum IncomeAssessmentStatus {
     AUTO_VERIFIED,
     UW_VERIFIED,
     REQUIRES_MANUAL_REVIEW,
-    REJECTED
+    REJECTED;
+
+    public boolean isManualDisposition() {
+        return this.equals(REQUIRES_MANUAL_REVIEW);
+    }
 }
