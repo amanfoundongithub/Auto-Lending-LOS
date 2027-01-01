@@ -1,0 +1,119 @@
+<div class="space-y-6">
+  <div>
+    <p class="text-xs font-medium text-brand-slate-text-secondary mb-1">
+      Dealers / <span class="text-brand-slate-text-primary">Rooftop Branches</span>
+    </p>
+    <h1 class="text-2xl font-bold text-brand-slate-text-primary">Rooftop Branches</h1>
+    <p class="text-sm text-brand-slate-text-secondary mt-1">
+      Register a new showroom location under an existing dealer entity.
+    </p>
+  </div>
+
+  <!-- Banners -->
+  @if (errorMessage(); as error) {
+  <div class="p-4 rounded-card bg-rose-50 border border-rose-200 text-rose-800 text-sm">
+    {{ error }}
+  </div>
+  }
+  @if (successMessage(); as msg) {
+  <div class="p-4 rounded-card bg-brand-emerald-light border border-emerald-200 text-brand-emerald-text text-sm">
+    {{ msg }}
+  </div>
+  }
+
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Branch Cards Grid -->
+    <div class="lg:col-span-2 space-y-4">
+      @if (rooftops().length === 0) {
+      <div class="bg-white border border-dashed border-brand-slate-border rounded-card p-10 text-center text-sm text-brand-slate-text-secondary">
+        Add a rooftop on the right to see the dealer’s updated branch list here.
+      </div>
+      } @else {
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        @for (branch of rooftops(); track branch.rooftopId) {
+        <section class="bg-white border border-brand-slate-border rounded-card p-5 shadow-card space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="font-mono text-xs text-brand-indigo font-semibold">{{ branch.rooftopId }}</span>
+              <h3 class="text-base font-bold text-brand-slate-text-primary">{{ branch.name }}</h3>
+            </div>
+            <app-status-badge
+              [label]="branch.active ? 'ACTIVE' : 'INACTIVE'"
+              [variant]="branch.active ? 'success' : 'neutral'"
+            />
+          </div>
+
+          <div class="text-xs text-brand-slate-text-secondary space-y-1">
+            <p>{{ branch.streetAddress }}</p>
+            <p>{{ branch.city }}, {{ branch.state }} {{ branch.postalCode }}</p>
+            <p>Phone: <span class="text-brand-slate-text-primary font-medium">{{ branch.phone }}</span></p>
+            <p>GM: <span class="text-brand-slate-text-primary font-medium">{{ branch.generalManagerName }}</span></p>
+          </div>
+        </section>
+        }
+      </div>
+      }
+    </div>
+
+    <!-- Add New Rooftop Form -->
+    <div>
+      <app-section-card title="Add New Rooftop">
+        <form [formGroup]="form" (ngSubmit)="onSubmit()" class="space-y-4">
+          <div>
+            <label for="dealerId">Dealer ID *</label>
+            <input id="dealerId" type="text" formControlName="dealerId" placeholder="e.g. DLR-1001" />
+          </div>
+
+          <div>
+            <label for="rooftopId">Rooftop ID *</label>
+            <input id="rooftopId" type="text" formControlName="rooftopId" placeholder="RT-02" class="uppercase" />
+            @if (form.controls.rooftopId.invalid && form.controls.rooftopId.touched) {
+            <p class="field-error">Format: RT-XX (2–8 chars).</p>
+            }
+          </div>
+
+          <div>
+            <label for="name">Branch Name *</label>
+            <input id="name" type="text" formControlName="name" placeholder="Jubilee Hills Showroom" />
+          </div>
+
+          <div>
+            <label for="streetAddress">Street Address *</label>
+            <input id="streetAddress" type="text" formControlName="streetAddress" placeholder="Road No. 36, Jubilee Hills" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="city">City *</label>
+              <input id="city" type="text" formControlName="city" placeholder="Hyderabad" />
+            </div>
+            <div>
+              <label for="state">State *</label>
+              <input id="state" type="text" maxlength="2" formControlName="state" placeholder="TS" class="uppercase" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="postalCode">Postal Code *</label>
+              <input id="postalCode" type="text" formControlName="postalCode" placeholder="500033" />
+            </div>
+            <div>
+              <label for="phone">Phone *</label>
+              <input id="phone" type="tel" formControlName="phone" placeholder="+919876543210" />
+            </div>
+          </div>
+
+          <div>
+            <label for="generalManagerName">General Manager Name *</label>
+            <input id="generalManagerName" type="text" formControlName="generalManagerName" placeholder="Vikram Rao" />
+          </div>
+
+          <button type="submit" [disabled]="submitting()" class="btn-primary w-full">
+            {{ submitting() ? 'Saving...' : 'Save Rooftop' }}
+          </button>
+        </form>
+      </app-section-card>
+    </div>
+  </div>
+</div>
