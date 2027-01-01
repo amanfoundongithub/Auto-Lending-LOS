@@ -4,7 +4,9 @@ import com.autolos.contracts.enums.DealerTier;
 import com.autolos.dealer.domain.SettlementBankAccount;
 import com.autolos.dealer.mapper.SettlementAccountMapper;
 import com.autolos.dealer.models.SettlementAccountSetupRequest;
+import org.springframework.stereotype.Component;
 
+@Component
 public class SettlementAccountMapperImpl implements SettlementAccountMapper {
 
     @Override
