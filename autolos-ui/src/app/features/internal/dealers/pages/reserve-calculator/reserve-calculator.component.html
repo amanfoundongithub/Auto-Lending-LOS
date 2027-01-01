@@ -1,0 +1,145 @@
+<div class="space-y-6">
+  <div>
+    <p class="text-xs font-medium text-brand-slate-text-secondary mb-1">
+      Dealers / <span class="text-brand-slate-text-primary">Reserve Calculator</span>
+    </p>
+    <h1 class="text-2xl font-bold text-brand-slate-text-primary">Dealer Reserve Calculator</h1>
+    <p class="text-sm text-brand-slate-text-secondary mt-1">
+      Compute dealer reserve payouts, contract APR, and interest spread splits for a deal.
+    </p>
+  </div>
+
+  @if (errorMessage(); as error) {
+  <div class="p-4 rounded-card bg-rose-50 border border-rose-200 text-rose-800 text-sm">
+    {{ error }}
+  </div>
+  }
+
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <!-- Left Card: Input Parameters -->
+    <app-section-card title="Calculation Parameters">
+      <form [formGroup]="form" (ngSubmit)="onCalculate()" class="space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="calcDealerId">Dealer ID *</label>
+            <input id="calcDealerId" type="text" formControlName="dealerId" placeholder="e.g. DLR-1001" />
+          </div>
+          <div>
+            <label for="applicationId">Application ID *</label>
+            <input id="applicationId" type="text" formControlName="applicationId" placeholder="APP-TEST-001" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="amountFinanced">Amount Financed *</label>
+            <input id="amountFinanced" type="number" step="0.01" formControlName="amountFinanced" />
+            @if (form.controls.amountFinanced.invalid && form.controls.amountFinanced.touched) {
+            <p class="field-error">Must be greater than 0.</p>
+            }
+          </div>
+          <div>
+            <label for="termMonths">Term (Months) *</label>
+            <input id="termMonths" type="number" formControlName="termMonths" />
+            @if (form.controls.termMonths.invalid && form.controls.termMonths.touched) {
+            <p class="field-error">Must be between 12 and 84.</p>
+            }
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label for="baseTierBuyRate">Base Buy Rate (%) *</label>
+            <input id="baseTierBuyRate" type="number" step="0.01" formControlName="baseTierBuyRate" />
+            @if (form.controls.baseTierBuyRate.invalid && form.controls.baseTierBuyRate.touched) {
+            <p class="field-error">0.00% – 35.00%</p>
+            }
+          </div>
+          <div>
+            <label for="requestedMarkupBps">Markup (bps) *</label>
+            <input id="requestedMarkupBps" type="number" formControlName="requestedMarkupBps" />
+          </div>
+          <div>
+            <label for="discretionaryRateDiscountBps">Discount (bps) *</label>
+            <input id="discretionaryRateDiscountBps" type="number" formControlName="discretionaryRateDiscountBps" />
+          </div>
+        </div>
+
+        <button type="submit" [disabled]="calculating()" class="btn-primary w-full">
+          {{ calculating() ? 'Calculating...' : 'Calculate Reserve' }}
+        </button>
+      </form>
+    </app-section-card>
+
+    <!-- Right Card: Breakdown -->
+    <app-section-card title="Reserve Breakdown">
+      @if (result(); as r) {
+      <div class="space-y-5">
+        <div class="flex items-center justify-between">
+          <app-status-badge [label]="'Applied Tier: ' + r.appliedTier" variant="info" />
+          <app-status-badge
+            [label]="r.subjectToNinetyDayRecourse ? '90-Day Recourse: Yes' : '90-Day Recourse: No'"
+            [variant]="r.subjectToNinetyDayRecourse ? 'warning' : 'success'"
+          />
+        </div>
+
+        <div class="p-4 rounded-card bg-brand-emerald-light border border-emerald-200">
+          <p class="text-xs font-semibold text-brand-emerald-text uppercase tracking-wider">
+            Upfront Reserve Disbursement
+          </p>
+          <p class="text-3xl font-bold text-brand-emerald-text mt-1">
+            {{ r.upfrontReserveDisbursement | currency }}
+          </p>
+        </div>
+
+        <dl class="grid grid-cols-2 gap-y-3 gap-x-4 text-sm border-t border-brand-slate-border pt-4">
+          <div>
+            <dt class="text-xs text-brand-slate-text-secondary">Base Buy Rate</dt>
+            <dd class="font-semibold">{{ r.baseBuyRate }}%</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-brand-slate-text-secondary">Final Buy Rate</dt>
+            <dd class="font-semibold">{{ r.finalBuyRate }}%</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-brand-slate-text-secondary">Markup Rate</dt>
+            <dd class="font-semibold">{{ r.markupRate }}%</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-brand-slate-text-secondary">Contract APR</dt>
+            <dd class="font-semibold">{{ r.contractApr }}%</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-brand-slate-text-secondary">Buy Rate Payment</dt>
+            <dd class="font-semibold">{{ r.buyRateMonthlyPayment | currency }}/mo</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-brand-slate-text-secondary">Contract Payment</dt>
+            <dd class="font-semibold">{{ r.contractMonthlyPayment | currency }}/mo</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-brand-slate-text-secondary">Total Interest Spread</dt>
+            <dd class="font-semibold">{{ r.totalInterestSpread | currency }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-brand-slate-text-secondary">Dealer Split Ratio</dt>
+            <dd class="font-semibold">{{ r.dealerSplitRatio }}</dd>
+          </div>
+          <div class="col-span-2 pt-2 border-t border-brand-slate-border flex items-center justify-between">
+            <dt class="text-xs font-semibold text-brand-slate-text-secondary uppercase tracking-wider">
+              Lender Retained Reserve
+            </dt>
+            <dd class="font-bold text-brand-slate-text-primary">
+              {{ r.lenderRetainedReserve | currency }}
+            </dd>
+          </div>
+        </dl>
+      </div>
+      } @else {
+      <div class="py-16 text-center text-sm text-brand-slate-text-secondary">
+        Enter deal parameters and click <strong>Calculate Reserve</strong> to see the payout breakdown.
+      </div>
+      }
+    </app-section-card>
+  </div>
+</div>
