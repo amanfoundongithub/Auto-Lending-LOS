@@ -1,1 +1,32 @@
-// Styles handled via Tailwind utility classes and global form presets in src/styles.scss
+@keyframes modalPop {
+  0% {
+    transform: scale(0.7);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes snackbarIn {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.modal-pop {
+  animation: modalPop 0.28s ease-out forwards;
+}
+
+.snackbar-in {
+  animation: snackbarIn 0.22s ease-out forwards;
+}
