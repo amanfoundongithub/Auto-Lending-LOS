@@ -13,16 +13,16 @@ export const routes: Routes = [
             (m) => m.DEALER_ROUTES
           ),
       },
-      { path: '', redirectTo: 'dealers/onboard', pathMatch: 'full' },
+      { path: '', redirectTo: 'dealer/onboard', pathMatch: 'full' },
     ]
   },
   {
     path: '',
-    redirectTo: 'internal/dealers/onboard',
+    redirectTo: 'internal/dealer/onboard',
     pathMatch: 'full'
   },
   {
     path: '**',
-    redirectTo: 'internal/dealers/onboard'
+    redirectTo: 'internal/dealer/onboard'
   },
 ];

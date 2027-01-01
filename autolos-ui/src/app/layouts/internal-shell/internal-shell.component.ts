@@ -14,10 +14,10 @@ import {RouterLink, RouterLinkActive, RouterOutlet} from '@angular/router';
 })
 export class InternalShellComponent {
   readonly dealerLinks = [
-    { label: 'Onboard Dealer', path: '/internal/dealers/onboard' },
-    { label: 'Profile & Governance', path: '/internal/dealers/profile' },
-    { label: 'Rooftops', path: '/internal/dealers/rooftops' },
-    { label: 'Reserve Calculator', path: '/internal/dealers/reserve-calculator' },
-    { label: 'Settlement', path: '/internal/dealers/settlement' },
+    { label: 'Onboard Dealer', path: '/internal/dealer/onboard' },
+    { label: 'Profile & Governance', path: '/internal/dealer/profile' },
+    { label: 'Rooftops', path: '/internal/dealer/rooftops' },
+    { label: 'Reserve Calculator', path: '/internal/dealer/reserve-calculator' },
+    { label: 'Settlement', path: '/internal/dealer/settlement' },
   ];
 }
