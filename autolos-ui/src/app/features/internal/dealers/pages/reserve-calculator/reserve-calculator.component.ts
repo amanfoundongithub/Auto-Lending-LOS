@@ -53,9 +53,15 @@ export class ReserveCalculatorComponent {
       },
       error: (err) => {
         this.result.set(null);
-        this.errorMessage.set(
-          err?.error?.message || err?.error?.detail || 'Failed to calculate dealer reserve.'
-        );
+        if (err?.status === 404) {
+          this.errorMessage.set(`Dealer "${dealerId.trim()}" was not found.`);
+        } else {
+          this.errorMessage.set(
+            err?.error?.message ||
+            err?.error?.detail ||
+            'Failed to calculate dealer reserve.'
+          );
+        }
         this.calculating.set(false);
       },
     });
