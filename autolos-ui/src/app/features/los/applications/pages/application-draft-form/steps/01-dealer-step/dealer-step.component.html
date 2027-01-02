@@ -1,0 +1,144 @@
+<div class="px-6 py-4 border-b border-brand-slate-border flex items-center gap-2.5">
+  <h2 class="text-base font-semibold text-brand-slate-text-primary">Dealer & Origination</h2>
+</div>
+
+<div [formGroup]="dealerGroup()" class="p-6 space-y-5">
+  <!-- Searchable Dealer Autocomplete -->
+  <div class="relative form-field">
+    <label for="dealerSearch">Dealer *</label>
+
+    @if (selectedDealer(); as dealer) {
+    <div class="px-4 py-3 rounded-lg border border-indigo-200 bg-indigo-50/50 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2">
+            <span class="text-sm font-semibold text-brand-slate-text-primary">
+              {{ dealer.legalBusinessName }}
+            </span>
+          @if (dealer.status) {
+          <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-emerald-100 text-emerald-700">
+                {{ dealer.status }}
+              </span>
+          }
+        </div>
+        <p class="text-xs text-brand-slate-text-secondary mt-0.5 font-mono">
+          {{ dealer.id }}
+          @if (dealer.dbaName) { · DBA: {{ dealer.dbaName }} }
+          @if (dealer.taxId) { · Tax ID: {{ dealer.taxId }} }
+          @if (dealer.licenseNumber) { · {{ dealer.licenseNumber }} }
+        </p>
+      </div>
+      <button
+        type="button"
+        (click)="clearSelectedDealer()"
+        class="text-xs font-semibold text-brand-indigo hover:underline cursor-pointer"
+      >
+        Change
+      </button>
+    </div>
+    } @else {
+    <div class="relative">
+      <svg
+        class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+        viewBox="0 0 20 20"
+        fill="currentColor"
+        aria-hidden="true"
+      >
+        <path
+          fill-rule="evenodd"
+          d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z"
+          clip-rule="evenodd"
+        />
+      </svg>
+      <input
+        id="dealerSearch"
+        type="text"
+        [formControl]="dealerSearchControl"
+        (focus)="onSearchFocus()"
+        (blur)="closeDropdownDelayed()"
+        autocomplete="off"
+        placeholder="Search by business name, DBA, Dealer ID, tax ID, or license..."
+        class="pl-9 pr-16"
+      />
+      @if (dealerSearching()) {
+      <span class="text-xs text-brand-slate-text-secondary absolute right-3 top-1/2 -translate-y-1/2">
+            Searching...
+          </span>
+      }
+    </div>
+
+    @if (showDealerDropdown()) {
+    <div class="absolute left-0 right-0 top-full mt-1.5 z-30 bg-white border border-brand-slate-border rounded-xl shadow-lg max-h-64 overflow-y-auto divide-y divide-slate-100">
+      @if (dealerSearching()) {
+      <div class="px-4 py-3 text-sm text-brand-slate-text-secondary">
+        Searching dealers...
+      </div>
+      } @else if (dealerResults().length === 0) {
+      <div class="px-4 py-3 text-sm text-brand-slate-text-secondary">
+        No dealers found for "{{ dealerSearchControl.value }}".
+      </div>
+      } @else {
+      @for (item of dealerResults(); track item.id) {
+      <button
+        type="button"
+        (mousedown)="selectDealer(item)"
+        class="w-full px-4 py-3 text-left hover:bg-indigo-50/70 transition-colors flex items-center justify-between gap-3 cursor-pointer"
+      >
+        <div class="min-w-0">
+          <div class="text-sm font-semibold text-brand-slate-text-primary truncate">
+            {{ item.legalBusinessName }}
+          </div>
+          <div class="text-xs text-brand-slate-text-secondary font-mono truncate mt-0.5">
+            {{ item.id }}
+            @if (item.dbaName) { · DBA: {{ item.dbaName }} }
+            @if (item.taxId) { · Tax ID: {{ item.taxId }} }
+            @if (item.licenseNumber) { · {{ item.licenseNumber }} }
+          </div>
+        </div>
+        @if (item.status) {
+        <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-emerald-100 text-emerald-700 shrink-0">
+                    {{ item.status }}
+                  </span>
+        }
+      </button>
+      }
+      }
+    </div>
+    }
+    }
+  </div>
+
+  <!-- Rooftop Selector (shown after selecting a dealer) -->
+  @if (selectedDealer()) {
+  <div class="form-field">
+    <label for="branchCode">Rooftop / Branch *</label>
+    @if (availableRooftops().length > 0) {
+    <select id="branchCode" formControlName="branchCode">
+      @for (rooftop of availableRooftops(); track rooftop.code) {
+      <option [value]="rooftop.code">{{ rooftop.label }}</option>
+      }
+    </select>
+    } @else {
+    <div class="px-3.5 py-2.5 rounded-lg border border-amber-200 bg-amber-50 text-xs text-amber-800">
+      No rooftops found for this dealer. Add a rooftop in Dealer Management to proceed.
+    </div>
+    }
+  </div>
+  }
+
+  <!-- Channel & Sales Person -->
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+    <div class="form-field">
+      <label for="channel">Channel *</label>
+      <select id="channel" formControlName="channel">
+        @for (ch of channels; track ch) {
+        <option [value]="ch">{{ ch }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="form-field">
+      <label for="salesPersonId">Sales Person ID *</label>
+      <input id="salesPersonId" type="text" formControlName="salesPersonId" class="font-mono" />
+    </div>
+  </div>
+</div>
