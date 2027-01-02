@@ -21,6 +21,7 @@ import { DealerDocument } from '../../../../../shared/models/dealer.model';
 import { DealerService } from '../../../../internal/dealers/dealer.service';
 import { ApplicationService } from '../../application.service';
 import { DealerStepComponent } from './steps/01-dealer-step/dealer-step.component';
+import { ApplicantStepComponent } from './steps/02-applicant-step/applicant-step.component';
 
 export interface WizardStep {
   id: number;
@@ -30,7 +31,13 @@ export interface WizardStep {
 @Component({
   selector: 'app-application-draft-form',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, CurrencyPipe, DealerStepComponent],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    CurrencyPipe,
+    DealerStepComponent,
+    ApplicantStepComponent,
+  ],
   templateUrl: './application-draft-form.component.html',
   styleUrl: './application-draft-form.component.scss',
 })
@@ -56,20 +63,10 @@ export class ApplicationDraftFormComponent implements OnInit {
     'CERTIFIED_PRE_OWNED',
   ];
 
-  readonly employmentStatuses = [
-    'FULL_TIME',
-    'PART_TIME',
-    'SELF_EMPLOYED',
-    'CONTRACT',
-    'RETIRED',
-  ];
-
   // Wizard State
   readonly currentStep = signal<number>(1);
   readonly maxReachedStep = signal<number>(1);
   readonly activeScenarioIndex = signal<number>(0);
-  readonly expandedPrimary = signal<boolean>(true);
-  readonly expandedCoApplicants = signal<Set<number>>(new Set([0]));
   readonly selectedDealer = signal<DealerDocument | null>(null);
 
   // Page State
@@ -244,7 +241,6 @@ export class ApplicationDraftFormComponent implements OnInit {
       if (primaryInvalid || coInvalid) {
         this.form.controls.primaryApplicant.markAllAsTouched();
         this.coApplicants.markAllAsTouched();
-        if (primaryInvalid) this.expandedPrimary.set(true);
         this.errorMessage.set(
           'Please complete all required applicant and co-applicant fields.'
         );
@@ -274,41 +270,11 @@ export class ApplicationDraftFormComponent implements OnInit {
   // ---------------------------------------------------------------------------
 
   addCoApplicant(): void {
-    const idx = this.coApplicants.length;
     this.coApplicants.push(this.createApplicantGroup());
-    const next = new Set(this.expandedCoApplicants());
-    next.add(idx);
-    this.expandedCoApplicants.set(next);
   }
 
   removeCoApplicant(index: number): void {
     this.coApplicants.removeAt(index);
-    const next = new Set<number>();
-    this.expandedCoApplicants().forEach((i) => {
-      if (i < index) next.add(i);
-      if (i > index) next.add(i - 1);
-    });
-    this.expandedCoApplicants.set(next);
-  }
-
-  toggleCoApplicant(index: number): void {
-    const next = new Set(this.expandedCoApplicants());
-    if (next.has(index)) {
-      next.delete(index);
-    } else {
-      next.add(index);
-    }
-    this.expandedCoApplicants.set(next);
-  }
-
-  isCoApplicantExpanded(index: number): boolean {
-    return this.expandedCoApplicants().has(index);
-  }
-
-  coApplicantName(index: number): string {
-    const val = this.coApplicants.at(index)?.getRawValue();
-    if (!val) return '';
-    return `${val.firstName || ''} ${val.lastName || ''}`.trim();
   }
 
   // ---------------------------------------------------------------------------
