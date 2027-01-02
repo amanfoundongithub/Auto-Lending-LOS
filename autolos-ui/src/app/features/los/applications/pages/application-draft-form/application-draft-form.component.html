@@ -1,0 +1,287 @@
+<div class="max-w-4xl mx-auto space-y-6">
+  <!-- Header -->
+  <div>
+    <p class="text-xs font-medium text-brand-slate-text-secondary mb-1">
+      LOS / Applications /
+      <span class="text-brand-slate-text-primary">
+        {{ isEditMode() ? 'Edit Draft' : 'New Draft' }}
+      </span>
+    </p>
+    <h1 class="text-2xl font-bold text-brand-slate-text-primary">
+      {{ isEditMode() ? 'Edit Application Draft' : 'New Loan Application Draft' }}
+    </h1>
+    <p class="text-sm text-brand-slate-text-secondary mt-1">
+      Capture dealer, applicant, vehicle, deal structure, and consent details to save a draft.
+    </p>
+  </div>
+
+  @if (errorMessage(); as error) {
+  <div class="p-4 rounded-card bg-rose-50 border border-rose-200 text-rose-800 text-sm">
+    {{ error }}
+  </div>
+  }
+
+  @if (loading()) {
+  <app-section-card title="Loading">
+    <p class="text-sm text-brand-slate-text-secondary py-6 text-center">
+      Loading application draft...
+    </p>
+  </app-section-card>
+  } @else {
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" class="space-y-6">
+    <!-- Dealer -->
+    <app-section-card title="Dealer & Origination">
+      <div formGroupName="dealer" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label for="dealerId">Dealer ID *</label>
+          <input id="dealerId" type="text" formControlName="dealerId" class="font-mono" placeholder="DLR-1001" />
+        </div>
+        <div>
+          <label for="branchCode">Branch Code *</label>
+          <input id="branchCode" type="text" formControlName="branchCode" class="font-mono" placeholder="MAIN" />
+        </div>
+        <div>
+          <label for="channel">Channel *</label>
+          <select id="channel" formControlName="channel">
+            @for (ch of channels; track ch) {
+            <option [value]="ch">{{ ch }}</option>
+            }
+          </select>
+        </div>
+        <div>
+          <label for="salesPersonId">Sales Person ID *</label>
+          <input id="salesPersonId" type="text" formControlName="salesPersonId" class="font-mono" />
+        </div>
+      </div>
+    </app-section-card>
+
+    <!-- Primary Applicant -->
+    <app-section-card title="Primary Applicant">
+      <div formGroupName="primaryApplicant" class="space-y-5">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label for="firstName">First Name *</label>
+            <input id="firstName" type="text" formControlName="firstName" />
+          </div>
+          <div>
+            <label for="lastName">Last Name *</label>
+            <input id="lastName" type="text" formControlName="lastName" />
+          </div>
+          <div>
+            <label for="dateOfBirth">Date of Birth *</label>
+            <input id="dateOfBirth" type="date" formControlName="dateOfBirth" />
+          </div>
+          <div>
+            <label for="taxIdentifier">Tax ID / SSN / PAN *</label>
+            <input id="taxIdentifier" type="text" formControlName="taxIdentifier" class="font-mono" />
+          </div>
+          <div>
+            <label for="email">Email *</label>
+            <input id="email" type="email" formControlName="email" />
+          </div>
+          <div>
+            <label for="mobileNumber">Mobile Number *</label>
+            <input id="mobileNumber" type="text" formControlName="mobileNumber" />
+          </div>
+          <div>
+            <label for="monthlyHousingExpense">Monthly Housing Expense ($) *</label>
+            <input id="monthlyHousingExpense" type="number" formControlName="monthlyHousingExpense" />
+          </div>
+        </div>
+
+        <!-- Address -->
+        <div formGroupName="currentAddress" class="pt-4 border-t border-brand-slate-border">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-brand-slate-text-secondary mb-3">
+            Current Address
+          </h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="md:col-span-2">
+              <label for="addressLine1">Address Line 1 *</label>
+              <input id="addressLine1" type="text" formControlName="addressLine1" />
+            </div>
+            <div class="md:col-span-2">
+              <label for="addressLine2">Address Line 2</label>
+              <input id="addressLine2" type="text" formControlName="addressLine2" />
+            </div>
+            <div>
+              <label for="city">City *</label>
+              <input id="city" type="text" formControlName="city" />
+            </div>
+            <div>
+              <label for="state">State *</label>
+              <input id="state" type="text" formControlName="state" />
+            </div>
+            <div>
+              <label for="postalCode">Postal Code *</label>
+              <input id="postalCode" type="text" formControlName="postalCode" class="font-mono" />
+            </div>
+            <div>
+              <label for="country">Country *</label>
+              <input id="country" type="text" formControlName="country" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Employment -->
+        <div formGroupName="employment" class="pt-4 border-t border-brand-slate-border">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-brand-slate-text-secondary mb-3">
+            Employment & Income
+          </h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label for="employmentStatus">Employment Status *</label>
+              <select id="employmentStatus" formControlName="employmentStatus">
+                @for (s of employmentStatuses; track s) {
+                <option [value]="s">{{ s }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label for="employerName">Employer Name *</label>
+              <input id="employerName" type="text" formControlName="employerName" />
+            </div>
+            <div>
+              <label for="designation">Designation</label>
+              <input id="designation" type="text" formControlName="designation" />
+            </div>
+            <div>
+              <label for="employerPhone">Employer Phone</label>
+              <input id="employerPhone" type="text" formControlName="employerPhone" />
+            </div>
+            <div>
+              <label for="monthsOnJob">Months on Job *</label>
+              <input id="monthsOnJob" type="number" formControlName="monthsOnJob" />
+            </div>
+            <div>
+              <label for="statedGrossMonthlyIncome">Gross Monthly Income ($) *</label>
+              <input id="statedGrossMonthlyIncome" type="number" formControlName="statedGrossMonthlyIncome" />
+            </div>
+            <div>
+              <label for="otherMonthlyIncome">Other Monthly Income ($)</label>
+              <input id="otherMonthlyIncome" type="number" formControlName="otherMonthlyIncome" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </app-section-card>
+
+    <!-- Vehicle -->
+    <app-section-card title="Vehicle">
+      <div formGroupName="vehicle" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div>
+          <label for="condition">Condition *</label>
+          <select id="condition" formControlName="condition">
+            @for (c of vehicleConditions; track c) {
+            <option [value]="c">{{ c }}</option>
+            }
+          </select>
+        </div>
+        <div class="md:col-span-2">
+          <label for="vehicleIdentifier">VIN / Vehicle Identifier *</label>
+          <input id="vehicleIdentifier" type="text" formControlName="vehicleIdentifier" class="font-mono" />
+        </div>
+        <div>
+          <label for="year">Year *</label>
+          <input id="year" type="number" formControlName="year" />
+        </div>
+        <div>
+          <label for="manufacturer">Manufacturer *</label>
+          <input id="manufacturer" type="text" formControlName="manufacturer" />
+        </div>
+        <div>
+          <label for="model">Model *</label>
+          <input id="model" type="text" formControlName="model" />
+        </div>
+        <div>
+          <label for="trim">Trim</label>
+          <input id="trim" type="text" formControlName="trim" />
+        </div>
+        <div>
+          <label for="odometerReading">Odometer Reading *</label>
+          <input id="odometerReading" type="number" formControlName="odometerReading" />
+        </div>
+        <div>
+          <label for="msrp">MSRP ($) *</label>
+          <input id="msrp" type="number" formControlName="msrp" />
+        </div>
+        <div>
+          <label for="exteriorColor">Exterior Color</label>
+          <input id="exteriorColor" type="text" formControlName="exteriorColor" />
+        </div>
+      </div>
+    </app-section-card>
+
+    <!-- Deal Structure -->
+    <app-section-card title="Deal Structure (Primary Scenario)">
+      <div formGroupName="deal" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div>
+          <label for="scenarioId">Scenario ID *</label>
+          <input id="scenarioId" type="text" formControlName="scenarioId" class="font-mono" />
+        </div>
+        <div>
+          <label for="vehicleSellingPrice">Selling Price ($) *</label>
+          <input id="vehicleSellingPrice" type="number" formControlName="vehicleSellingPrice" />
+        </div>
+        <div>
+          <label for="cashDownPayment">Cash Down Payment ($) *</label>
+          <input id="cashDownPayment" type="number" formControlName="cashDownPayment" />
+        </div>
+        <div>
+          <label for="requestedTermMonths">Term (Months) *</label>
+          <input id="requestedTermMonths" type="number" formControlName="requestedTermMonths" />
+        </div>
+        <div>
+          <label for="dealerProposedApr">Proposed APR (%) *</label>
+          <input id="dealerProposedApr" type="number" step="0.01" formControlName="dealerProposedApr" />
+        </div>
+        <div>
+          <label for="dealerMarkupBps">Dealer Markup (bps) *</label>
+          <input id="dealerMarkupBps" type="number" formControlName="dealerMarkupBps" />
+        </div>
+        <div>
+          <label for="documentationFee">Doc Fee ($) *</label>
+          <input id="documentationFee" type="number" formControlName="documentationFee" />
+        </div>
+        <div>
+          <label for="registrationAndTaxFee">Reg & Tax Fee ($) *</label>
+          <input id="registrationAndTaxFee" type="number" formControlName="registrationAndTaxFee" />
+        </div>
+      </div>
+    </app-section-card>
+
+    <!-- Consents -->
+    <app-section-card title="Applicant Consents">
+      <div formGroupName="consentRecord" class="space-y-3 text-sm">
+        <label class="flex items-center gap-2.5 cursor-pointer font-normal">
+          <input type="checkbox" formControlName="creditPullConsentGranted" class="w-4 h-4 rounded" />
+          <span>Credit pull consent granted by applicant</span>
+        </label>
+        <label class="flex items-center gap-2.5 cursor-pointer font-normal">
+          <input type="checkbox" formControlName="eSignConsentGranted" class="w-4 h-4 rounded" />
+          <span>E-Sign consent granted by applicant</span>
+        </label>
+      </div>
+    </app-section-card>
+
+    <div class="flex items-center justify-end gap-3">
+      <a
+        [routerLink]="isEditMode() ? ['/los/applications', applicationId()] : ['/los/applications']"
+        class="px-4 py-2 rounded-lg border border-brand-slate-border bg-white text-sm font-medium text-brand-slate-text-secondary hover:bg-slate-50"
+      >
+        Cancel
+      </a>
+      <button type="submit" [disabled]="submitting()" class="btn-primary">
+        {{
+        submitting()
+        ? isEditMode()
+        ? 'Saving Draft...'
+        : 'Creating Draft...'
+        : isEditMode()
+        ? 'Save Draft Changes'
+        : 'Create Draft'
+        }}
+      </button>
+    </div>
+  </form>
+  }
+</div>
