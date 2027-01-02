@@ -85,7 +85,7 @@
       />
       }
 
-      <!-- STEP 2: APPLICANTS (PRIMARY + CO-APPLICANTS) -->
+      <!-- STEP 2: APPLICANTS -->
       @if (currentStep() === 2) {
       <app-applicant-step
         [primaryApplicantGroup]="form.controls.primaryApplicant"
@@ -100,206 +100,28 @@
       <app-vehicle-step [vehicleGroup]="form.controls.vehicle" />
       }
 
-      <!-- STEP 4: DEAL STRUCTURE (MULTIPLE SCENARIOS) -->
+      <!-- STEP 4: DEAL STRUCTURE -->
       @if (currentStep() === 4) {
-      <div class="px-6 py-4 border-b border-brand-slate-border">
-        <h2 class="text-base font-semibold text-brand-slate-text-primary">Deal Structure</h2>
-      </div>
-
-      <div class="p-6 space-y-5">
-        <!-- Scenario Pills -->
-        <div class="flex flex-wrap items-center gap-2.5">
-          @for (sGroup of dealStructure.controls; track $index) {
-          <button
-            type="button"
-            (click)="selectScenarioTab($index)"
-            class="px-3.5 py-1.5 rounded-full text-xs font-semibold border flex items-center gap-2 transition-colors cursor-pointer"
-            [class.border-brand-indigo]="activeScenarioIndex() === $index"
-            [class.bg-indigo-50]="activeScenarioIndex() === $index"
-            [class.text-brand-indigo]="activeScenarioIndex() === $index"
-            [class.border-brand-slate-border]="activeScenarioIndex() !== $index"
-            [class.bg-white]="activeScenarioIndex() !== $index"
-            [class.text-brand-slate-text-secondary]="activeScenarioIndex() !== $index"
-          >
-                  <span class="font-mono">
-                    {{ sGroup.get('scenarioId')?.value || 'SCENARIO-' + ($index + 1) }}
-                  </span>
-            @if (sGroup.get('selected')?.value) {
-            <span class="px-1.5 py-0.5 rounded bg-brand-indigo text-white text-[10px]">
-                      Selected
-                    </span>
-            }
-          </button>
-          }
-
-          <button
-            type="button"
-            (click)="addScenario()"
-            class="px-3.5 py-1.5 rounded-full text-xs font-medium border border-dashed border-slate-300 text-brand-slate-text-secondary hover:border-brand-indigo hover:text-brand-indigo transition-colors cursor-pointer"
-          >
-            + Add Scenario
-          </button>
-        </div>
-
-        <!-- Active Scenario Fields -->
-        <div formArrayName="dealStructure">
-          @for (sGroup of dealStructure.controls; track $index) {
-          @if (activeScenarioIndex() === $index) {
-          <div [formGroupName]="$index" class="space-y-5">
-            <div class="px-4 py-2.5 rounded-lg border border-brand-slate-border bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
-              <label class="flex items-center gap-2.5 text-sm font-medium text-brand-slate-text-primary cursor-pointer mb-0">
-                <input
-                  type="radio"
-                  [checked]="sGroup.get('selected')?.value"
-                  (change)="setSelectedScenario($index)"
-                  class="w-4 h-4 accent-brand-indigo"
-                />
-                <span>Set as Selected Scenario for Underwriting</span>
-              </label>
-
-              @if (dealStructure.length > 1) {
-              <button
-                type="button"
-                (click)="removeScenario($index)"
-                class="text-xs font-medium text-rose-600 hover:text-rose-700 cursor-pointer"
-              >
-                Delete Scenario
-              </button>
-              }
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
-              <div class="form-field">
-                <label [for]="'scenarioId-' + $index">Scenario ID *</label>
-                <input [id]="'scenarioId-' + $index" type="text" formControlName="scenarioId" class="font-mono" />
-              </div>
-              <div class="form-field">
-                <label [for]="'sellingPrice-' + $index">Selling Price ($) *</label>
-                <input [id]="'sellingPrice-' + $index" type="number" formControlName="vehicleSellingPrice" />
-              </div>
-              <div class="form-field">
-                <label [for]="'downPayment-' + $index">Cash Down Payment ($) *</label>
-                <input [id]="'downPayment-' + $index" type="number" formControlName="cashDownPayment" />
-              </div>
-              <div class="form-field">
-                <label [for]="'term-' + $index">Term (Months) *</label>
-                <input [id]="'term-' + $index" type="number" formControlName="requestedTermMonths" />
-              </div>
-              <div class="form-field">
-                <label [for]="'apr-' + $index">Proposed APR (%) *</label>
-                <input [id]="'apr-' + $index" type="number" step="0.01" formControlName="dealerProposedApr" />
-              </div>
-              <div class="form-field">
-                <label [for]="'markup-' + $index">Dealer Markup (bps) *</label>
-                <input [id]="'markup-' + $index" type="number" formControlName="dealerMarkupBps" />
-              </div>
-              <div class="form-field">
-                <label [for]="'docFee-' + $index">Doc Fee ($) *</label>
-                <input [id]="'docFee-' + $index" type="number" formControlName="documentationFee" />
-              </div>
-              <div class="form-field">
-                <label [for]="'taxFee-' + $index">Reg & Tax Fee ($) *</label>
-                <input [id]="'taxFee-' + $index" type="number" formControlName="registrationAndTaxFee" />
-              </div>
-            </div>
-          </div>
-          }
-          }
-        </div>
-      </div>
+      <app-deal-structure-step
+        [dealStructureArray]="dealStructure"
+        (addScenario)="addScenario()"
+        (removeScenario)="removeScenario($event)"
+      />
       }
 
       <!-- STEP 5: CONSENT & REVIEW -->
       @if (currentStep() === 5) {
-      <div class="px-6 py-4 border-b border-brand-slate-border">
-        <h2 class="text-base font-semibold text-brand-slate-text-primary">Consent & Review</h2>
-      </div>
-
-      <div class="p-6 space-y-6">
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-xl bg-slate-50 border border-brand-slate-border">
-          <div>
-            <div class="text-[11px] font-semibold uppercase tracking-wider text-brand-slate-text-secondary">
-              Dealer / Rooftop
-            </div>
-            <div class="text-sm font-semibold text-brand-slate-text-primary font-mono mt-0.5">
-              {{ selectedDealer()?.legalBusinessName || form.controls.dealer.controls.dealerId.value || '—' }}
-              <span class="text-xs font-normal text-brand-slate-text-secondary block">
-                    {{ form.controls.dealer.controls.dealerId.value }} · {{ form.controls.dealer.controls.branchCode.value || '—' }}
-                  </span>
-            </div>
-          </div>
-          <div>
-            <div class="text-[11px] font-semibold uppercase tracking-wider text-brand-slate-text-secondary">
-              Applicant
-            </div>
-            <div class="text-sm font-semibold text-brand-slate-text-primary mt-0.5">
-              {{ primaryDisplayName() }}
-              @if (coApplicants.length > 0) {
-              <span class="text-xs font-normal text-brand-slate-text-secondary">
-                      (+{{ coApplicants.length }} co-app)
-                    </span>
-              }
-            </div>
-          </div>
-          <div>
-            <div class="text-[11px] font-semibold uppercase tracking-wider text-brand-slate-text-secondary">
-              Vehicle
-            </div>
-            <div class="text-sm font-semibold text-brand-slate-text-primary mt-0.5">
-              {{ form.controls.vehicle.controls.year.value }}
-              {{ form.controls.vehicle.controls.manufacturer.value }}
-              {{ form.controls.vehicle.controls.model.value }}
-            </div>
-          </div>
-          <div>
-            <div class="text-[11px] font-semibold uppercase tracking-wider text-brand-slate-text-secondary">
-              Selected Loan ({{ dealStructure.length }} scenario{{ dealStructure.length === 1 ? '' : 's' }})
-            </div>
-            @if (selectedScenario; as sel) {
-            <div class="text-sm font-semibold text-brand-slate-text-primary mt-0.5 tabular-nums">
-              {{ estimatedLoanAmount(sel) | currency:'USD':'symbol':'1.0-0' }}
-              <span class="text-xs font-normal text-brand-slate-text-secondary">
-                      ({{ sel.requestedTermMonths }} mo @ {{ sel.dealerProposedApr }}% APR)
-                    </span>
-            </div>
-            }
-          </div>
-        </div>
-
-        <div formGroupName="consentRecord" class="space-y-4 pt-2 border-t border-brand-slate-border">
-          <label class="flex items-start gap-3 cursor-pointer">
-            <input
-              type="checkbox"
-              formControlName="creditPullConsentGranted"
-              class="w-4 h-4 mt-0.5 rounded accent-brand-indigo"
-            />
-            <div>
-              <div class="text-sm font-medium text-brand-slate-text-primary">
-                Credit pull consent granted by applicant
-              </div>
-              <div class="text-xs text-brand-slate-text-secondary">
-                Recorded with timestamp and user attribution on draft save.
-              </div>
-            </div>
-          </label>
-
-          <label class="flex items-start gap-3 cursor-pointer">
-            <input
-              type="checkbox"
-              formControlName="eSignConsentGranted"
-              class="w-4 h-4 mt-0.5 rounded accent-brand-indigo"
-            />
-            <div>
-              <div class="text-sm font-medium text-brand-slate-text-primary">
-                E-Sign consent granted by applicant
-              </div>
-              <div class="text-xs text-brand-slate-text-secondary">
-                Acknowledged and confirmed by sales representative.
-              </div>
-            </div>
-          </label>
-        </div>
-      </div>
+      <app-consent-review-step
+        [consentGroup]="form.controls.consentRecord"
+        [selectedDealer]="selectedDealer()"
+        [dealerId]="form.controls.dealer.controls.dealerId.value"
+        [branchCode]="form.controls.dealer.controls.branchCode.value"
+        [primaryApplicantName]="primaryDisplayName()"
+        [coApplicantCount]="coApplicants.length"
+        [vehicle]="form.controls.vehicle.getRawValue()"
+        [scenarioCount]="dealStructure.length"
+        [selectedScenario]="selectedScenario"
+      />
       }
 
       <!-- Card Footer Navigation -->

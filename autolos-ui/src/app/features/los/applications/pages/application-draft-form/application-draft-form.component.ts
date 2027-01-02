@@ -1,4 +1,3 @@
-import { CurrencyPipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import {
   FormArray,
@@ -23,6 +22,8 @@ import { ApplicationService } from '../../application.service';
 import { DealerStepComponent } from './steps/01-dealer-step/dealer-step.component';
 import { ApplicantStepComponent } from './steps/02-applicant-step/applicant-step.component';
 import { VehicleStepComponent } from './steps/03-vehicle-step/vehicle-step.component';
+import { DealStructureStepComponent } from './steps/04-deal-structure-step/deal-structure-step.component';
+import { ConsentReviewStepComponent } from './steps/05-consent-review-step/consent-review-step.component';
 
 export interface WizardStep {
   id: number;
@@ -35,10 +36,11 @@ export interface WizardStep {
   imports: [
     ReactiveFormsModule,
     RouterLink,
-    CurrencyPipe,
     DealerStepComponent,
     ApplicantStepComponent,
     VehicleStepComponent,
+    DealStructureStepComponent,
+    ConsentReviewStepComponent,
   ],
   templateUrl: './application-draft-form.component.html',
   styleUrl: './application-draft-form.component.scss',
@@ -62,7 +64,6 @@ export class ApplicationDraftFormComponent implements OnInit {
   // Wizard State
   readonly currentStep = signal<number>(1);
   readonly maxReachedStep = signal<number>(1);
-  readonly activeScenarioIndex = signal<number>(0);
   readonly selectedDealer = signal<DealerDocument | null>(null);
 
   // Page State
@@ -114,6 +115,11 @@ export class ApplicationDraftFormComponent implements OnInit {
     const full = `${p.firstName || ''} ${p.lastName || ''}`.trim();
     return full || 'Not entered yet';
   });
+
+  get selectedScenario(): DealRecord | null {
+    const list = this.dealStructure.getRawValue() as DealRecord[];
+    return list.find((s) => s.selected) ?? list[0] ?? null;
+  }
 
   ngOnInit(): void {
     const user = this.auth.currentUser();
@@ -262,7 +268,7 @@ export class ApplicationDraftFormComponent implements OnInit {
   }
 
   // ---------------------------------------------------------------------------
-  // Co-Applicants Actions
+  // Co-Applicants & Scenarios Actions
   // ---------------------------------------------------------------------------
 
   addCoApplicant(): void {
@@ -273,57 +279,16 @@ export class ApplicationDraftFormComponent implements OnInit {
     this.coApplicants.removeAt(index);
   }
 
-  // ---------------------------------------------------------------------------
-  // Deal Structure Scenario Actions
-  // ---------------------------------------------------------------------------
-
   addScenario(): void {
     const nextNumber = this.dealStructure.length + 1;
-    const scenarioId = `SCENARIO-${nextNumber}`;
-    this.dealStructure.push(this.createDealGroup(scenarioId, false));
-    this.activeScenarioIndex.set(this.dealStructure.length - 1);
-  }
-
-  selectScenarioTab(index: number): void {
-    this.activeScenarioIndex.set(index);
-  }
-
-  setSelectedScenario(index: number): void {
-    this.dealStructure.controls.forEach((ctrl, i) => {
-      ctrl.get('selected')?.setValue(i === index, { emitEvent: false });
-    });
+    this.dealStructure.push(
+      this.createDealGroup(`SCENARIO-${nextNumber}`, false)
+    );
   }
 
   removeScenario(index: number): void {
     if (this.dealStructure.length <= 1) return;
-
-    const wasSelected = Boolean(
-      this.dealStructure.at(index).get('selected')?.value
-    );
     this.dealStructure.removeAt(index);
-
-    if (wasSelected) {
-      this.setSelectedScenario(0);
-    }
-
-    const active = this.activeScenarioIndex();
-    if (active >= this.dealStructure.length) {
-      this.activeScenarioIndex.set(this.dealStructure.length - 1);
-    }
-  }
-
-  get selectedScenario(): DealRecord | null {
-    const list = this.dealStructure.getRawValue() as DealRecord[];
-    return list.find((s) => s.selected) ?? list[0] ?? null;
-  }
-
-  estimatedLoanAmount(scenario: DealRecord | null): number {
-    if (!scenario) return 0;
-    const price = Number(scenario.vehicleSellingPrice || 0);
-    const down = Number(scenario.cashDownPayment || 0);
-    const doc = Number(scenario.documentationFee || 0);
-    const tax = Number(scenario.registrationAndTaxFee || 0);
-    return Math.max(0, price - down + doc + tax);
   }
 
   // ---------------------------------------------------------------------------
