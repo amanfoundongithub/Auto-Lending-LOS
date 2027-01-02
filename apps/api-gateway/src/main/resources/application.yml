@@ -26,6 +26,8 @@ gateway:
       target-uri: "http://localhost:18199"
     - path-prefix: "/api/v1/customers"
       target-uri: "http://localhost:18132"
+    - path-prefix: "/api/v1/iam"
+      target-uri: "http://localhost:8090"
 
 management:
   endpoints:
@@ -63,5 +65,5 @@ http-client:
 jwt:
   enabled: false
   public-paths:
-    - "/api/v1/auth/"
+    - "/api/v1/iam/login"
     - "/actuator/health"
