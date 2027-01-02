@@ -66,8 +66,8 @@
             </div>
             <div class="text-xs text-brand-slate-text-secondary font-mono mt-0.5">
               {{ cust.id }}
-              @if (cust.email) { · {{ cust.email }} }
-              @if (cust.phoneNumber) { · {{ cust.phoneNumber }} }
+              @if (toFirstString(cust.email); as email) { · {{ email }} }
+              @if (toFirstString(cust.phoneNumber); as phone) { · {{ phone }} }
             </div>
           </div>
           <button
@@ -92,8 +92,8 @@
           />
           @if (primarySearching()) {
           <span class="text-xs text-brand-slate-text-secondary absolute right-3 top-1/2 -translate-y-1/2">
-                    Searching...
-                  </span>
+            Searching...
+          </span>
           }
         </div>
 
@@ -126,8 +126,8 @@
             </div>
             <div class="text-xs text-brand-slate-text-secondary font-mono mt-0.5">
               {{ item.id }}
-              @if (item.email) { · {{ item.email }} }
-              @if (item.phoneNumber) { · {{ item.phoneNumber }} }
+              @if (toFirstString(item.email); as email) { · {{ email }} }
+              @if (toFirstString(item.phoneNumber); as phone) { · {{ phone }} }
             </div>
           </button>
           }
@@ -138,7 +138,7 @@
       </div>
       }
 
-      <!-- Primary Applicant Form Fields (auto-filled on search select or entered manually) -->
+      <!-- Primary Applicant Form Fields -->
       <div [formGroup]="primaryApplicantGroup()" class="space-y-5">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div class="form-field">
@@ -340,7 +340,7 @@
                 </div>
                 <div class="text-xs text-brand-slate-text-secondary font-mono mt-0.5">
                   {{ coCust.id }}
-                  @if (coCust.email) { · {{ coCust.email }} }
+                  @if (toFirstString(coCust.email); as email) { · {{ email }} }
                 </div>
               </div>
               <button
@@ -391,7 +391,7 @@
                 </div>
                 <div class="text-xs text-brand-slate-text-secondary font-mono mt-0.5">
                   {{ item.id }}
-                  @if (item.email) { · {{ item.email }} }
+                  @if (toFirstString(item.email); as email) { · {{ email }} }
                 </div>
               </button>
               }

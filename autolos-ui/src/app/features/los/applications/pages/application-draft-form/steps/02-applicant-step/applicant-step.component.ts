@@ -109,6 +109,23 @@ export class ApplicantStepComponent implements OnInit {
   }
 
   // ---------------------------------------------------------------------------
+  // Normalization Helper (handles string | string[] | contact object)
+  // ---------------------------------------------------------------------------
+
+  toFirstString(value: unknown): string {
+    if (typeof value === 'string') return value.trim();
+    if (value == null) return '';
+    if (Array.isArray(value)) return this.toFirstString(value[0]);
+    if (typeof value === 'object') {
+      const obj = value as Record<string, unknown>;
+      return String(
+        obj['value'] ?? obj['email'] ?? obj['address'] ?? obj['number'] ?? ''
+      ).trim();
+    }
+    return String(value).trim();
+  }
+
+  // ---------------------------------------------------------------------------
   // Primary Applicant Helpers
   // ---------------------------------------------------------------------------
 
@@ -278,44 +295,46 @@ export class ApplicantStepComponent implements OnInit {
   private patchApplicantGroup(group: FormGroup, customer: Customer): void {
     const c = customer as Record<string, any>;
     group.patchValue({
-      firstName: c['firstName'] ?? '',
-      lastName: c['lastName'] ?? '',
-      dateOfBirth: c['dateOfBirth'] ?? '',
-      taxIdentifier: c['taxIdentifier'] ?? c['taxId'] ?? '',
-      email: c['email'] ?? '',
-      mobileNumber: c['mobileNumber'] ?? c['phoneNumber'] ?? '',
-      monthlyHousingExpense: c['monthlyHousingExpense'] ?? 0,
+      firstName: this.toFirstString(c['firstName']),
+      lastName: this.toFirstString(c['lastName']),
+      dateOfBirth: this.toFirstString(c['dateOfBirth']),
+      taxIdentifier: this.toFirstString(c['taxIdentifier'] ?? c['taxId']),
+      email: this.toFirstString(c['email']),
+      mobileNumber: this.toFirstString(c['mobileNumber'] ?? c['phoneNumber']),
+      monthlyHousingExpense: Number(c['monthlyHousingExpense'] ?? 0),
     });
 
-    const addr = c['currentAddress'] ?? c['address'];
+    const rawAddr = c['currentAddress'] ?? c['address'];
+    const addr = Array.isArray(rawAddr) ? rawAddr[0] : rawAddr;
     if (addr) {
       group.get('currentAddress')?.patchValue({
-        addressLine1: addr.addressLine1 ?? addr.streetAddress ?? '',
-        addressLine2: addr.addressLine2 ?? '',
-        city: addr.city ?? '',
-        state: addr.state ?? '',
-        country: addr.country ?? 'US',
-        postalCode: addr.postalCode ?? '',
+        addressLine1: this.toFirstString(addr.addressLine1 ?? addr.streetAddress),
+        addressLine2: this.toFirstString(addr.addressLine2),
+        city: this.toFirstString(addr.city),
+        state: this.toFirstString(addr.state),
+        country: this.toFirstString(addr.country) || 'US',
+        postalCode: this.toFirstString(addr.postalCode),
       });
     }
 
     const emp = c['employment'];
     if (emp) {
       group.get('employment')?.patchValue({
-        employmentStatus: emp.employmentStatus ?? 'FULL_TIME',
-        employerName: emp.employerName ?? '',
-        employerPhone: emp.employerPhone ?? '',
-        designation: emp.designation ?? '',
-        monthsOnJob: emp.monthsOnJob ?? emp.employmentDurationMonths ?? 0,
-        statedGrossMonthlyIncome:
-          emp.statedGrossMonthlyIncome ?? emp.monthlyGrossIncome ?? 0,
-        otherMonthlyIncome: emp.otherMonthlyIncome ?? 0,
+        employmentStatus: this.toFirstString(emp.employmentStatus) || 'FULL_TIME',
+        employerName: this.toFirstString(emp.employerName),
+        employerPhone: this.toFirstString(emp.employerPhone),
+        designation: this.toFirstString(emp.designation),
+        monthsOnJob: Number(emp.monthsOnJob ?? emp.employmentDurationMonths ?? 0),
+        statedGrossMonthlyIncome: Number(
+          emp.statedGrossMonthlyIncome ?? emp.monthlyGrossIncome ?? 0
+        ),
+        otherMonthlyIncome: Number(emp.otherMonthlyIncome ?? 0),
       });
     } else if (c['employerName'] || c['monthlyGrossIncome'] != null) {
       group.get('employment')?.patchValue({
-        employerName: c['employerName'] ?? '',
-        monthsOnJob: c['employmentDurationMonths'] ?? 0,
-        statedGrossMonthlyIncome: c['monthlyGrossIncome'] ?? 0,
+        employerName: this.toFirstString(c['employerName']),
+        monthsOnJob: Number(c['employmentDurationMonths'] ?? 0),
+        statedGrossMonthlyIncome: Number(c['monthlyGrossIncome'] ?? 0),
       });
     }
   }
