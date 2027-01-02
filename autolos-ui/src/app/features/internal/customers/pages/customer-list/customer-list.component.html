@@ -1,0 +1,308 @@
+<div class="space-y-6">
+  <!-- Header -->
+  <div class="flex flex-wrap items-start justify-between gap-4">
+    <div>
+      <p class="text-xs font-medium text-brand-slate-text-secondary mb-1">
+        Customers / <span class="text-brand-slate-text-primary">Directory</span>
+      </p>
+      <h1 class="text-2xl font-bold text-brand-slate-text-primary">Customer Directory</h1>
+      <p class="text-sm text-brand-slate-text-secondary mt-1">
+        Search customer profiles, inspect exposure and KYC/OFAC status, resolve applicants, or merge duplicates.
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      @if (canMerge()) {
+      <button
+        type="button"
+        (click)="openMergeModal()"
+        class="px-4 py-2 rounded-lg border border-rose-200 bg-rose-50 text-rose-800 text-sm font-medium hover:bg-rose-100 transition-colors cursor-pointer"
+      >
+        Merge Customers
+      </button>
+      }
+      @if (canCreateOrResolve()) {
+      <button
+        type="button"
+        (click)="openResolveModal()"
+        class="px-4 py-2 rounded-lg border border-brand-slate-border bg-white text-brand-slate-text-primary text-sm font-medium hover:bg-slate-50 transition-colors cursor-pointer"
+      >
+        Resolve Applicant
+      </button>
+      <a routerLink="/internal/customers/new" class="btn-primary">
+        + New Customer
+      </a>
+      }
+    </div>
+  </div>
+
+  <!-- Feedback Banners -->
+  @if (errorMessage(); as error) {
+  <div class="p-4 rounded-card bg-rose-50 border border-rose-200 text-rose-800 text-sm">
+    {{ error }}
+  </div>
+  }
+  @if (successMessage(); as msg) {
+  <div class="p-4 rounded-card bg-brand-emerald-light border border-emerald-200 text-brand-emerald-text text-sm flex items-center justify-between">
+    <span>{{ msg }}</span>
+    <button type="button" (click)="successMessage.set(null)" class="text-xs underline cursor-pointer">
+      Dismiss
+    </button>
+  </div>
+  }
+
+  <!-- Search Bar -->
+  <app-section-card title="Search">
+    <form (ngSubmit)="loadCustomers()" class="flex flex-wrap items-center gap-3">
+      <input
+        type="text"
+        [formControl]="searchControl"
+        placeholder="Search by name, email, phone, tax ID, or customer ID..."
+        class="flex-1 min-w-[240px]"
+      />
+      <button type="submit" [disabled]="loading()" class="btn-primary">
+        {{ loading() ? 'Searching...' : 'Search' }}
+      </button>
+      @if (searchControl.value) {
+      <button
+        type="button"
+        (click)="clearSearch()"
+        class="px-3 py-2 rounded-lg border border-brand-slate-border text-sm text-brand-slate-text-secondary hover:bg-slate-50 cursor-pointer"
+      >
+        Clear
+      </button>
+      }
+    </form>
+  </app-section-card>
+
+  <!-- Customers Table -->
+  <app-section-card title="Customers ({{ customers().length }})">
+    @if (loading()) {
+    <p class="text-sm text-brand-slate-text-secondary py-8 text-center">
+      Loading customers...
+    </p>
+    } @else if (customers().length === 0) {
+    <p class="text-sm text-brand-slate-text-secondary py-8 text-center">
+      No customers found matching your search.
+    </p>
+    } @else {
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse text-sm">
+        <thead>
+        <tr class="border-b border-brand-slate-border text-xs uppercase tracking-wider text-brand-slate-text-secondary">
+          <th class="py-3 pr-4 font-semibold">Customer</th>
+          <th class="py-3 px-4 font-semibold">Contact</th>
+          <th class="py-3 px-4 font-semibold">Status</th>
+          <th class="py-3 px-4 font-semibold">KYC</th>
+          <th class="py-3 px-4 font-semibold">OFAC</th>
+          <th class="py-3 px-4 font-semibold text-right">Active Exposure</th>
+          <th class="py-3 pl-4 font-semibold text-right">Actions</th>
+        </tr>
+        </thead>
+        <tbody class="divide-y divide-brand-slate-border">
+        @for (c of customers(); track c.id) {
+        <tr class="hover:bg-slate-50/70 transition-colors">
+          <td class="py-3 pr-4">
+            <a
+              [routerLink]="['/internal/customers', c.id]"
+              class="font-semibold text-brand-indigo hover:underline"
+            >
+              {{ c.firstName }} {{ c.lastName }}
+            </a>
+            <div class="text-xs font-mono text-brand-slate-text-secondary mt-0.5">
+              {{ c.id }}
+              @if (c.taxIdentifier) {
+              · Tax: {{ c.taxIdentifier }}
+              }
+            </div>
+          </td>
+          <td class="py-3 px-4 text-xs text-brand-slate-text-secondary">
+            <div>{{ c.email?.[0] || '—' }}</div>
+            <div class="mt-0.5">{{ c.phoneNumber?.[0] || '—' }}</div>
+          </td>
+          <td class="py-3 px-4">
+            <app-status-badge [label]="c.status" [variant]="statusVariant(c.status)" />
+          </td>
+          <td class="py-3 px-4">
+            <app-status-badge
+              [label]="c.identityVerificationStatus || 'PENDING'"
+              [variant]="verificationVariant(c.identityVerificationStatus)"
+            />
+          </td>
+          <td class="py-3 px-4">
+            <app-status-badge
+              [label]="c.ofacSanctionsStatus || 'PENDING'"
+              [variant]="verificationVariant(c.ofacSanctionsStatus)"
+            />
+          </td>
+          <td class="py-3 px-4 text-right font-mono tabular-nums text-brand-slate-text-primary">
+            {{ c.totalActiveExposure || 0 | currency }}
+          </td>
+          <td class="py-3 pl-4 text-right">
+            <a
+              [routerLink]="['/internal/customers', c.id]"
+              class="text-xs font-medium text-brand-indigo hover:underline"
+            >
+              View Profile →
+            </a>
+          </td>
+        </tr>
+        }
+        </tbody>
+      </table>
+    </div>
+    }
+  </app-section-card>
+</div>
+
+<!-- Resolve Applicant Modal -->
+@if (showResolveModal()) {
+<div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+  <div class="bg-white rounded-card border border-brand-slate-border shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 space-y-5">
+    <div class="flex items-start justify-between">
+      <div>
+        <h2 class="text-lg font-bold text-brand-slate-text-primary">Resolve Applicant</h2>
+        <p class="text-xs text-brand-slate-text-secondary mt-0.5">
+          Find an existing matching customer record or create a new one via <code>POST /resolve</code>.
+        </p>
+      </div>
+      <button
+        type="button"
+        (click)="showResolveModal.set(false)"
+        class="text-slate-400 hover:text-slate-600 text-lg leading-none cursor-pointer"
+      >
+        ×
+      </button>
+    </div>
+
+    @if (modalError(); as err) {
+    <div class="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs">
+      {{ err }}
+    </div>
+    }
+
+    <form [formGroup]="resolveForm" (ngSubmit)="submitResolve()" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div>
+        <label for="r-firstName">First Name *</label>
+        <input id="r-firstName" type="text" formControlName="firstName" />
+      </div>
+      <div>
+        <label for="r-lastName">Last Name *</label>
+        <input id="r-lastName" type="text" formControlName="lastName" />
+      </div>
+      <div>
+        <label for="r-dob">Date of Birth *</label>
+        <input id="r-dob" type="date" formControlName="dateOfBirth" />
+      </div>
+      <div>
+        <label for="r-taxId">Tax ID / SSN / PAN *</label>
+        <input id="r-taxId" type="text" formControlName="taxId" class="font-mono" />
+      </div>
+      <div>
+        <label for="r-email">Email *</label>
+        <input id="r-email" type="email" formControlName="email" />
+      </div>
+      <div>
+        <label for="r-phone">Phone Number *</label>
+        <input id="r-phone" type="text" formControlName="phoneNumber" />
+      </div>
+      <div>
+        <label for="r-income">Monthly Gross Income ($) *</label>
+        <input id="r-income" type="number" formControlName="monthlyGrossIncome" />
+      </div>
+      <div>
+        <label for="r-housing">Monthly Housing Expense ($) *</label>
+        <input id="r-housing" type="number" formControlName="monthlyHousingExpense" />
+      </div>
+      <div>
+        <label for="r-employer">Employer Name</label>
+        <input id="r-employer" type="text" formControlName="employerName" />
+      </div>
+      <div>
+        <label for="r-appId">Application ID (optional)</label>
+        <input id="r-appId" type="text" formControlName="applicationId" class="font-mono" />
+      </div>
+
+      <div class="md:col-span-2 flex justify-end gap-2 pt-2 border-t border-brand-slate-border">
+        <button
+          type="button"
+          (click)="showResolveModal.set(false)"
+          class="px-4 py-2 rounded-lg border border-brand-slate-border text-sm cursor-pointer hover:bg-slate-50"
+        >
+          Cancel
+        </button>
+        <button type="submit" [disabled]="modalSubmitting()" class="btn-primary">
+          {{ modalSubmitting() ? 'Resolving...' : 'Resolve Applicant' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+}
+
+<!-- Merge Customers Modal -->
+@if (showMergeModal()) {
+<div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+  <div class="bg-white rounded-card border border-brand-slate-border shadow-xl w-full max-w-lg p-6 space-y-5">
+    <div class="flex items-start justify-between">
+      <div>
+        <h2 class="text-lg font-bold text-rose-900">Merge Duplicate Customers</h2>
+        <p class="text-xs text-brand-slate-text-secondary mt-0.5">
+          Consolidates the duplicate record into the surviving customer. This action is irreversible.
+        </p>
+      </div>
+      <button
+        type="button"
+        (click)="showMergeModal.set(false)"
+        class="text-slate-400 hover:text-slate-600 text-lg leading-none cursor-pointer"
+      >
+        ×
+      </button>
+    </div>
+
+    @if (modalError(); as err) {
+    <div class="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs">
+      {{ err }}
+    </div>
+    }
+
+    <form [formGroup]="mergeForm" (ngSubmit)="submitMerge()" class="space-y-4">
+      <div>
+        <label for="m-surviving">Surviving Customer ID *</label>
+        <input id="m-surviving" type="text" formControlName="survivingCustomerId" class="font-mono" />
+      </div>
+      <div>
+        <label for="m-duplicate">Duplicate Customer ID *</label>
+        <input id="m-duplicate" type="text" formControlName="duplicateCustomerId" class="font-mono" />
+      </div>
+      <div>
+        <label for="m-reason">Audit Reason *</label>
+        <textarea
+          id="m-reason"
+          rows="3"
+          formControlName="auditReason"
+          placeholder="Reason for consolidating these customer records..."
+          class="w-full rounded-lg border border-brand-slate-border px-3 py-2 text-sm"
+        ></textarea>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2 border-t border-brand-slate-border">
+        <button
+          type="button"
+          (click)="showMergeModal.set(false)"
+          class="px-4 py-2 rounded-lg border border-brand-slate-border text-sm cursor-pointer hover:bg-slate-50"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          [disabled]="modalSubmitting()"
+          class="px-4 py-2 rounded-lg bg-rose-600 text-white text-sm font-medium hover:bg-rose-700 disabled:opacity-60 cursor-pointer"
+        >
+          {{ modalSubmitting() ? 'Merging...' : 'Confirm Merge' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+}

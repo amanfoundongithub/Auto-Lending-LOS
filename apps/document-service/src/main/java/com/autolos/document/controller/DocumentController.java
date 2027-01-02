@@ -45,7 +45,7 @@ public class DocumentController {
 
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<UploadDocumentResponse> uploadDocument(
-        @RequestParam("file") MultipartFile file,
+        @RequestPart("file") MultipartFile file,
         @RequestBody UploadDocumentRequest request
     ) {
 

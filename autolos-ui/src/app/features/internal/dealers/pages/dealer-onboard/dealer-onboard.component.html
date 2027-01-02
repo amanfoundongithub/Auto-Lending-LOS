@@ -1,0 +1,354 @@
+<div class="max-w-4xl mx-auto space-y-6">
+  <!-- Header -->
+  <div>
+    <p class="text-xs font-medium text-brand-slate-text-secondary mb-1">
+      Dealers / <span class="text-brand-slate-text-primary">Onboard New Dealer</span>
+    </p>
+    <h1 class="text-2xl font-bold text-brand-slate-text-primary">Onboard New Dealer</h1>
+    <p class="text-sm text-brand-slate-text-secondary mt-1">
+      Complete the 3 steps below to register a dealer entity, its rooftop branches, and settlement account.
+    </p>
+  </div>
+
+  <!-- Interactive Stepper -->
+  <div class="bg-white border border-brand-slate-border rounded-card px-6 py-4 shadow-card">
+    <ol class="flex items-center justify-between gap-2">
+      <!-- Step 1 -->
+      <li class="flex items-center gap-3 cursor-pointer" (click)="goToStep(1)">
+        <span
+          class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-colors"
+          [class]="currentStep() === 1
+            ? 'bg-brand-indigo text-white'
+            : currentStep() > 1
+              ? 'bg-brand-emerald text-white'
+              : 'bg-slate-100 text-slate-500'"
+        >
+          @if (currentStep() > 1) { ✓ } @else { 1 }
+        </span>
+        <div class="hidden sm:block">
+          <div class="text-xs font-bold text-brand-slate-text-primary">Dealer Details</div>
+          <div class="text-[11px] text-brand-slate-text-secondary">Legal & license info</div>
+        </div>
+      </li>
+
+      <div class="flex-1 h-0.5 mx-2" [class]="currentStep() > 1 ? 'bg-brand-emerald' : 'bg-brand-slate-border'"></div>
+
+      <!-- Step 2 -->
+      <li class="flex items-center gap-3 cursor-pointer" (click)="goToStep(2)">
+        <span
+          class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-colors"
+          [class]="currentStep() === 2
+            ? 'bg-brand-indigo text-white'
+            : currentStep() > 2
+              ? 'bg-brand-emerald text-white'
+              : 'bg-slate-100 text-slate-500'"
+        >
+          @if (currentStep() > 2) { ✓ } @else { 2 }
+        </span>
+        <div class="hidden sm:block">
+          <div class="text-xs font-bold text-brand-slate-text-primary">Rooftops ({{ rooftopsList().length }})</div>
+          <div class="text-[11px] text-brand-slate-text-secondary">Add showroom branches</div>
+        </div>
+      </li>
+
+      <div class="flex-1 h-0.5 mx-2" [class]="currentStep() > 2 ? 'bg-brand-emerald' : 'bg-brand-slate-border'"></div>
+
+      <!-- Step 3 -->
+      <li class="flex items-center gap-3 cursor-pointer" (click)="goToStep(3)">
+        <span
+          class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-colors"
+          [class]="currentStep() === 3 ? 'bg-brand-indigo text-white' : 'bg-slate-100 text-slate-500'"
+        >
+          3
+        </span>
+        <div class="hidden sm:block">
+          <div class="text-xs font-bold text-brand-slate-text-primary">Settlement Bank</div>
+          <div class="text-[11px] text-brand-slate-text-secondary">Payout account & submit</div>
+        </div>
+      </li>
+    </ol>
+  </div>
+
+  <!-- STEP 1: Dealer Business Details -->
+  @if (currentStep() === 1) {
+  <form [formGroup]="businessForm" (ngSubmit)="nextFromBusiness()" class="space-y-6">
+    <app-section-card [step]="1" title="Business Information">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-4">
+        <div>
+          <label for="legalBusinessName">Legal Business Name *</label>
+          <input id="legalBusinessName" type="text" formControlName="legalBusinessName" placeholder="Apex Motors Private Limited" />
+          @if (businessForm.controls.legalBusinessName.invalid && businessForm.controls.legalBusinessName.touched) {
+          <p class="field-error">Required (max 150 chars).</p>
+          }
+        </div>
+
+        <div>
+          <label for="dbaName">DBA Name *</label>
+          <input id="dbaName" type="text" formControlName="dbaName" placeholder="Apex Motors" />
+          @if (businessForm.controls.dbaName.invalid && businessForm.controls.dbaName.touched) {
+          <p class="field-error">Required (max 150 chars).</p>
+          }
+        </div>
+
+        <div>
+          <label for="taxId">Tax ID / GSTIN / EIN *</label>
+          <input id="taxId" type="text" formControlName="taxId" placeholder="36ABCDE1234F1Z5" class="uppercase" />
+          @if (businessForm.controls.taxId.invalid && businessForm.controls.taxId.touched) {
+          <p class="field-error">8–20 uppercase alphanumeric or hyphen.</p>
+          }
+        </div>
+
+        <div>
+          <label for="dealerLicenseNumber">Dealer License Number *</label>
+          <input id="dealerLicenseNumber" type="text" formControlName="dealerLicenseNumber" placeholder="DL-48291-A" />
+          @if (businessForm.controls.dealerLicenseNumber.invalid && businessForm.controls.dealerLicenseNumber.touched) {
+          <p class="field-error">Required (max 40 chars).</p>
+          }
+        </div>
+
+        <div>
+          <label for="licenseExpiryDate">License Expiry Date *</label>
+          <input id="licenseExpiryDate" type="date" formControlName="licenseExpiryDate" />
+          @if (businessForm.controls.licenseExpiryDate.invalid && businessForm.controls.licenseExpiryDate.touched) {
+          <p class="field-error">Required.</p>
+          }
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="stateCode">State Code *</label>
+            <input id="stateCode" type="text" maxlength="2" formControlName="stateCode" placeholder="TS" class="uppercase" />
+          </div>
+          <div>
+            <label for="dealerTier">Dealer Tier</label>
+            <select id="dealerTier" formControlName="dealerTier">
+              @for (tier of tiers; track tier) {
+              <option [value]="tier">{{ tier }}</option>
+              }
+            </select>
+          </div>
+        </div>
+      </div>
+    </app-section-card>
+
+    <div class="flex items-center justify-end gap-3">
+      <button type="button" (click)="resetAll()" class="btn-secondary">Reset</button>
+      <button type="submit" class="btn-primary">Next: Add Rooftops →</button>
+    </div>
+  </form>
+  }
+
+  <!-- STEP 2: Rooftops List Builder -->
+  @if (currentStep() === 2) {
+  <div class="space-y-6">
+    <app-section-card [step]="2" title="Add Rooftop Branch">
+      <form [formGroup]="rooftopForm" (ngSubmit)="addRooftopToList()" class="space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-4">
+          <div>
+            <label for="rooftopId">Rooftop ID *</label>
+            <input id="rooftopId" type="text" formControlName="rooftopId" placeholder="RT-01" class="uppercase" />
+            @if (rooftopForm.controls.rooftopId.hasError('duplicate')) {
+            <p class="field-error">This Rooftop ID is already in the list.</p>
+            } @else if (rooftopForm.controls.rooftopId.invalid && rooftopForm.controls.rooftopId.touched) {
+            <p class="field-error">Format: RT-XX (2–8 chars).</p>
+            }
+          </div>
+
+          <div>
+            <label for="branchName">Branch Name *</label>
+            <input id="branchName" type="text" formControlName="name" placeholder="Madhapur Flagship Showroom" />
+          </div>
+
+          <div>
+            <label for="streetAddress">Street Address *</label>
+            <input id="streetAddress" type="text" formControlName="streetAddress" placeholder="Plot 42, Hitech City Main Road" />
+          </div>
+
+          <div>
+            <label for="city">City *</label>
+            <input id="city" type="text" formControlName="city" placeholder="Hyderabad" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="rooftopState">State *</label>
+              <input id="rooftopState" type="text" maxlength="2" formControlName="state" placeholder="TS" class="uppercase" />
+            </div>
+            <div>
+              <label for="postalCode">Postal Code *</label>
+              <input id="postalCode" type="text" formControlName="postalCode" placeholder="500081" />
+            </div>
+          </div>
+
+          <div>
+            <label for="phone">Phone *</label>
+            <input id="phone" type="tel" formControlName="phone" placeholder="+919876543210" />
+          </div>
+
+          <div>
+            <label for="gmName">General Manager Name *</label>
+            <input id="gmName" type="text" formControlName="generalManagerName" placeholder="Rajesh Kumar" />
+          </div>
+        </div>
+
+        <div class="flex justify-end pt-2">
+          <button type="submit" class="btn-secondary">+ Add Rooftop to List</button>
+        </div>
+      </form>
+    </app-section-card>
+
+    <!-- Added Rooftops List -->
+    <app-section-card title="Added Rooftops ({{ rooftopsList().length }})">
+      @if (rooftopsList().length === 0) {
+      <p class="text-sm text-brand-slate-text-secondary py-4 text-center">
+        No rooftops added yet. Add at least <strong>1 rooftop</strong> above to continue.
+      </p>
+      } @else {
+      <div class="space-y-3">
+        @for (rt of rooftopsList(); track rt.rooftopId; let i = $index) {
+        <div class="flex flex-wrap items-center justify-between gap-3 p-4 rounded-input border border-brand-slate-border bg-slate-50">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-mono text-xs font-bold text-brand-indigo">{{ rt.rooftopId }}</span>
+              <span class="text-sm font-semibold text-brand-slate-text-primary">{{ rt.name }}</span>
+              @if (i === 0) {
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-brand-indigo-light text-brand-indigo-dark">PRIMARY</span>
+              }
+            </div>
+            <p class="text-xs text-brand-slate-text-secondary mt-0.5">
+              {{ rt.streetAddress }}, {{ rt.city }}, {{ rt.state }} {{ rt.postalCode }} · GM: {{ rt.generalManagerName }} · {{ rt.phone }}
+            </p>
+          </div>
+          <button
+            type="button"
+            (click)="removeRooftop(rt.rooftopId)"
+            class="text-xs font-semibold text-rose-600 hover:text-rose-800 cursor-pointer"
+          >
+            Remove
+          </button>
+        </div>
+        }
+      </div>
+      }
+    </app-section-card>
+
+    <div class="flex items-center justify-between">
+      <button type="button" (click)="currentStep.set(1)" class="btn-secondary">← Back</button>
+      <button
+        type="button"
+        (click)="nextFromRooftops()"
+        [disabled]="rooftopsList().length === 0"
+        class="btn-primary"
+      >
+        Next: Settlement Bank →
+      </button>
+    </div>
+  </div>
+  }
+
+  <!-- STEP 3: Settlement Bank Account -->
+  @if (currentStep() === 3) {
+  <form [formGroup]="settlementForm" (ngSubmit)="onSubmit()" class="space-y-6">
+    <app-section-card [step]="3" title="Settlement Bank Account">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-4">
+        <div>
+          <label for="beneficiaryLegalName">Beneficiary Legal Name *</label>
+          <input id="beneficiaryLegalName" type="text" formControlName="beneficiaryLegalName" placeholder="Apex Motors Private Limited" />
+        </div>
+
+        <div>
+          <label for="bankName">Bank Name *</label>
+          <input id="bankName" type="text" formControlName="bankName" placeholder="ICICI Bank" />
+        </div>
+
+        <div>
+          <label for="accountType">Account Type *</label>
+          <select id="accountType" formControlName="accountType">
+            @for (type of accountTypes; track type) {
+            <option [value]="type">{{ type }}</option>
+            }
+          </select>
+        </div>
+
+        <div>
+          <label for="rawAccountNumber">Account Number *</label>
+          <input id="rawAccountNumber" type="text" formControlName="rawAccountNumber" placeholder="8–20 digits" />
+          @if (settlementForm.controls.rawAccountNumber.invalid && settlementForm.controls.rawAccountNumber.touched) {
+          <p class="field-error">Must be 8–20 digits.</p>
+          }
+        </div>
+
+        <div>
+          <label for="routingOrIfscCode">Routing / IFSC Code *</label>
+          <input id="routingOrIfscCode" type="text" formControlName="routingOrIfscCode" placeholder="ICIC0001234" class="uppercase" />
+          @if (settlementForm.controls.routingOrIfscCode.invalid && settlementForm.controls.routingOrIfscCode.touched) {
+          <p class="field-error">11-char IFSC or 9-digit ABA routing.</p>
+          }
+        </div>
+      </div>
+    </app-section-card>
+
+    <div class="flex items-center justify-between">
+      <button type="button" (click)="currentStep.set(2)" class="btn-secondary">← Back</button>
+      <button type="submit" [disabled]="submitting()" class="btn-primary">
+        {{ submitting() ? 'Onboarding...' : 'Onboard Dealer' }}
+      </button>
+    </div>
+  </form>
+  }
+</div>
+
+<!-- Result Popup Modal (Big Green Tick / Big Red X) -->
+@if (resultModal(); as modal) {
+<div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+  <div class="bg-white rounded-card shadow-xl max-w-md w-full p-8 text-center space-y-4">
+    @if (modal.type === 'success') {
+    <div class="mx-auto w-20 h-20 rounded-full bg-brand-emerald-light flex items-center justify-center modal-pop">
+      <svg class="w-11 h-11 text-brand-emerald" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+      </svg>
+    </div>
+    } @else {
+    <div class="mx-auto w-20 h-20 rounded-full bg-rose-100 flex items-center justify-center modal-pop">
+      <svg class="w-11 h-11 text-rose-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+      </svg>
+    </div>
+    }
+
+    <h2 class="text-xl font-bold text-brand-slate-text-primary">{{ modal.title }}</h2>
+    <p class="text-sm text-brand-slate-text-secondary">{{ modal.message }}</p>
+
+    @if (modal.dealerId) {
+    <div class="inline-block px-3 py-1 rounded-full bg-slate-100 text-xs font-mono font-semibold text-brand-slate-text-primary">
+      ID: {{ modal.dealerId }}
+    </div>
+    }
+
+    <div class="pt-3">
+      <button
+        type="button"
+        (click)="closeResultModal()"
+        class="btn-primary w-full"
+      >
+        {{ modal.type === 'success' ? 'Done & Start New' : 'Close & Fix' }}
+      </button>
+    </div>
+  </div>
+</div>
+}
+
+<!-- Bottom-Right Snackbar Toast -->
+@if (snackbarMessage(); as msg) {
+<div class="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-input bg-brand-navy text-white text-sm shadow-lg snackbar-in">
+  <span class="w-2 h-2 rounded-full bg-brand-emerald"></span>
+  <span>{{ msg }}</span>
+  <button
+    type="button"
+    (click)="dismissSnackbar()"
+    class="ml-2 text-slate-400 hover:text-white text-xs font-semibold cursor-pointer"
+  >
+    ✕
+  </button>
+</div>
+}

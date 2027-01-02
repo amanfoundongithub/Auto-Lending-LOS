@@ -11,6 +11,7 @@ spring:
     name: api-gateway
   servlet:
     multipart:
+      enabled: false
       max-request-size: 10MB
       max-file-size: 10MB
 
@@ -26,6 +27,12 @@ gateway:
       target-uri: "http://localhost:18199"
     - path-prefix: "/api/v1/customers"
       target-uri: "http://localhost:18132"
+    - path-prefix: "/api/v1/iam"
+      target-uri: "http://localhost:8090"
+    - path-prefix: "/api/v1/credit"
+      target-uri: "http://localhost:18086"
+    - path-prefix: "/api/v1/collateral"
+      target-uri: "http://localhost:18085"
 
 management:
   endpoints:
@@ -61,6 +68,7 @@ http-client:
     permitted-number-of-calls-in-half-open-state: 3
 
 jwt:
+  enabled: false
   public-paths:
-    - "/api/v1/auth/"
+    - "/api/v1/iam/login"
     - "/actuator/health"

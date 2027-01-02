@@ -1,0 +1,93 @@
+<div class="space-y-6">
+  <div>
+    <p class="text-xs font-medium text-brand-slate-text-secondary mb-1">
+      Dealers / <span class="text-brand-slate-text-primary">Settlement Instructions</span>
+    </p>
+    <h1 class="text-2xl font-bold text-brand-slate-text-primary">Settlement Instructions</h1>
+    <p class="text-sm text-brand-slate-text-secondary mt-1">
+      Inspect payout routing, vault token, holdback reserve escrow, and EPO clawback balance.
+    </p>
+  </div>
+
+  <!-- Lookup Bar -->
+  <section class="bg-white border border-brand-slate-border rounded-card p-4 shadow-card">
+    <form [formGroup]="lookupForm" (ngSubmit)="onLoadInstructions()" class="flex flex-wrap items-end gap-4">
+      <div class="flex-1 min-w-[220px]">
+        <label for="settlementDealerId">Dealer ID *</label>
+        <input id="settlementDealerId" type="text" formControlName="dealerId" placeholder="e.g. DLR-1001" />
+      </div>
+      <button type="submit" [disabled]="loading()" class="btn-primary">
+        {{ loading() ? 'Loading...' : 'Load Instructions' }}
+      </button>
+    </form>
+  </section>
+
+  @if (errorMessage(); as error) {
+  <div class="p-4 rounded-card bg-rose-50 border border-rose-200 text-rose-800 text-sm">
+    {{ error }}
+  </div>
+  }
+
+  @if (instructions(); as s) {
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <!-- Bank Account Details -->
+    <app-section-card title="Bank Account Details">
+      <dl class="grid grid-cols-1 sm:grid-cols-2 gap-y-4 gap-x-4 text-sm">
+        <div class="sm:col-span-2">
+          <dt class="text-xs text-brand-slate-text-secondary">Beneficiary Legal Name</dt>
+          <dd class="font-bold text-brand-slate-text-primary mt-0.5">{{ s.beneficiaryLegalName }}</dd>
+        </div>
+        <div>
+          <dt class="text-xs text-brand-slate-text-secondary">Bank Name</dt>
+          <dd class="font-semibold text-brand-slate-text-primary mt-0.5">{{ s.bankName }}</dd>
+        </div>
+        <div>
+          <dt class="text-xs text-brand-slate-text-secondary">Routing / IFSC Code</dt>
+          <dd class="font-mono font-semibold text-brand-slate-text-primary mt-0.5">{{ s.routingOrIfscCode }}</dd>
+        </div>
+        <div class="sm:col-span-2">
+          <dt class="text-xs text-brand-slate-text-secondary">Account Vault Token</dt>
+          <dd class="font-mono text-xs bg-slate-50 border border-brand-slate-border rounded-input px-3 py-2 mt-1 text-brand-slate-text-primary">
+            {{ s.accountVaultToken }}
+          </dd>
+        </div>
+      </dl>
+    </app-section-card>
+
+    <!-- Escrow & Clawback Summary -->
+    <app-section-card title="Escrow & Clawback Summary">
+      <div class="space-y-4">
+        <div class="p-4 rounded-card bg-slate-50 border border-brand-slate-border flex items-center justify-between">
+          <div>
+            <p class="text-xs font-semibold text-brand-slate-text-secondary uppercase tracking-wider">
+              Holdback Reserve
+            </p>
+            <p class="text-2xl font-bold text-brand-slate-text-primary mt-1">
+              {{ s.holdbackReservePercent }}%
+            </p>
+          </div>
+          <app-status-badge label="Escrow" variant="info" />
+        </div>
+
+        <div class="p-4 rounded-card border flex items-center justify-between"
+             [class]="s.epoClawbackBalance > 0 ? 'bg-brand-amber-light border-amber-200' : 'bg-brand-emerald-light border-emerald-200'">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider"
+               [class]="s.epoClawbackBalance > 0 ? 'text-brand-amber-text' : 'text-brand-emerald-text'">
+              EPO Clawback Balance
+            </p>
+            <p class="text-2xl font-bold mt-1"
+               [class]="s.epoClawbackBalance > 0 ? 'text-brand-amber-text' : 'text-brand-emerald-text'">
+              {{ s.epoClawbackBalance | currency }}
+            </p>
+          </div>
+          <app-status-badge
+            [label]="s.epoClawbackBalance > 0 ? 'Action Needed' : 'Healthy'"
+            [variant]="s.epoClawbackBalance > 0 ? 'warning' : 'success'"
+          />
+        </div>
+      </div>
+    </app-section-card>
+  </div>
+  }
+</div>

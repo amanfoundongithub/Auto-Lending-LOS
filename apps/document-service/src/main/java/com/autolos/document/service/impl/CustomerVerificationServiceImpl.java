@@ -36,7 +36,7 @@ public class CustomerVerificationServiceImpl implements CustomerVerificationServ
             request.verifyCustomerId(),
             request.verifiedBy(),
             request.verificationType(),
-            false,
+            true,
             storageKey
         );
         DomainEvent<CustomerVerificationCompletedPayload> event = DomainEvent.of(

@@ -1,0 +1,118 @@
+<div class="min-h-screen flex bg-brand-slate-bg">
+  <!-- Sidebar -->
+  <aside class="w-60 bg-brand-navy text-slate-100 flex flex-col p-4 shrink-0 border-r border-brand-navy-light">
+    <div class="flex items-center gap-2.5 px-2 mb-6">
+      <div class="w-8 h-8 rounded-lg bg-brand-indigo flex items-center justify-center font-bold text-sm">
+        A
+      </div>
+      <div class="leading-tight">
+        <div class="text-sm font-semibold">AutoLOS</div>
+        <div class="text-[10px] text-indigo-300 tracking-wider uppercase">Internal</div>
+      </div>
+    </div>
+
+    <!-- Navigation Container -->
+    <div class="flex-1 overflow-y-auto">
+      <div class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider px-2 mb-2">
+        Dealers
+      </div>
+      <nav class="space-y-1 text-sm">
+        @for (link of visibleDealerLinks(); track link.path) {
+        <a
+          [routerLink]="link.path"
+          routerLinkActive="bg-brand-navy-light text-white font-medium"
+          class="block px-3 py-2 rounded-lg text-slate-300 hover:bg-brand-navy-light/60 hover:text-white transition-colors"
+        >
+          {{ link.label }}
+        </a>
+        }
+      </nav>
+
+      @if (canViewCredit()) {
+      <div class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider px-2 mt-6 mb-2">
+        Credit
+      </div>
+      <nav class="space-y-1 text-sm">
+        <a
+          routerLink="/internal/credit/bureau-pull"
+          routerLinkActive="bg-brand-navy-light text-white font-medium"
+          class="block px-3 py-2 rounded-lg text-slate-300 hover:bg-brand-navy-light/60 hover:text-white transition-colors"
+        >
+          Bureau Pull
+        </a>
+      </nav>
+      }
+
+      @if (canViewCollateral()) {
+      <div class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider px-2 mt-6 mb-2">
+        Collateral
+      </div>
+      <nav class="space-y-1 text-sm">
+        <a
+          routerLink="/internal/collateral/valuation"
+          routerLinkActive="bg-brand-navy-light text-white font-medium"
+          class="block px-3 py-2 rounded-lg text-slate-300 hover:bg-brand-navy-light/60 hover:text-white transition-colors"
+        >
+          Vehicle Valuation
+        </a>
+      </nav>
+      }
+
+      @if (canViewCustomers()) {
+      <div class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider px-2 mt-6 mb-2">
+        Customers
+      </div>
+      <nav class="space-y-1 text-sm">
+        <a
+          routerLink="/internal/customers"
+          routerLinkActive="bg-brand-navy-light text-white font-medium"
+          class="block px-3 py-2 rounded-lg text-slate-300 hover:bg-brand-navy-light/60 hover:text-white transition-colors"
+        >
+          Customer Directory
+        </a>
+      </nav>
+      }
+
+      @if (canManageIam()) {
+      <div class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider px-2 mt-6 mb-2">
+        IAM
+      </div>
+      <nav class="space-y-1 text-sm">
+        <a
+          routerLink="/internal/iam/users"
+          routerLinkActive="bg-brand-navy-light text-white font-medium"
+          class="block px-3 py-2 rounded-lg text-slate-300 hover:bg-brand-navy-light/60 hover:text-white transition-colors"
+        >
+          User Management
+        </a>
+      </nav>
+      }
+    </div>
+
+    <!-- User Footer -->
+    @if (auth.currentUser(); as user) {
+    <div class="pt-4 mt-4 border-t border-brand-navy-light px-2 space-y-2">
+      <div class="text-xs font-semibold text-white truncate">{{ user.fullName }}</div>
+      <div class="text-[10px] text-slate-400 truncate">{{ user.roles.join(', ') }}</div>
+      <a
+        routerLink="/internal/iam/security/password"
+        class="block text-xs text-slate-300 hover:text-white pt-1"
+      >
+        Change password
+      </a>
+      <button
+        type="button"
+        (click)="onLogout()"
+        class="w-full text-left text-xs text-rose-300 hover:text-rose-200 cursor-pointer pt-1"
+      >
+        Sign out
+      </button>
+    </div>
+    }
+  </aside>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 min-w-0 p-6 max-w-6xl mx-auto w-full">
+    <router-outlet />
+  </main>
+</div>

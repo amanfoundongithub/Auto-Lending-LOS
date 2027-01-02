@@ -1,0 +1,139 @@
+<div class="max-w-3xl mx-auto space-y-6">
+  <!-- Header -->
+  <div>
+    <p class="text-xs font-medium text-brand-slate-text-secondary mb-1">
+      Customers /
+      <a routerLink="/internal/customers" class="hover:underline">Directory</a> /
+      <span class="text-brand-slate-text-primary">
+        {{ isEditMode() ? 'Edit Customer' : 'New Customer' }}
+      </span>
+    </p>
+    <h1 class="text-2xl font-bold text-brand-slate-text-primary">
+      {{ isEditMode() ? 'Edit Customer' : 'Create Customer' }}
+    </h1>
+    <p class="text-sm text-brand-slate-text-secondary mt-1">
+      {{
+      isEditMode()
+      ? 'Update customer contact details, tax identifier, or append a new address.'
+      : 'Register a new customer record in the AutoLOS directory.'
+      }}
+    </p>
+  </div>
+
+  <!-- Error Banner -->
+  @if (errorMessage(); as error) {
+  <div class="p-4 rounded-card bg-rose-50 border border-rose-200 text-rose-800 text-sm">
+    {{ error }}
+  </div>
+  }
+
+  @if (loading()) {
+  <app-section-card title="Loading">
+    <p class="text-sm text-brand-slate-text-secondary py-6 text-center">
+      Loading customer profile...
+    </p>
+  </app-section-card>
+  } @else {
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" class="space-y-6">
+    <app-section-card title="Identity & Contact">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label for="firstName">First Name *</label>
+          <input id="firstName" type="text" formControlName="firstName" placeholder="Jane" />
+          @if (form.controls.firstName.invalid && form.controls.firstName.touched) {
+          <p class="field-error">First name is required.</p>
+          }
+        </div>
+
+        <div>
+          <label for="lastName">Last Name *</label>
+          <input id="lastName" type="text" formControlName="lastName" placeholder="Doe" />
+          @if (form.controls.lastName.invalid && form.controls.lastName.touched) {
+          <p class="field-error">Last name is required.</p>
+          }
+        </div>
+
+        <div>
+          <label for="email">Email *</label>
+          <input id="email" type="email" formControlName="email" placeholder="jane.doe@example.com" />
+          @if (form.controls.email.invalid && form.controls.email.touched) {
+          <p class="field-error">Valid email address is required.</p>
+          }
+        </div>
+
+        <div>
+          <label for="phoneNumber">Phone Number *</label>
+          <input id="phoneNumber" type="text" formControlName="phoneNumber" placeholder="+1 555 010 9988" />
+          @if (form.controls.phoneNumber.invalid && form.controls.phoneNumber.touched) {
+          <p class="field-error">Phone number is required.</p>
+          }
+        </div>
+
+        <div>
+          <label for="dateOfBirth">Date of Birth</label>
+          <input id="dateOfBirth" type="date" formControlName="dateOfBirth" />
+        </div>
+
+        <div>
+          <label for="taxIdentifier">Tax Identifier (SSN / PAN)</label>
+          <input id="taxIdentifier" type="text" formControlName="taxIdentifier" class="font-mono" />
+        </div>
+      </div>
+    </app-section-card>
+
+    <app-section-card title="Address (Optional)">
+      <div formGroupName="address" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="md:col-span-2">
+          <label for="addressLine1">Address Line 1</label>
+          <input id="addressLine1" type="text" formControlName="addressLine1" placeholder="123 Main St" />
+        </div>
+
+        <div class="md:col-span-2">
+          <label for="addressLine2">Address Line 2</label>
+          <input id="addressLine2" type="text" formControlName="addressLine2" placeholder="Apt 4B" />
+        </div>
+
+        <div>
+          <label for="city">City</label>
+          <input id="city" type="text" formControlName="city" />
+        </div>
+
+        <div>
+          <label for="state">State / Province</label>
+          <input id="state" type="text" formControlName="state" />
+        </div>
+
+        <div>
+          <label for="postalCode">Postal Code</label>
+          <input id="postalCode" type="text" formControlName="postalCode" class="font-mono" />
+        </div>
+
+        <div>
+          <label for="country">Country</label>
+          <input id="country" type="text" formControlName="country" />
+        </div>
+      </div>
+    </app-section-card>
+
+    <div class="flex items-center justify-end gap-3">
+      <a
+        [routerLink]="isEditMode() ? ['/internal/customers', customerId()] : ['/internal/customers']"
+        class="px-4 py-2 rounded-lg border border-brand-slate-border bg-white text-sm font-medium text-brand-slate-text-secondary hover:bg-slate-50"
+      >
+        Cancel
+      </a>
+      <button type="submit" [disabled]="submitting()" class="btn-primary">
+        {{
+        submitting()
+        ? isEditMode()
+        ? 'Saving...'
+        : 'Creating...'
+        : isEditMode()
+        ? 'Save Changes'
+        : 'Create Customer'
+        }}
+      </button>
+    </div>
+  </form>
+  }
+</div>

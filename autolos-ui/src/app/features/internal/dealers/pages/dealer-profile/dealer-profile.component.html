@@ -1,0 +1,163 @@
+<div class="space-y-6">
+  <div>
+    <p class="text-xs font-medium text-brand-slate-text-secondary mb-1">
+      Dealers / <span class="text-brand-slate-text-primary">Origination Profile</span>
+    </p>
+    <h1 class="text-2xl font-bold text-brand-slate-text-primary">Origination Profile</h1>
+    <p class="text-sm text-brand-slate-text-secondary mt-1">
+      View commercial terms, license validity, and apply governance status or tier overrides.
+    </p>
+  </div>
+
+  <!-- Lookup Bar -->
+  <section class="bg-white border border-brand-slate-border rounded-card p-4 shadow-card">
+    <form [formGroup]="lookupForm" (ngSubmit)="onLoadProfile()" class="flex flex-wrap items-end gap-4">
+      <div class="flex-1 min-w-[200px]">
+        <label for="lookupDealerId">Dealer ID *</label>
+        <input id="lookupDealerId" type="text" formControlName="dealerId" placeholder="e.g. DLR-1001" />
+      </div>
+      <div class="w-48">
+        <label for="lookupRooftopId">Rooftop ID *</label>
+        <input id="lookupRooftopId" type="text" formControlName="rooftopId" placeholder="e.g. RT-01" class="uppercase" />
+      </div>
+      <button type="submit" [disabled]="loadingProfile()" class="btn-primary">
+        {{ loadingProfile() ? 'Loading...' : 'Load Profile' }}
+      </button>
+    </form>
+  </section>
+
+  <!-- Banners -->
+  @if (errorMessage(); as error) {
+  <div class="p-4 rounded-card bg-rose-50 border border-rose-200 text-rose-800 text-sm">
+    {{ error }}
+  </div>
+  }
+  @if (successMessage(); as msg) {
+  <div class="p-4 rounded-card bg-brand-emerald-light border border-emerald-200 text-brand-emerald-text text-sm">
+    {{ msg }}
+  </div>
+  }
+
+  <!-- Loaded Dealer Workspace -->
+  @if (profile(); as p) {
+  <!-- Summary Banner -->
+  <section class="bg-white border border-brand-slate-border rounded-card p-5 shadow-card flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <div class="flex items-center gap-3">
+        <h2 class="text-xl font-bold text-brand-slate-text-primary">{{ p.legalBusinessName }}</h2>
+        @if (governanceResult(); as gov) {
+        <app-status-badge [label]="gov.status" [variant]="statusVariant(gov.status)" />
+        <app-status-badge [label]="gov.tier" variant="info" />
+        } @else {
+        <app-status-badge [label]="p.dealerTier" variant="info" />
+        }
+      </div>
+      <p class="text-xs text-brand-slate-text-secondary mt-1">
+        Dealer ID: <span class="font-mono text-brand-slate-text-primary">{{ p.dealerId }}</span>
+        · Rooftop: <span class="font-mono text-brand-slate-text-primary">{{ p.rooftopId }}</span>
+        · License Expires: <span class="font-semibold text-brand-slate-text-primary">{{ p.licenseExpiryDate }}</span>
+      </p>
+    </div>
+    <div class="flex gap-6 text-right text-xs text-brand-slate-text-secondary">
+      <div>
+        <div class="uppercase tracking-wider">EPO Window</div>
+        <div class="text-sm font-bold text-brand-slate-text-primary mt-0.5">{{ p.epoClawbackWindowDays }} days</div>
+      </div>
+      <div>
+        <div class="uppercase tracking-wider">Title SLA</div>
+        <div class="text-sm font-bold text-brand-slate-text-primary mt-0.5">{{ p.titlePerfectionSlaDays }} days</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2-Column Grid (collapses to 1 full-width column if user cannot manage governance) -->
+  <div
+    class="grid grid-cols-1 gap-6"
+    [class.lg:grid-cols-2]="canManageGovernance()"
+  >
+    <!-- Program Terms -->
+    <app-section-card title="Program Terms">
+      <dl class="grid grid-cols-2 gap-y-4 gap-x-4 text-sm">
+        <div>
+          <dt class="text-xs text-brand-slate-text-secondary">Max Markup (≤72m)</dt>
+          <dd class="font-bold text-brand-slate-text-primary mt-0.5">{{ p.maxMarkupBpsStandard }} bps</dd>
+        </div>
+        <div>
+          <dt class="text-xs text-brand-slate-text-secondary">Max Markup (75–84m)</dt>
+          <dd class="font-bold text-brand-slate-text-primary mt-0.5">{{ p.maxMarkupBpsExtendedTerm }} bps</dd>
+        </div>
+        <div>
+          <dt class="text-xs text-brand-slate-text-secondary">Reserve Split</dt>
+          <dd class="font-bold text-brand-slate-text-primary mt-0.5">{{ p.reserveSplitPercent }}%</dd>
+        </div>
+        <div>
+          <dt class="text-xs text-brand-slate-text-secondary">Flat Origination Fee</dt>
+          <dd class="font-bold text-brand-slate-text-primary mt-0.5">${{ p.flatOriginationFee }}</dd>
+        </div>
+        <div>
+          <dt class="text-xs text-brand-slate-text-secondary">Max LTV (New / Used)</dt>
+          <dd class="font-bold text-brand-slate-text-primary mt-0.5">
+            {{ p.maxAdvanceLtvPercentNew }}% / {{ p.maxAdvanceLtvPercentUsed }}%
+          </dd>
+        </div>
+        <div>
+          <dt class="text-xs text-brand-slate-text-secondary">Max Back-End Ancillary</dt>
+          <dd class="font-bold text-brand-slate-text-primary mt-0.5">{{ p.maxBackEndAncillaryPercent }}%</dd>
+        </div>
+      </dl>
+    </app-section-card>
+
+    <!-- Governance Override (RISK_MANAGER & ADMIN only) -->
+    @if (canManageGovernance()) {
+    <app-section-card title="Governance & Status Override">
+      <form [formGroup]="governanceForm" (ngSubmit)="onUpdateGovernance()" class="space-y-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="newStatus">New Status</label>
+            <select id="newStatus" formControlName="newStatus">
+              <option value="">-- No change --</option>
+              @for (status of statuses; track status) {
+              <option [value]="status">{{ status }}</option>
+              }
+            </select>
+          </div>
+          <div>
+            <label for="newTier">New Tier</label>
+            <select id="newTier" formControlName="newTier">
+              <option value="">-- No change --</option>
+              @for (tier of tiers; track tier) {
+              <option [value]="tier">{{ tier }}</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        <label class="flex items-center gap-2 normal-case tracking-normal font-medium text-brand-slate-text-primary cursor-pointer">
+          <input type="checkbox" formControlName="resetTermsToTierDefaults" class="rounded border-slate-300 text-brand-indigo" />
+          Reset program terms to tier defaults
+        </label>
+
+        <div>
+          <label for="auditReason">Audit Reason * (10–500 chars)</label>
+          <textarea
+            id="auditReason"
+            rows="3"
+            formControlName="auditReason"
+            placeholder="Enter mandatory justification for status or tier modification..."
+          ></textarea>
+          @if (governanceForm.controls.auditReason.invalid && governanceForm.controls.auditReason.touched) {
+          <p class="field-error">Required (10 to 500 characters).</p>
+          }
+        </div>
+
+        <div class="flex justify-end">
+          <button type="submit" [disabled]="updatingGovernance()" class="btn-primary">
+            {{ updatingGovernance() ? 'Applying...' : 'Apply Update' }}
+          </button>
+        </div>
+      </form>
+    </app-section-card>
+    }
+  </div>
+  }
+</div>

@@ -19,7 +19,7 @@ public class CustomerVerificationController {
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<String> verify(
-        @RequestParam("file")MultipartFile file,
+        @RequestPart("file")MultipartFile file,
         @Valid @RequestPart("request") VerificationRequest request
     ) {
         verificationService.sendVerificationRequest(request, file);

@@ -1,0 +1,9 @@
+<section class="bg-white border border-brand-slate-border rounded-card p-6 shadow-card">
+  <div class="flex items-center text-sm font-bold text-brand-slate-text-primary border-b border-brand-slate-border pb-4 mb-5">
+    @if (step()) {
+    <span class="step-badge">{{ step() }}</span>
+    }
+    <h2>{{ title() }}</h2>
+  </div>
+  <ng-content />
+</section>

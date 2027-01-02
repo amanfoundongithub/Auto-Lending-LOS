@@ -7,6 +7,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.NonNull;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Optional;
 
 @Component
@@ -24,6 +26,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     public static final String ATTR_USER_ID = "gateway.userId";
     public static final String ATTR_USER_ROLES = "gateway.userRoles";
+
+    @Value("${jwt.enabled:false}")
+    private boolean enabled;
 
     private final JwtService jwtService;
 
@@ -46,24 +51,28 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         @NonNull HttpServletResponse response,
         @NonNull FilterChain filterChain) throws ServletException, IOException {
 
-        String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            reject(response, "Missing or invalid Authorization header");
-            return;
-        }
+        // TODO: Map the uri and compare for reference
+        if(enabled) {
 
-        String token = authHeader.substring(7).trim();
-        Optional<AuthenticatedUser> userOpt = jwtService.validate(token);
+            String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
+            if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+                reject(response, "Missing or invalid Authorization header");
+                return;
+            }
 
-        if (userOpt.isEmpty()) {
-            reject(response, "Invalid or expired JWT token");
-            return;
-        }
+            String token = authHeader.substring(7).trim();
+            Optional<AuthenticatedUser> userOpt = jwtService.validate(token);
 
-        AuthenticatedUser user = userOpt.get();
-        request.setAttribute(ATTR_USER_ID, user.userId());
-        if (user.roles() != null) {
-            request.setAttribute(ATTR_USER_ROLES, user.roles());
+            if (userOpt.isEmpty()) {
+                reject(response, "Invalid or expired JWT token");
+                return;
+            }
+
+            AuthenticatedUser user = userOpt.get();
+            request.setAttribute(ATTR_USER_ID, user.userId());
+            if (user.roles() != null) {
+                request.setAttribute(ATTR_USER_ROLES, user.roles());
+            }
         }
 
         filterChain.doFilter(request, response);

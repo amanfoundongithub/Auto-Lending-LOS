@@ -1,0 +1,237 @@
+<div class="space-y-6">
+  <!-- Header -->
+  <div>
+    <p class="text-xs font-medium text-brand-slate-text-secondary mb-1">
+      Collateral / <span class="text-brand-slate-text-primary">Vehicle Valuation</span>
+    </p>
+    <h1 class="text-2xl font-bold text-brand-slate-text-primary">Vehicle Valuation</h1>
+    <p class="text-sm text-brand-slate-text-secondary mt-1">
+      Run wholesale/retail valuations, check suggested LTV limits, and verify financing eligibility.
+    </p>
+  </div>
+
+  <!-- Valuation Form -->
+  <app-section-card title="Vehicle & Deal Details">
+    <form [formGroup]="form" (ngSubmit)="onSubmit()" class="space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="lg:col-span-2">
+          <label for="vin">VIN * ({{ validation.VIN_MIN_LENGTH }}–{{ validation.VIN_MAX_LENGTH }} chars)</label>
+          <input
+            id="vin"
+            type="text"
+            formControlName="vin"
+            placeholder="e.g. 1HGCM82633A123456"
+            class="font-mono uppercase"
+          />
+          @if (form.controls.vin.invalid && form.controls.vin.touched) {
+          <p class="field-error">
+            VIN must be between {{ validation.VIN_MIN_LENGTH }} and {{ validation.VIN_MAX_LENGTH }} characters.
+          </p>
+          }
+        </div>
+
+        <div>
+          <label for="make">Make *</label>
+          <input id="make" type="text" formControlName="make" placeholder="Honda" />
+          @if (form.controls.make.invalid && form.controls.make.touched) {
+          <p class="field-error">Required.</p>
+          }
+        </div>
+
+        <div>
+          <label for="model">Model *</label>
+          <input id="model" type="text" formControlName="model" placeholder="Accord" />
+          @if (form.controls.model.invalid && form.controls.model.touched) {
+          <p class="field-error">Required.</p>
+          }
+        </div>
+
+        <div>
+          <label for="year">Year * (≥{{ validation.MIN_YEAR }})</label>
+          <input id="year" type="number" formControlName="year" />
+          @if (form.controls.year.invalid && form.controls.year.touched) {
+          <p class="field-error">Must be {{ validation.MIN_YEAR }} or later.</p>
+          }
+        </div>
+
+        <div>
+          <label for="mileage">Mileage *</label>
+          <input id="mileage" type="number" formControlName="mileage" />
+          @if (form.controls.mileage.invalid && form.controls.mileage.touched) {
+          <p class="field-error">Cannot be negative.</p>
+          }
+        </div>
+
+        <div>
+          <label for="condition">Condition *</label>
+          <select id="condition" formControlName="condition">
+            @for (c of conditions; track c) {
+            <option [value]="c">{{ c }}</option>
+            }
+          </select>
+        </div>
+
+        <div>
+          <label for="loanTermMonths">Term (Months) *</label>
+          <input id="loanTermMonths" type="number" formControlName="loanTermMonths" />
+          @if (form.controls.loanTermMonths.invalid && form.controls.loanTermMonths.touched) {
+          <p class="field-error">
+            Must be between {{ validation.MIN_TERM_MONTHS }} and {{ validation.MAX_TERM_MONTHS }}.
+          </p>
+          }
+        </div>
+
+        <div>
+          <label for="purchasePrice">Purchase Price ($) *</label>
+          <input id="purchasePrice" type="number" step="0.01" formControlName="purchasePrice" />
+          @if (form.controls.purchasePrice.invalid && form.controls.purchasePrice.touched) {
+          <p class="field-error">Must be greater than 0.</p>
+          }
+        </div>
+
+        <div class="flex items-end">
+          <button type="submit" [disabled]="loading()" class="btn-primary w-full">
+            {{ loading() ? 'Evaluating...' : 'Valuate Vehicle' }}
+          </button>
+        </div>
+      </div>
+    </form>
+  </app-section-card>
+
+  <!-- Error Banner -->
+  @if (errorMessage(); as error) {
+  <div class="p-4 rounded-card bg-rose-50 border border-rose-200 text-rose-800 text-sm">
+    {{ error }}
+  </div>
+  }
+
+  <!-- Valuation Result -->
+  @if (result(); as r) {
+  <!-- KPI Strip -->
+  <section class="bg-white border border-brand-slate-border rounded-card shadow-card overflow-hidden">
+    <div class="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-brand-slate-border">
+      <!-- Eligibility Hero (4 cols) -->
+      <div class="lg:col-span-4 p-5 flex flex-col justify-between gap-2">
+        <div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-brand-slate-text-secondary">
+            Financing Eligibility
+          </div>
+          <div class="mt-2">
+            @if (r.eligibleForFinancing) {
+            <app-status-badge label="ELIGIBLE" variant="success" />
+            } @else {
+            <app-status-badge label="INELIGIBLE" variant="danger" />
+            }
+          </div>
+        </div>
+        <div class="text-xs text-brand-slate-text-secondary">
+          VIN: <span class="font-mono font-medium text-brand-slate-text-primary">{{ r.vin }}</span>
+        </div>
+      </div>
+
+      <!-- Wholesale Value (2.5 -> 2 cols) -->
+      <div class="lg:col-span-2 p-5 flex flex-col justify-center">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-brand-slate-text-secondary">
+          Wholesale
+        </div>
+        <div class="text-xl font-bold text-brand-slate-text-primary mt-1 tabular-nums">
+          {{ r.wholesaleValue | currency }}
+        </div>
+        <div class="text-xs text-brand-slate-text-secondary mt-0.5">Book value</div>
+      </div>
+
+      <!-- Retail Value (3 cols) -->
+      <div class="lg:col-span-3 p-5 flex flex-col justify-center">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-brand-slate-text-secondary">
+          Retail Value
+        </div>
+        <div class="text-xl font-bold text-brand-slate-text-primary mt-1 tabular-nums">
+          {{ r.retailValue | currency }}
+        </div>
+        <div class="text-xs text-brand-slate-text-secondary mt-0.5">
+          Spread: {{ valueSpread() | currency }}
+        </div>
+      </div>
+
+      <!-- Suggested LTV Limit (3 cols) -->
+      <div class="lg:col-span-3 p-5 flex flex-col justify-center">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-brand-slate-text-secondary">
+          Suggested LTV Limit
+        </div>
+        <div class="text-xl font-bold text-brand-slate-text-primary mt-1 tabular-nums">
+          {{ r.suggestedLtvLimit | number:'1.1-2' }}%
+        </div>
+        @if (calculatedLtv(); as ltv) {
+        <div
+          class="text-xs mt-0.5 font-medium"
+          [class]="ltv <= r.suggestedLtvLimit ? 'text-emerald-700' : 'text-rose-600'"
+        >
+          Price LTV: {{ ltv | number:'1.1-2' }}%
+        </div>
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- Knockout Reasons -->
+  @if (r.knockoutReasons?.length) {
+  <section class="p-4 rounded-card bg-rose-50 border border-rose-200 space-y-2">
+    <div class="flex items-center justify-between">
+      <h3 class="text-sm font-semibold text-rose-950">
+        Knockout Reasons ({{ r.knockoutReasons.length }})
+      </h3>
+      <span class="text-[11px] font-medium text-rose-700 uppercase tracking-wider">
+            Policy Flag
+          </span>
+    </div>
+    <ul class="list-disc list-inside space-y-1 text-xs text-rose-900">
+      @for (reason of r.knockoutReasons; track reason) {
+      <li>{{ reason }}</li>
+      }
+    </ul>
+  </section>
+  }
+  }
+
+  <!-- Session Valuation History -->
+  @if (sessionHistory().length > 1) {
+  <app-section-card title="Session Valuation History ({{ sessionHistory().length }})">
+    <div class="divide-y divide-brand-slate-border text-sm">
+      @for (entry of sessionHistory(); track $index) {
+      @let isSelected = result() === entry.response;
+      <button
+        type="button"
+        (click)="selectFromHistory(entry)"
+        class="w-full flex items-center justify-between py-2.5 px-3 rounded-lg text-left transition-colors cursor-pointer"
+        [class]="isSelected ? 'bg-brand-indigo-light/50' : 'hover:bg-slate-50'"
+      >
+        <div class="flex items-center gap-2.5 min-w-0">
+              <span
+                class="w-2 h-2 rounded-full shrink-0"
+                [class]="isSelected ? 'bg-brand-indigo' : 'bg-slate-300'"
+              ></span>
+          <span class="font-semibold text-brand-slate-text-primary truncate">
+                {{ entry.label }}
+              </span>
+          <span class="text-xs font-mono text-brand-slate-text-secondary">
+                {{ entry.response.vin }}
+              </span>
+        </div>
+        <div class="flex items-center gap-3 text-xs shrink-0">
+          <app-status-badge
+            [label]="entry.response.eligibleForFinancing ? 'ELIGIBLE' : 'INELIGIBLE'"
+            [variant]="entry.response.eligibleForFinancing ? 'success' : 'danger'"
+          />
+          <span class="font-bold tabular-nums text-brand-slate-text-primary">
+                {{ entry.response.retailValue | currency }}
+              </span>
+          <span class="text-brand-slate-text-secondary font-mono w-16 text-right">
+                {{ entry.evaluatedAt }}
+              </span>
+        </div>
+      </button>
+      }
+    </div>
+  </app-section-card>
+  }
+</div>

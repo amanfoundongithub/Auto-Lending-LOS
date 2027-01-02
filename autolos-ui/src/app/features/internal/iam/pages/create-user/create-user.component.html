@@ -1,0 +1,102 @@
+<div class="max-w-3xl mx-auto space-y-6">
+  <!-- Header -->
+  <div>
+    <p class="text-xs font-medium text-brand-slate-text-secondary mb-1">
+      IAM / <a routerLink="/internal/iam/users" class="hover:text-brand-slate-text-primary">Users</a> /
+      <span class="text-brand-slate-text-primary">Create User</span>
+    </p>
+    <h1 class="text-2xl font-bold text-brand-slate-text-primary">Create User</h1>
+    <p class="text-sm text-brand-slate-text-secondary mt-1">
+      Provision a new account with role permissions and optional dealer/rooftop scope.
+    </p>
+  </div>
+
+  @if (errorMessage(); as error) {
+  <div class="p-4 rounded-card bg-rose-50 border border-rose-200 text-rose-800 text-sm">
+    {{ error }}
+  </div>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" class="space-y-6">
+    <app-section-card title="Account Details">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-x-5 gap-y-4">
+        <div>
+          <label for="fullName">Full Name *</label>
+          <input id="fullName" type="text" formControlName="fullName" placeholder="Priya Sharma" />
+          @if (form.controls.fullName.invalid && form.controls.fullName.touched) {
+          <p class="field-error">Full name is required.</p>
+          }
+        </div>
+
+        <div>
+          <label for="email">Work Email *</label>
+          <input id="email" type="text" formControlName="email" placeholder="priya@autolos.internal" />
+          @if (form.controls.email.invalid && form.controls.email.touched) {
+          <p class="field-error">Enter a valid email address.</p>
+          }
+        </div>
+
+        <div class="md:col-span-2">
+          <label for="temporaryPassword">Temporary Password * (min {{ minPasswordLength }} chars)</label>
+          <input
+            id="temporaryPassword"
+            type="password"
+            formControlName="temporaryPassword"
+            placeholder="Minimum 8 characters"
+            autocomplete="new-password"
+          />
+          @if (form.controls.temporaryPassword.invalid && form.controls.temporaryPassword.touched) {
+          <p class="field-error">Password must be at least {{ minPasswordLength }} characters.</p>
+          }
+        </div>
+      </div>
+    </app-section-card>
+
+    <app-section-card title="Roles & Scope">
+      <div class="space-y-5">
+        <div>
+          <label>Assigned Roles *</label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-2">
+            @for (role of availableRoles; track role) {
+            <label
+              class="flex items-center gap-2.5 p-3 rounded-input border cursor-pointer normal-case tracking-normal font-medium text-sm transition-colors"
+              [class]="hasRole(role)
+                  ? 'border-brand-indigo bg-brand-indigo-light/50 text-brand-slate-text-primary'
+                  : 'border-brand-slate-border bg-white text-brand-slate-text-secondary hover:bg-slate-50'"
+            >
+              <input
+                type="checkbox"
+                [checked]="hasRole(role)"
+                (change)="toggleRole(role)"
+                class="rounded border-slate-300 text-brand-indigo"
+              />
+              <span>{{ role }}</span>
+            </label>
+            }
+          </div>
+          @if (rolesTouched() && selectedRoles().length === 0) {
+          <p class="field-error">Select at least one role.</p>
+          }
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-x-5 gap-y-4 pt-2 border-t border-brand-slate-border">
+          <div>
+            <label for="dealerId">Dealer ID (optional)</label>
+            <input id="dealerId" type="text" formControlName="dealerId" placeholder="Leave blank for global access" />
+          </div>
+          <div>
+            <label for="rooftopId">Rooftop ID (optional)</label>
+            <input id="rooftopId" type="text" formControlName="rooftopId" placeholder="e.g. RT-01" class="uppercase" />
+          </div>
+        </div>
+      </div>
+    </app-section-card>
+
+    <div class="flex items-center justify-end gap-3">
+      <a routerLink="/internal/iam/users" class="btn-secondary">Cancel</a>
+      <button type="submit" [disabled]="submitting()" class="btn-primary">
+        {{ submitting() ? 'Creating...' : 'Create User' }}
+      </button>
+    </div>
+  </form>
+</div>

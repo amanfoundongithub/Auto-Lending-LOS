@@ -1,0 +1,337 @@
+<div class="space-y-6">
+  <!-- Breadcrumb & Header -->
+  <div class="flex flex-wrap items-start justify-between gap-4">
+    <div>
+      <p class="text-xs font-medium text-brand-slate-text-secondary mb-1">
+        Customers /
+        <a routerLink="/internal/customers" class="hover:underline">Directory</a> /
+        <span class="text-brand-slate-text-primary">{{ customerId() }}</span>
+      </p>
+
+      @if (customer(); as c) {
+      <div class="flex flex-wrap items-center gap-3">
+        <h1 class="text-2xl font-bold text-brand-slate-text-primary">
+          {{ c.firstName }} {{ c.lastName }}
+        </h1>
+        <app-status-badge [label]="c.status" [variant]="statusVariant(c.status)" />
+        <app-status-badge
+          [label]="'KYC: ' + (c.identityVerificationStatus || 'PENDING')"
+          [variant]="verificationVariant(c.identityVerificationStatus)"
+        />
+        <app-status-badge
+          [label]="'OFAC: ' + (c.ofacSanctionsStatus || 'PENDING')"
+          [variant]="verificationVariant(c.ofacSanctionsStatus)"
+        />
+      </div>
+      <p class="text-xs font-mono text-brand-slate-text-secondary mt-1">
+        ID: {{ c.id }}
+        @if (c.taxIdentifier) {
+        · Tax ID: {{ c.taxIdentifier }}
+        }
+        @if (c.dateOfBirth) {
+        · DOB: {{ c.dateOfBirth }}
+        }
+      </p>
+      } @else {
+      <h1 class="text-2xl font-bold text-brand-slate-text-primary">Customer Profile</h1>
+      }
+    </div>
+
+    @if (customer(); as c) {
+    <div class="flex items-center gap-2">
+      @if (canEditOrVerify()) {
+      <a
+        [routerLink]="['/internal/customers', c.id, 'edit']"
+        class="px-4 py-2 rounded-lg border border-brand-slate-border bg-white text-sm font-medium text-brand-slate-text-primary hover:bg-slate-50"
+      >
+        Edit Profile
+      </a>
+      }
+      @if (canDeactivate() && c.status !== 'INACTIVE' && c.status !== 'MERGED') {
+      <button
+        type="button"
+        (click)="onDeactivate()"
+        [disabled]="deactivating()"
+        class="px-4 py-2 rounded-lg bg-rose-600 text-white text-sm font-medium hover:bg-rose-700 disabled:opacity-60 cursor-pointer"
+      >
+        {{ deactivating() ? 'Deactivating...' : 'Deactivate' }}
+      </button>
+      }
+    </div>
+    }
+  </div>
+
+  <!-- Feedback Banners -->
+  @if (errorMessage(); as error) {
+  <div class="p-4 rounded-card bg-rose-50 border border-rose-200 text-rose-800 text-sm">
+    {{ error }}
+  </div>
+  }
+  @if (successMessage(); as msg) {
+  <div class="p-4 rounded-card bg-brand-emerald-light border border-emerald-200 text-brand-emerald-text text-sm flex items-center justify-between">
+    <span>{{ msg }}</span>
+    <button type="button" (click)="successMessage.set(null)" class="text-xs underline cursor-pointer">
+      Dismiss
+    </button>
+  </div>
+  }
+
+  @if (loading() && !customer()) {
+  <app-section-card title="Loading">
+    <p class="text-sm text-brand-slate-text-secondary py-8 text-center">
+      Loading customer profile and exposure...
+    </p>
+  </app-section-card>
+  }
+
+  @if (exposure(); as exp) {
+  <!-- Exposure KPI Strip -->
+  <section class="bg-white border border-brand-slate-border rounded-card shadow-card overflow-hidden">
+    @if (exp.anyLinkedMemberSanctioned) {
+    <div class="px-5 py-2.5 bg-rose-50 border-b border-rose-200 text-rose-800 text-xs font-semibold">
+      ALERT: One or more linked household members are flagged for sanctions.
+    </div>
+    }
+    <div class="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-brand-slate-border">
+      <div class="p-5">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-brand-slate-text-secondary">
+          Direct Active Exposure
+        </div>
+        <div class="text-2xl font-bold text-brand-slate-text-primary mt-1 tabular-nums">
+          {{ exp.directActiveExposure | currency }}
+        </div>
+        <div class="text-xs text-brand-slate-text-secondary mt-0.5">
+          {{ exp.directActiveLoanCount }} active loan{{ exp.directActiveLoanCount === 1 ? '' : 's' }}
+        </div>
+      </div>
+
+      <div class="p-5">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-brand-slate-text-secondary">
+          Linked Household Exposure
+        </div>
+        <div class="text-2xl font-bold text-brand-slate-text-primary mt-1 tabular-nums">
+          {{ exp.linkedHouseholdExposure | currency }}
+        </div>
+        <div class="text-xs text-brand-slate-text-secondary mt-0.5">
+          {{ exp.linkedActiveLoanCount }} linked active loan{{ exp.linkedActiveLoanCount === 1 ? '' : 's' }}
+        </div>
+      </div>
+
+      <div class="p-5 bg-slate-50/50">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-brand-slate-text-secondary">
+          Total Household Exposure
+        </div>
+        <div class="text-2xl font-bold text-brand-indigo mt-1 tabular-nums">
+          {{ exp.totalHouseholdExposure | currency }}
+        </div>
+        <div class="text-xs text-brand-slate-text-secondary mt-0.5">
+          KYC: {{ exp.kycOverallStatus }} · OFAC: {{ exp.ofacSanctionsStatus }}
+        </div>
+      </div>
+    </div>
+  </section>
+  }
+
+  @if (customer(); as c) {
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <!-- Contact & Addresses -->
+    <app-section-card title="Contact & Addresses">
+      <div class="space-y-4 text-sm">
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-brand-slate-text-secondary mb-1">
+            Emails
+          </div>
+          @if (c.email?.length) {
+          <ul class="space-y-0.5 text-brand-slate-text-primary">
+            @for (e of c.email; track $index) {
+            <li>{{ e }}</li>
+            }
+          </ul>
+          } @else {
+          <p class="text-brand-slate-text-secondary">—</p>
+          }
+        </div>
+
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-brand-slate-text-secondary mb-1">
+            Phone Numbers
+          </div>
+          @if (c.phoneNumber?.length) {
+          <ul class="space-y-0.5 text-brand-slate-text-primary font-mono text-xs">
+            @for (p of c.phoneNumber; track $index) {
+            <li>{{ p }}</li>
+            }
+          </ul>
+          } @else {
+          <p class="text-brand-slate-text-secondary">—</p>
+          }
+        </div>
+
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-brand-slate-text-secondary mb-1">
+            Addresses ({{ c.address?.length || 0 }})
+          </div>
+          @if (c.address?.length) {
+          <div class="space-y-2">
+            @for (addr of c.address; track $index) {
+            <div class="p-3 rounded-lg bg-slate-50 border border-brand-slate-border text-xs">
+              <div class="font-medium text-brand-slate-text-primary">
+                {{ addr.addressLine1 }}
+                @if (addr.addressLine2) {
+                , {{ addr.addressLine2 }}
+                }
+              </div>
+              <div class="text-brand-slate-text-secondary mt-0.5">
+                {{ addr.city }}, {{ addr.state }} {{ addr.postalCode }} · {{ addr.country }}
+              </div>
+            </div>
+            }
+          </div>
+          } @else {
+          <p class="text-brand-slate-text-secondary">No addresses on file.</p>
+          }
+        </div>
+      </div>
+    </app-section-card>
+
+    <!-- KYC Document Verification Upload -->
+    @if (canEditOrVerify()) {
+    <app-section-card title="KYC Document Verification">
+      <form [formGroup]="verifyForm" (ngSubmit)="onVerifySubmit()" class="space-y-4">
+        <div>
+          <label for="verificationType">Verification Type *</label>
+          <select id="verificationType" formControlName="verificationType">
+            <option value="GOVERNMENT_ID">GOVERNMENT_ID</option>
+            <option value="DRIVERS_LICENSE">DRIVERS_LICENSE</option>
+            <option value="PASSPORT">PASSPORT</option>
+            <option value="PROOF_OF_ADDRESS">PROOF_OF_ADDRESS</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="kycFile">Document File *</label>
+          <input
+            id="kycFile"
+            type="file"
+            (change)="onFileSelected($event)"
+            class="block w-full text-xs text-brand-slate-text-secondary file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-brand-indigo-light file:text-brand-indigo hover:file:bg-indigo-100"
+          />
+          @if (selectedFile(); as file) {
+          <p class="text-xs text-brand-slate-text-secondary mt-1">
+            Selected: <span class="font-mono text-brand-slate-text-primary">{{ file.name }}</span>
+          </p>
+          }
+        </div>
+
+        <button type="submit" [disabled]="verifying()" class="btn-primary">
+          {{ verifying() ? 'Uploading...' : 'Submit for Verification' }}
+        </button>
+      </form>
+
+      @if (c.verificationDetails?.length) {
+      <div class="mt-5 pt-4 border-t border-brand-slate-border space-y-2">
+        <div class="text-xs font-semibold uppercase tracking-wider text-brand-slate-text-secondary">
+          Verification History ({{ c.verificationDetails.length }})
+        </div>
+        @for (v of c.verificationDetails; track $index) {
+        <div class="flex items-center justify-between text-xs p-2.5 rounded-lg bg-slate-50 border border-brand-slate-border">
+          <div>
+            <div class="font-medium text-brand-slate-text-primary">{{ v.verificationType }}</div>
+            <div class="text-brand-slate-text-secondary">
+              By {{ v.verifiedBy }}
+              @if (v.verifiedTimestamp) {
+              · {{ v.verifiedTimestamp | date:'short' }}
+              }
+            </div>
+          </div>
+          <app-status-badge
+            [label]="v.verificationResult ? 'PASSED' : 'PENDING'"
+            [variant]="v.verificationResult ? 'success' : 'warning'"
+          />
+        </div>
+        }
+      </div>
+      }
+    </app-section-card>
+    }
+  </div>
+
+  <!-- Relationships & Link Form -->
+  <app-section-card title="Household Relationships ({{ c.relationships?.length || 0 }})">
+    @if (c.relationships?.length) {
+    <div class="overflow-x-auto mb-5">
+      <table class="w-full text-left border-collapse text-sm">
+        <thead>
+        <tr class="border-b border-brand-slate-border text-xs uppercase tracking-wider text-brand-slate-text-secondary">
+          <th class="py-2.5 pr-4 font-semibold">Related Customer ID</th>
+          <th class="py-2.5 px-4 font-semibold">Type</th>
+          <th class="py-2.5 px-4 font-semibold">Application ID</th>
+          <th class="py-2.5 pl-4 font-semibold">Status</th>
+        </tr>
+        </thead>
+        <tbody class="divide-y divide-brand-slate-border">
+        @for (rel of c.relationships; track $index) {
+        <tr class="hover:bg-slate-50/70">
+          <td class="py-2.5 pr-4 font-mono text-xs">
+            <a
+              [routerLink]="['/internal/customers', rel.relatedToCustomerId]"
+              class="text-brand-indigo hover:underline"
+            >
+              {{ rel.relatedToCustomerId }}
+            </a>
+          </td>
+          <td class="py-2.5 px-4">
+            <app-status-badge [label]="rel.relationshipType" variant="info" />
+          </td>
+          <td class="py-2.5 px-4 font-mono text-xs text-brand-slate-text-secondary">
+            {{ rel.applicationId || '—' }}
+          </td>
+          <td class="py-2.5 pl-4">
+            <app-status-badge
+              [label]="rel.active ? 'ACTIVE' : 'INACTIVE'"
+              [variant]="rel.active ? 'success' : 'warning'"
+            />
+          </td>
+        </tr>
+        }
+        </tbody>
+      </table>
+    </div>
+    } @else {
+    <p class="text-sm text-brand-slate-text-secondary mb-5">
+      No household relationships linked yet.
+    </p>
+    }
+
+    @if (canLinkRelationships()) {
+    <form
+      [formGroup]="linkForm"
+      (ngSubmit)="onLinkRelationship()"
+      class="pt-4 border-t border-brand-slate-border grid grid-cols-1 md:grid-cols-4 gap-3 items-end"
+    >
+      <div>
+        <label for="rel-appId">Application ID *</label>
+        <input id="rel-appId" type="text" formControlName="applicationId" class="font-mono" placeholder="APP-1001" />
+      </div>
+      <div>
+        <label for="rel-coId">Co-Customer ID *</label>
+        <input id="rel-coId" type="text" formControlName="coCustomerId" class="font-mono" placeholder="CUST-..." />
+      </div>
+      <div>
+        <label for="rel-type">Relationship Type *</label>
+        <select id="rel-type" formControlName="relationshipType">
+          @for (t of relationshipTypes; track t) {
+          <option [value]="t">{{ t }}</option>
+          }
+        </select>
+      </div>
+      <div>
+        <button type="submit" [disabled]="linking()" class="btn-primary w-full">
+          {{ linking() ? 'Linking...' : 'Link Member' }}
+        </button>
+      </div>
+    </form>
+    }
+  </app-section-card>
+  }
+</div>
