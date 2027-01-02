@@ -39,6 +39,13 @@ export const routes: Routes = [
             (m) => m.COLLATERAL_ROUTES
           ),
       },
+      {
+        path: 'customers',
+        loadChildren: () =>
+          import('./features/internal/customers/customer.routes').then(
+            (m) => m.CUSTOMER_ROUTES
+          ),
+      },
       { path: '', redirectTo: 'dealer/onboard', pathMatch: 'full' },
     ]
   },
