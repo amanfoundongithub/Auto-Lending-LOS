@@ -1,5 +1,6 @@
 package com.autolos.iam.config;
 
+import com.autolos.contracts.roles.UserRoles;
 import com.autolos.iam.domain.UserAccountDocument;
 import com.autolos.iam.repository.UserAccountRepository;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +25,11 @@ public class IamDataSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
+
+        // New: dealer ops user
+        seedIfMissing("USR-DEALER-OPS-1", "dealer.abcd@apexauto.com", "Maurice Williams (Ops)",
+            List.of(UserRoles.ROLE_DEALER_OPS), "DLR-RJ-c5bbecd6-9", "RT-02");
+
         seedIfMissing("USR-DEALER-01", "dealer.fi@apexauto.com", "Apex F&I Manager",
             List.of("DEALER_FI", "DEALER_SALES"), "DLR-APEX-001", "ROOF-HYD-01");
 
