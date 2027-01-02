@@ -20,6 +20,11 @@ export const routes: Routes = [
             (m) => m.DEALER_ROUTES
           ),
       },
+      {
+        path: 'iam',
+        loadChildren: () =>
+          import('./features/internal/iam/iam.routes').then((m) => m.IAM_ROUTES),
+      },
       { path: '', redirectTo: 'dealer/onboard', pathMatch: 'full' },
     ]
   },

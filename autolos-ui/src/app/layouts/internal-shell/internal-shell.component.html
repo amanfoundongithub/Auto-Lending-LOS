@@ -11,20 +11,38 @@
       </div>
     </div>
 
-    <div class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider px-2 mb-2">
-      Dealers
-    </div>
-    <nav class="space-y-1 text-sm flex-1">
-      @for (link of visibleDealerLinks(); track link.path) {
-      <a
-        [routerLink]="link.path"
-        routerLinkActive="bg-brand-navy-light text-white font-medium"
-        class="block px-3 py-2 rounded-lg text-slate-300 hover:bg-brand-navy-light/60 hover:text-white transition-colors"
-      >
-        {{ link.label }}
-      </a>
+    <!-- Navigation Container -->
+    <div class="flex-1 overflow-y-auto">
+      <div class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider px-2 mb-2">
+        Dealers
+      </div>
+      <nav class="space-y-1 text-sm">
+        @for (link of visibleDealerLinks(); track link.path) {
+        <a
+          [routerLink]="link.path"
+          routerLinkActive="bg-brand-navy-light text-white font-medium"
+          class="block px-3 py-2 rounded-lg text-slate-300 hover:bg-brand-navy-light/60 hover:text-white transition-colors"
+        >
+          {{ link.label }}
+        </a>
+        }
+      </nav>
+
+      @if (canManageIam()) {
+      <div class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider px-2 mt-6 mb-2">
+        IAM
+      </div>
+      <nav class="space-y-1 text-sm">
+        <a
+          routerLink="/internal/iam/users"
+          routerLinkActive="bg-brand-navy-light text-white font-medium"
+          class="block px-3 py-2 rounded-lg text-slate-300 hover:bg-brand-navy-light/60 hover:text-white transition-colors"
+        >
+          User Management
+        </a>
+      </nav>
       }
-    </nav>
+    </div>
 
     <!-- User Footer -->
     @if (auth.currentUser(); as user) {

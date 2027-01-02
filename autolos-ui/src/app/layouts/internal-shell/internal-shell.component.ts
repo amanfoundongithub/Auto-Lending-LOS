@@ -1,7 +1,7 @@
-import {Component, computed, inject} from '@angular/core';
-import {Router, RouterLink, RouterLinkActive, RouterOutlet} from '@angular/router';
-import {DEALER_ROLES, DealerRole} from '../../shared/models/auth.model';
-import {AuthService} from '../../core/auth/auth.service';
+import { Component, computed, inject } from '@angular/core';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { DEALER_ROLES, DealerRole } from '../../shared/models/auth.model';
+import { AuthService } from '../../core/auth/auth.service';
 
 interface NavLink {
   label: string;
@@ -10,18 +10,13 @@ interface NavLink {
 }
 
 @Component({
-  selector : 'app-internal-shell',
-  standalone : true,
-  imports : [
-    RouterOutlet,
-    RouterLink,
-    RouterLinkActive
-  ],
-  templateUrl : './internal-shell.component.html',
-  styleUrl : './internal-shell.component.scss'
+  selector: 'app-internal-shell',
+  standalone: true,
+  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  templateUrl: './internal-shell.component.html',
+  styleUrl: './internal-shell.component.scss',
 })
 export class InternalShellComponent {
-
   readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
@@ -70,6 +65,11 @@ export class InternalShellComponent {
   readonly visibleDealerLinks = computed(() => {
     this.auth.currentUser();
     return this.allDealerLinks.filter((link) => this.auth.hasAnyRole(link.roles));
+  });
+
+  readonly canManageIam = computed(() => {
+    this.auth.currentUser();
+    return this.auth.hasAnyRole([DEALER_ROLES.ADMIN]);
   });
 
   onLogout(): void {
