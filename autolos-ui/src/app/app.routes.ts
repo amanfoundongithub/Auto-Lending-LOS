@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import {InternalShellComponent} from './layouts/internal-shell/internal-shell.component';
+import {LosShellComponent} from './layouts/los-shell/los-shell.component';
 
 export const routes: Routes = [
   {
@@ -50,11 +51,18 @@ export const routes: Routes = [
     ]
   },
   {
-    path: 'los/applications',
-    loadChildren: () =>
-      import('./features/los/applications/application.routes').then(
-        (m) => m.APPLICATION_ROUTES
-      ),
+    path: 'los',
+    component: LosShellComponent,
+    children: [
+      {
+        path: 'applications',
+        loadChildren : () =>
+          import('./features/los/applications/application.routes').then(
+            (m) => m.APPLICATION_ROUTES
+          )
+      },
+      { path: '', redirectTo: 'applications', pathMatch: 'full' },
+    ],
   },
   {
     path: '',
