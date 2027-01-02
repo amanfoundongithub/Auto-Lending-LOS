@@ -30,9 +30,6 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     @Value("${jwt.enabled:false}")
     private boolean enabled;
 
-    @Value("${jwt.public-paths}")
-    private List<String> publicPaths;
-
     private final JwtService jwtService;
 
     public JwtAuthFilter(JwtService jwtService) {
