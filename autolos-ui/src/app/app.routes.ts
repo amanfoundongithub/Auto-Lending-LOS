@@ -50,6 +50,13 @@ export const routes: Routes = [
     ]
   },
   {
+    path: 'los/applications',
+    loadChildren: () =>
+      import('./features/los/applications/application.routes').then(
+        (m) => m.APPLICATION_ROUTES
+      ),
+  },
+  {
     path: '',
     redirectTo: 'internal/dealer/onboard',
     pathMatch: 'full'
