@@ -7,5 +7,6 @@ public final class UserRoles {
     }
 
     public static final String ROLE_DEALER_OPS = "DEALER_OPS";
+    public static final String ROLE_ADMIN = "ADMIN";
 
 }
