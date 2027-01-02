@@ -17,6 +17,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Optional;
 
 @Component
@@ -28,6 +29,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     @Value("${jwt.enabled:false}")
     private boolean enabled;
+
+    @Value("${jwt.public-paths}")
+    private List<String> publicPaths;
 
     private final JwtService jwtService;
 
