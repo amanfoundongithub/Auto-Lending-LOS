@@ -54,6 +54,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         @NonNull HttpServletResponse response,
         @NonNull FilterChain filterChain) throws ServletException, IOException {
 
+        // TODO: Map the uri and compare for reference
         if(enabled) {
 
             String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
