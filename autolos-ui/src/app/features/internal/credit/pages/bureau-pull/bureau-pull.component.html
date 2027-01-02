@@ -1,0 +1,186 @@
+<div class="space-y-6">
+  <!-- Header -->
+  <div>
+    <p class="text-xs font-medium text-brand-slate-text-secondary mb-1">
+      Credit / <span class="text-brand-slate-text-primary">Bureau Pull</span>
+    </p>
+    <h1 class="text-2xl font-bold text-brand-slate-text-primary">Credit Bureau Pull</h1>
+    <p class="text-sm text-brand-slate-text-secondary mt-1">
+      Retrieve applicant credit score, tier, monthly debt obligations, tradelines, and derogatory remarks.
+    </p>
+  </div>
+
+  <!-- Pull Form -->
+  <app-section-card title="Applicant Details">
+    <form [formGroup]="form" (ngSubmit)="onSubmit()" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
+      <div>
+        <label for="applicantTaxId">Applicant Tax ID *</label>
+        <input
+          id="applicantTaxId"
+          type="text"
+          formControlName="applicantTaxId"
+          placeholder="e.g. 123-45-6789"
+        />
+        @if (form.controls.applicantTaxId.invalid && form.controls.applicantTaxId.touched) {
+        <p class="field-error">Required.</p>
+        }
+      </div>
+
+      <div>
+        <label for="firstName">First Name *</label>
+        <input id="firstName" type="text" formControlName="firstName" placeholder="Jane" />
+        @if (form.controls.firstName.invalid && form.controls.firstName.touched) {
+        <p class="field-error">Required.</p>
+        }
+      </div>
+
+      <div>
+        <label for="lastName">Last Name *</label>
+        <input id="lastName" type="text" formControlName="lastName" placeholder="Doe" />
+        @if (form.controls.lastName.invalid && form.controls.lastName.touched) {
+        <p class="field-error">Required.</p>
+        }
+      </div>
+
+      <div>
+        <label for="dateOfBirth">Date of Birth *</label>
+        <input id="dateOfBirth" type="date" formControlName="dateOfBirth" />
+        @if (form.controls.dateOfBirth.invalid && form.controls.dateOfBirth.touched) {
+        <p class="field-error">Required.</p>
+        }
+      </div>
+
+      <div>
+        <button type="submit" [disabled]="loading()" class="btn-primary w-full">
+          {{ loading() ? 'Pulling...' : 'Pull Report' }}
+        </button>
+      </div>
+    </form>
+  </app-section-card>
+
+  <!-- Error Banner -->
+  @if (errorMessage(); as error) {
+  <div class="p-4 rounded-card bg-rose-50 border border-rose-200 text-rose-800 text-sm">
+    {{ error }}
+  </div>
+  }
+
+  <!-- Report Result -->
+  @if (report(); as r) {
+  <!-- Summary Banner -->
+  <section class="bg-white border border-brand-slate-border rounded-card p-5 shadow-card flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <div class="flex items-center gap-3">
+        <h2 class="text-2xl font-bold text-brand-slate-text-primary">{{ r.creditScore }}</h2>
+        <app-status-badge [label]="r.creditTier" [variant]="tierVariant(r.creditTier)" />
+        @if (r.hasBankruptcy) {
+        <app-status-badge label="BANKRUPTCY" variant="danger" />
+        }
+      </div>
+      <p class="text-xs text-brand-slate-text-secondary mt-1">
+        Report ID: <span class="font-mono text-brand-slate-text-primary">{{ r.reportId }}</span>
+        · Tax ID: <span class="font-mono text-brand-slate-text-primary">{{ r.applicantTaxId }}</span>
+      </p>
+    </div>
+
+    <div class="flex gap-6 text-right text-xs text-brand-slate-text-secondary">
+      <div>
+        <div class="uppercase tracking-wider">Monthly Debt</div>
+        <div class="text-base font-bold text-brand-slate-text-primary mt-0.5">
+          {{ r.totalMonthlyDebtObligations | currency }}
+        </div>
+      </div>
+      <div>
+        <div class="uppercase tracking-wider">Open Auto Loans</div>
+        <div class="text-base font-bold text-brand-slate-text-primary mt-0.5">
+          {{ r.openAutoLoansCount }}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Derogatory Remarks -->
+  @if (r.derogatoryRemarks?.length) {
+  <div class="p-4 rounded-card bg-amber-50 border border-amber-200 text-amber-900 text-sm space-y-1.5">
+    <div class="font-semibold">Derogatory Remarks ({{ r.derogatoryRemarks.length }})</div>
+    <ul class="list-disc list-inside space-y-0.5 text-xs">
+      @for (remark of r.derogatoryRemarks; track remark) {
+      <li>{{ remark }}</li>
+      }
+    </ul>
+  </div>
+  }
+
+  <!-- Tradelines Table -->
+  <app-section-card title="Tradelines ({{ r.tradelines.length }})">
+    @if (r.tradelines.length === 0) {
+    <p class="text-sm text-brand-slate-text-secondary py-4 text-center">
+      No tradelines returned on this report.
+    </p>
+    } @else {
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse text-sm">
+        <thead>
+        <tr class="border-b border-brand-slate-border text-xs uppercase tracking-wider text-brand-slate-text-secondary">
+          <th class="py-3 pr-4 font-semibold">Creditor</th>
+          <th class="py-3 px-4 font-semibold">Account Type</th>
+          <th class="py-3 px-4 font-semibold text-right">Balance</th>
+          <th class="py-3 px-4 font-semibold text-right">Monthly Payment</th>
+          <th class="py-3 pl-4 font-semibold text-right">Past Due (Months)</th>
+        </tr>
+        </thead>
+        <tbody class="divide-y divide-brand-slate-border">
+        @for (item of r.tradelines; track $index) {
+        <tr class="hover:bg-slate-50/70 transition-colors">
+          <td class="py-3 pr-4 font-medium text-brand-slate-text-primary">
+            {{ item.creditorName }}
+          </td>
+          <td class="py-3 px-4">
+            <app-status-badge [label]="item.accountType" variant="info" />
+          </td>
+          <td class="py-3 px-4 text-right font-mono text-brand-slate-text-primary">
+            {{ item.balance | currency }}
+          </td>
+          <td class="py-3 px-4 text-right font-mono text-brand-slate-text-primary">
+            {{ item.monthlyPayment | currency }}
+          </td>
+          <td class="py-3 pl-4 text-right">
+            @if (item.pastDueMonthsCount > 0) {
+            <span class="font-semibold text-rose-600">{{ item.pastDueMonthsCount }}</span>
+            } @else {
+            <span class="text-brand-slate-text-secondary">0</span>
+            }
+          </td>
+        </tr>
+        }
+        </tbody>
+      </table>
+    </div>
+    }
+  </app-section-card>
+  }
+
+  <!-- In-Memory Session Pull Log -->
+  @if (sessionHistory().length > 1) {
+  <app-section-card title="Session Pull History ({{ sessionHistory().length }})">
+    <div class="divide-y divide-brand-slate-border text-sm">
+      @for (entry of sessionHistory(); track entry.report.reportId) {
+      <button
+        type="button"
+        (click)="selectFromHistory(entry)"
+        class="w-full flex items-center justify-between py-2.5 px-2 hover:bg-slate-50 text-left cursor-pointer"
+      >
+        <div>
+          <span class="font-semibold text-brand-slate-text-primary">{{ entry.applicantName }}</span>
+          <span class="text-xs font-mono text-brand-slate-text-secondary ml-2">{{ entry.report.reportId }}</span>
+        </div>
+        <div class="flex items-center gap-3 text-xs">
+          <span class="font-bold text-brand-slate-text-primary">{{ entry.report.creditScore }}</span>
+          <span class="text-brand-slate-text-secondary">{{ entry.pulledAt }}</span>
+        </div>
+      </button>
+      }
+    </div>
+  </app-section-card>
+  }
+</div>
