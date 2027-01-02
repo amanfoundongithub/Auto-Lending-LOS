@@ -3,6 +3,13 @@ import {InternalShellComponent} from './layouts/internal-shell/internal-shell.co
 
 export const routes: Routes = [
   {
+    path: 'auth/login',
+    loadComponent: () =>
+      import('./features/auth/pages/login/login.component').then(
+        (m) => m.LoginComponent
+      ),
+  },
+  {
     path : 'internal',
     component : InternalShellComponent,
     children : [
