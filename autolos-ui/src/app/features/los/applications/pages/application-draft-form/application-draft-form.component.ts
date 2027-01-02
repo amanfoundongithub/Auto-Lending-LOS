@@ -22,6 +22,7 @@ import { DealerService } from '../../../../internal/dealers/dealer.service';
 import { ApplicationService } from '../../application.service';
 import { DealerStepComponent } from './steps/01-dealer-step/dealer-step.component';
 import { ApplicantStepComponent } from './steps/02-applicant-step/applicant-step.component';
+import { VehicleStepComponent } from './steps/03-vehicle-step/vehicle-step.component';
 
 export interface WizardStep {
   id: number;
@@ -37,6 +38,7 @@ export interface WizardStep {
     CurrencyPipe,
     DealerStepComponent,
     ApplicantStepComponent,
+    VehicleStepComponent,
   ],
   templateUrl: './application-draft-form.component.html',
   styleUrl: './application-draft-form.component.scss',
@@ -55,12 +57,6 @@ export class ApplicationDraftFormComponent implements OnInit {
     { id: 3, label: '3. Vehicle' },
     { id: 4, label: '4. Deal Structure' },
     { id: 5, label: '5. Consent & Review' },
-  ];
-
-  readonly vehicleConditions: VehicleCondition[] = [
-    'NEW',
-    'USED',
-    'CERTIFIED_PRE_OWNED',
   ];
 
   // Wizard State
