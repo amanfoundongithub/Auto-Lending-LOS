@@ -9,18 +9,14 @@ import com.autolos.dealer.models.AddRooftopRequest;
 import com.autolos.dealer.models.DealerResponse;
 import com.autolos.dealer.models.OnboardDealerRequest;
 import com.autolos.dealer.models.UpdateGovernanceRequest;
-import com.autolos.dealer.service.DealerGovernanceService;
-import com.autolos.dealer.service.DealerOnboardingService;
-import com.autolos.dealer.service.DealerProfileService;
-
-import com.autolos.dealer.service.DealerRooftopService;
-import com.autolos.dealer.service.DealerReserveService;
-import com.autolos.dealer.service.DealerSettlementService;
+import com.autolos.dealer.service.*;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequiredArgsConstructor
@@ -33,6 +29,17 @@ public class DealerController {
     private final DealerReserveService    dealerReserveService;
     private final DealerSettlementService dealerSettlementService;
     private final DealerGovernanceService dealerGovernanceService;
+    private final DealerSearchService     dealerSearchService;
+
+    @GetMapping
+    public ResponseEntity<List<DealerDocument>> search(
+        @RequestParam("q") String query
+    ) {
+        return ResponseEntity.status(HttpStatus.OK)
+            .body(
+                dealerSearchService.search(query)
+            );
+    }
 
     @PostMapping
     public ResponseEntity<DealerDocument> onboard(
