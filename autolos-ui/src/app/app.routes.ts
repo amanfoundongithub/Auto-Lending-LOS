@@ -32,6 +32,13 @@ export const routes: Routes = [
             (m) => m.CREDIT_ROUTES
           ),
       },
+      {
+        path: 'collateral',
+        loadChildren: () =>
+          import('./features/internal/collateral/collateral.routes').then(
+            (m) => m.COLLATERAL_ROUTES
+          ),
+      },
       { path: '', redirectTo: 'dealer/onboard', pathMatch: 'full' },
     ]
   },
