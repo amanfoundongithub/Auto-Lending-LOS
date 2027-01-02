@@ -91,6 +91,17 @@ export class InternalShellComponent {
     ]);
   });
 
+  readonly canViewCustomers = computed(() => {
+    this.auth.currentUser();
+    return this.auth.hasAnyRole([
+      DEALER_ROLES.DEALER_OPS,
+      DEALER_ROLES.CREDIT_UNDERWRITER,
+      DEALER_ROLES.RISK_MANAGER,
+      DEALER_ROLES.SETTLEMENT_FINANCE,
+      DEALER_ROLES.ADMIN,
+    ]);
+  });
+
   onLogout(): void {
     this.auth.logout().subscribe({
       next: () => this.router.navigateByUrl('/auth/login'),
