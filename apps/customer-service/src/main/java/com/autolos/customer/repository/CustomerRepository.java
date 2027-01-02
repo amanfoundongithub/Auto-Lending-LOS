@@ -27,9 +27,18 @@ public interface CustomerRepository extends MongoRepository<Customer, String> {
     @Query("{ 'relationships.relatedToCustomerId': ?0 }")
     List<Customer> findByRelationshipToCustomerId(String customerId);
 
-    List<Customer> findByStatusAndFirstNameContainingIgnoreCaseOrStatusAndLastNameContainingIgnoreCaseOrStatusAndEmailContainingIgnoreCase(
-        CustomerStatus status1, String firstName,
-        CustomerStatus status2, String lastName,
-        CustomerStatus status3, String email);
+
+    @Query("{ 'status': ?0, " +
+        "  '$or': [ " +
+        "    { '_id': ?1 }, " +
+        "    { 'taxIdentifier': { '$regex': ?1, '$options': 'i' } }, " +
+        "    { 'firstName': { '$regex': ?1, '$options': 'i' } }, " +
+        "    { 'lastName': { '$regex': ?1, '$options': 'i' } }, " +
+        "    { 'normalizedLastName': { '$regex': ?1, '$options': 'i' } }, " +
+        "    { 'email': { '$regex': ?1, '$options': 'i' } }, " +
+        "    { 'phoneNumber': { '$regex': ?1, '$options': 'i' } } " +
+        "  ] " +
+        "}")
+    List<Customer> searchCustomersByStatus(CustomerStatus status, String searchTerm);
 
 }

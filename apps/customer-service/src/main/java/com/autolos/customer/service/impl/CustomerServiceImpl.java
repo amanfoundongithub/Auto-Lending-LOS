@@ -561,8 +561,7 @@ public class CustomerServiceImpl implements CustomerService {
         if(query == null || query.isBlank() || query.length() < 2) {
             return new ArrayList<>();
         }
-        return customerRepository.findByStatusAndFirstNameContainingIgnoreCaseOrStatusAndLastNameContainingIgnoreCaseOrStatusAndEmailContainingIgnoreCase(
-            CustomerStatus.ACTIVE, query, CustomerStatus.ACTIVE, query, CustomerStatus.ACTIVE, query);
+        return customerRepository.searchCustomersByStatus(CustomerStatus.ACTIVE, query);
     }
 
     public Customer update(String id, CustomerRequest request) {
