@@ -28,12 +28,12 @@ export class InternalShellComponent {
   private readonly allDealerLinks: NavLink[] = [
     {
       label: 'Onboard Dealer',
-      path: '/internal/dealers/onboard',
+      path: '/internal/dealer/onboard',
       roles: [DEALER_ROLES.DEALER_OPS, DEALER_ROLES.ADMIN],
     },
     {
       label: 'Profile & Governance',
-      path: '/internal/dealers/profile',
+      path: '/internal/dealer/profile',
       roles: [
         DEALER_ROLES.DEALER_OPS,
         DEALER_ROLES.CREDIT_UNDERWRITER,
@@ -44,7 +44,7 @@ export class InternalShellComponent {
     },
     {
       label: 'Rooftops',
-      path: '/internal/dealers/rooftops',
+      path: '/internal/dealer/rooftops',
       roles: [
         DEALER_ROLES.DEALER_OPS,
         DEALER_ROLES.RISK_MANAGER,
@@ -53,7 +53,7 @@ export class InternalShellComponent {
     },
     {
       label: 'Reserve Calculator',
-      path: '/internal/dealers/reserve-calculator',
+      path: '/internal/dealer/reserve-calculator',
       roles: [
         DEALER_ROLES.CREDIT_UNDERWRITER,
         DEALER_ROLES.RISK_MANAGER,
@@ -62,7 +62,7 @@ export class InternalShellComponent {
     },
     {
       label: 'Settlement',
-      path: '/internal/dealers/settlement',
+      path: '/internal/dealer/settlement',
       roles: [DEALER_ROLES.SETTLEMENT_FINANCE, DEALER_ROLES.ADMIN],
     },
   ];
