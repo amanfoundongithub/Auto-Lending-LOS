@@ -30,6 +30,8 @@ gateway:
       target-uri: "http://localhost:8090"
     - path-prefix: "/api/v1/credit"
       target-uri: "http://localhost:18086"
+    - path-prefix: "/api/v1/collateral"
+      target-uri: "http://localhost:18085"
 
 management:
   endpoints:
