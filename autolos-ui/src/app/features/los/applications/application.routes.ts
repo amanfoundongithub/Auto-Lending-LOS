@@ -17,6 +17,19 @@ export const APPLICATION_ROUTES: Routes = [
       ),
   },
   {
+    path : 'search',
+    canActivate : [
+      roleGuard([
+        DEALER_ROLES.DEALER_OPS,
+        DEALER_ROLES.ADMIN
+      ])
+    ],
+    loadComponent : () =>
+      import('./pages/application-search/application-search.component').then(
+        (m) => m.ApplicationSearchComponent
+      )
+  },
+  {
     path: ':id/edit',
     canActivate: [roleGuard([DEALER_ROLES.DEALER_OPS, DEALER_ROLES.ADMIN])],
     loadComponent: () =>

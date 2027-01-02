@@ -51,7 +51,7 @@ export class LosShellComponent {
         },
         {
           label : 'Get Application',
-          route : '/los/application/search',
+          route : '/los/applications/search',
           icon : "search",
           exact : true
         }
