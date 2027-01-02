@@ -28,6 +28,8 @@ gateway:
       target-uri: "http://localhost:18132"
     - path-prefix: "/api/v1/iam"
       target-uri: "http://localhost:8090"
+    - path-prefix: "/api/v1/credit"
+      target-uri: "http://localhost:18086"
 
 management:
   endpoints:
