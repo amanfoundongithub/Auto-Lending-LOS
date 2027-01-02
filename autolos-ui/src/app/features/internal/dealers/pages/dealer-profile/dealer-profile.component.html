@@ -70,8 +70,11 @@
     </div>
   </section>
 
-  <!-- 2-Column Grid -->
-  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+  <!-- 2-Column Grid (collapses to 1 full-width column if user cannot manage governance) -->
+  <div
+    class="grid grid-cols-1 gap-6"
+    [class.lg:grid-cols-2]="canManageGovernance()"
+  >
     <!-- Program Terms -->
     <app-section-card title="Program Terms">
       <dl class="grid grid-cols-2 gap-y-4 gap-x-4 text-sm">
@@ -104,7 +107,8 @@
       </dl>
     </app-section-card>
 
-    <!-- Governance Override -->
+    <!-- Governance Override (RISK_MANAGER & ADMIN only) -->
+    @if (canManageGovernance()) {
     <app-section-card title="Governance & Status Override">
       <form [formGroup]="governanceForm" (ngSubmit)="onUpdateGovernance()" class="space-y-4">
         <div class="grid grid-cols-2 gap-3">
@@ -153,6 +157,7 @@
         </div>
       </form>
     </app-section-card>
+    }
   </div>
   }
 </div>

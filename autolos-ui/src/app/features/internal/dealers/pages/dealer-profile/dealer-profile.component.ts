@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import {Component, computed, inject, signal} from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DealerService } from '../../dealer.service';
 import {SectionCardComponent} from '../../../../../shared/ui/section-card/section-card.component';
@@ -9,6 +9,8 @@ import {
   DealerStatus,
   DealerTier, UpdateGovernanceRequest
 } from '../../../../../shared/models/dealer.model';
+import {AuthService} from '../../../../../core/auth/auth.service';
+import {DEALER_ROLES} from '../../../../../shared/models/auth.model';
 
 
 @Component({
@@ -21,6 +23,16 @@ import {
 export class DealerProfileComponent {
   private readonly fb = inject(FormBuilder);
   private readonly dealerService = inject(DealerService);
+
+  private readonly auth = inject(AuthService);
+
+  readonly canManageGovernance = computed(() => {
+    this.auth.currentUser();
+    return this.auth.hasAnyRole([
+      DEALER_ROLES.RISK_MANAGER,
+      DEALER_ROLES.ADMIN,
+    ]);
+  });
 
   readonly statuses: DealerStatus[] = ['ACTIVE', 'PROBATION', 'SUSPENDED', 'TERMINATED'];
   readonly tiers: DealerTier[] = ['PLATINUM', 'GOLD', 'STANDARD', 'RESTRICTED'];
