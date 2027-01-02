@@ -12,7 +12,11 @@
 
   <!-- Pull Form -->
   <app-section-card title="Applicant Details">
-    <form [formGroup]="form" (ngSubmit)="onSubmit()" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
+    <form
+      [formGroup]="form"
+      (ngSubmit)="onSubmit()"
+      class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 items-end"
+    >
       <div>
         <label for="applicantTaxId">Applicant Tax ID *</label>
         <input
@@ -20,6 +24,7 @@
           type="text"
           formControlName="applicantTaxId"
           placeholder="e.g. 123-45-6789"
+          class="font-mono"
         />
         @if (form.controls.applicantTaxId.invalid && form.controls.applicantTaxId.touched) {
         <p class="field-error">Required.</p>
@@ -67,54 +72,120 @@
 
   <!-- Report Result -->
   @if (report(); as r) {
-  <!-- Summary Banner -->
-  <section class="bg-white border border-brand-slate-border rounded-card p-5 shadow-card flex flex-wrap items-center justify-between gap-4">
-    <div>
-      <div class="flex items-center gap-3">
-        <h2 class="text-2xl font-bold text-brand-slate-text-primary">{{ r.creditScore }}</h2>
-        <app-status-badge [label]="r.creditTier" [variant]="tierVariant(r.creditTier)" />
-        @if (r.hasBankruptcy) {
-        <app-status-badge label="BANKRUPTCY" variant="danger" />
-        }
-      </div>
-      <p class="text-xs text-brand-slate-text-secondary mt-1">
-        Report ID: <span class="font-mono text-brand-slate-text-primary">{{ r.reportId }}</span>
-        · Tax ID: <span class="font-mono text-brand-slate-text-primary">{{ r.applicantTaxId }}</span>
-      </p>
-    </div>
+  <!-- KPI Summary Strip -->
+  <section class="bg-white border border-brand-slate-border rounded-card shadow-card overflow-hidden">
+    <div class="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-brand-slate-border">
+      <!-- Score Hero (5 cols) -->
+      <div class="lg:col-span-5 p-5 flex flex-col justify-between gap-3">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-brand-slate-text-secondary">
+              Credit Score
+            </div>
+            <div class="flex items-center gap-3 mt-1">
+                <span class="text-3xl font-bold tracking-tight text-brand-slate-text-primary tabular-nums">
+                  {{ r.creditScore }}
+                </span>
+              <app-status-badge [label]="r.creditTier" [variant]="tierVariant(r.creditTier)" />
+            </div>
+          </div>
+          <div class="text-right text-[11px] text-brand-slate-text-secondary">
+            <div class="font-mono font-medium text-brand-slate-text-primary">{{ r.reportId }}</div>
+            <div class="mt-0.5">Tax ID: <span class="font-mono">{{ r.applicantTaxId }}</span></div>
+          </div>
+        </div>
 
-    <div class="flex gap-6 text-right text-xs text-brand-slate-text-secondary">
-      <div>
-        <div class="uppercase tracking-wider">Monthly Debt</div>
-        <div class="text-base font-bold text-brand-slate-text-primary mt-0.5">
+        <!-- 300-850 Score Gauge -->
+        <div class="space-y-1">
+          <div class="relative h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+            <div
+              class="h-full rounded-full transition-all duration-500"
+              [class]="scoreBarColor(r.creditTier)"
+              [style.width.%]="scorePercent(r.creditScore)"
+            ></div>
+          </div>
+          <div class="flex justify-between text-[10px] font-mono text-brand-slate-text-muted">
+            <span>300</span>
+            <span>580</span>
+            <span>670</span>
+            <span>740</span>
+            <span>850</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Monthly Debt (3 cols) -->
+      <div class="lg:col-span-3 p-5 flex flex-col justify-center">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-brand-slate-text-secondary">
+          Monthly Debt
+        </div>
+        <div class="text-2xl font-bold text-brand-slate-text-primary mt-1 tabular-nums">
           {{ r.totalMonthlyDebtObligations | currency }}
         </div>
+        <div class="text-xs text-brand-slate-text-secondary mt-0.5">
+          Across {{ r.tradelines.length }} tradeline{{ r.tradelines.length === 1 ? '' : 's' }}
+        </div>
       </div>
-      <div>
-        <div class="uppercase tracking-wider">Open Auto Loans</div>
-        <div class="text-base font-bold text-brand-slate-text-primary mt-0.5">
+
+      <!-- Open Auto Loans (2 cols) -->
+      <div class="lg:col-span-2 p-5 flex flex-col justify-center">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-brand-slate-text-secondary">
+          Open Auto
+        </div>
+        <div class="text-2xl font-bold text-brand-slate-text-primary mt-1 tabular-nums">
           {{ r.openAutoLoansCount }}
         </div>
+        <div class="text-xs text-brand-slate-text-secondary mt-0.5">Active loans</div>
+      </div>
+
+      <!-- Bankruptcy Status (2 cols) -->
+      <div class="lg:col-span-2 p-5 flex flex-col justify-center">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-brand-slate-text-secondary">
+          Bankruptcy
+        </div>
+        <div class="mt-2">
+          @if (r.hasBankruptcy) {
+          <app-status-badge label="YES" variant="danger" />
+          } @else {
+          <app-status-badge label="NONE" variant="success" />
+          }
+        </div>
+        <div class="text-xs text-brand-slate-text-secondary mt-1.5">Public record</div>
       </div>
     </div>
   </section>
 
   <!-- Derogatory Remarks -->
   @if (r.derogatoryRemarks?.length) {
-  <div class="p-4 rounded-card bg-amber-50 border border-amber-200 text-amber-900 text-sm space-y-1.5">
-    <div class="font-semibold">Derogatory Remarks ({{ r.derogatoryRemarks.length }})</div>
-    <ul class="list-disc list-inside space-y-0.5 text-xs">
+  <section class="p-4 rounded-card bg-amber-50 border border-amber-200 space-y-2.5">
+    <div class="flex items-center justify-between">
+      <h3 class="text-sm font-semibold text-amber-950">
+        Derogatory Remarks ({{ r.derogatoryRemarks.length }})
+      </h3>
+      <span class="text-[11px] font-medium text-amber-800 uppercase tracking-wider">
+            Review Required
+          </span>
+    </div>
+    <div class="space-y-2">
       @for (remark of r.derogatoryRemarks; track remark) {
-      <li>{{ remark }}</li>
+      @let parsed = splitRemark(remark);
+      <div class="flex flex-wrap items-center gap-2 text-xs text-amber-900">
+        @if (parsed.code) {
+        <span class="px-2 py-0.5 rounded bg-amber-100 border border-amber-300/70 font-mono font-semibold text-amber-950">
+                  {{ parsed.code }}
+                </span>
+        }
+        <span>{{ parsed.text }}</span>
+      </div>
       }
-    </ul>
-  </div>
+    </div>
+  </section>
   }
 
   <!-- Tradelines Table -->
   <app-section-card title="Tradelines ({{ r.tradelines.length }})">
     @if (r.tradelines.length === 0) {
-    <p class="text-sm text-brand-slate-text-secondary py-4 text-center">
+    <p class="text-sm text-brand-slate-text-secondary py-6 text-center">
       No tradelines returned on this report.
     </p>
     } @else {
@@ -131,29 +202,48 @@
         </thead>
         <tbody class="divide-y divide-brand-slate-border">
         @for (item of r.tradelines; track $index) {
-        <tr class="hover:bg-slate-50/70 transition-colors">
+        <tr
+          class="transition-colors"
+          [class]="item.pastDueMonthsCount > 0 ? 'bg-rose-50/40 hover:bg-rose-50/70' : 'hover:bg-slate-50/70'"
+        >
           <td class="py-3 pr-4 font-medium text-brand-slate-text-primary">
             {{ item.creditorName }}
           </td>
           <td class="py-3 px-4">
             <app-status-badge [label]="item.accountType" variant="info" />
           </td>
-          <td class="py-3 px-4 text-right font-mono text-brand-slate-text-primary">
+          <td class="py-3 px-4 text-right font-mono tabular-nums text-brand-slate-text-primary">
             {{ item.balance | currency }}
           </td>
-          <td class="py-3 px-4 text-right font-mono text-brand-slate-text-primary">
+          <td class="py-3 px-4 text-right font-mono tabular-nums text-brand-slate-text-primary">
             {{ item.monthlyPayment | currency }}
           </td>
           <td class="py-3 pl-4 text-right">
             @if (item.pastDueMonthsCount > 0) {
-            <span class="font-semibold text-rose-600">{{ item.pastDueMonthsCount }}</span>
+            <span class="inline-flex items-center justify-center min-w-[24px] px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-xs font-bold tabular-nums">
+                        {{ item.pastDueMonthsCount }}
+                      </span>
             } @else {
-            <span class="text-brand-slate-text-secondary">0</span>
+            <span class="text-brand-slate-text-secondary tabular-nums">0</span>
             }
           </td>
         </tr>
         }
         </tbody>
+        <tfoot>
+        <tr class="border-t-2 border-brand-slate-border bg-slate-50/60 text-xs font-semibold text-brand-slate-text-primary">
+          <td class="py-3 pr-4 uppercase tracking-wider text-brand-slate-text-secondary" colspan="2">
+            Total
+          </td>
+          <td class="py-3 px-4 text-right font-mono tabular-nums">
+            {{ totalTradelineBalance() | currency }}
+          </td>
+          <td class="py-3 px-4 text-right font-mono tabular-nums">
+            {{ totalTradelinePayment() | currency }}
+          </td>
+          <td class="py-3 pl-4"></td>
+        </tr>
+        </tfoot>
       </table>
     </div>
     }
@@ -165,18 +255,36 @@
   <app-section-card title="Session Pull History ({{ sessionHistory().length }})">
     <div class="divide-y divide-brand-slate-border text-sm">
       @for (entry of sessionHistory(); track entry.report.reportId) {
+      @let isSelected = report()?.reportId === entry.report.reportId;
       <button
         type="button"
         (click)="selectFromHistory(entry)"
-        class="w-full flex items-center justify-between py-2.5 px-2 hover:bg-slate-50 text-left cursor-pointer"
+        class="w-full flex items-center justify-between py-2.5 px-3 rounded-lg text-left transition-colors cursor-pointer"
+        [class]="isSelected ? 'bg-brand-indigo-light/50' : 'hover:bg-slate-50'"
       >
-        <div>
-          <span class="font-semibold text-brand-slate-text-primary">{{ entry.applicantName }}</span>
-          <span class="text-xs font-mono text-brand-slate-text-secondary ml-2">{{ entry.report.reportId }}</span>
+        <div class="flex items-center gap-2.5 min-w-0">
+              <span
+                class="w-2 h-2 rounded-full shrink-0"
+                [class]="isSelected ? 'bg-brand-indigo' : 'bg-slate-300'"
+              ></span>
+          <span class="font-semibold text-brand-slate-text-primary truncate">
+                {{ entry.applicantName }}
+              </span>
+          <span class="text-xs font-mono text-brand-slate-text-secondary">
+                {{ entry.report.reportId }}
+              </span>
         </div>
-        <div class="flex items-center gap-3 text-xs">
-          <span class="font-bold text-brand-slate-text-primary">{{ entry.report.creditScore }}</span>
-          <span class="text-brand-slate-text-secondary">{{ entry.pulledAt }}</span>
+        <div class="flex items-center gap-3 text-xs shrink-0">
+          <app-status-badge
+            [label]="entry.report.creditTier"
+            [variant]="tierVariant(entry.report.creditTier)"
+          />
+          <span class="font-bold tabular-nums text-brand-slate-text-primary w-8 text-right">
+                {{ entry.report.creditScore }}
+              </span>
+          <span class="text-brand-slate-text-secondary font-mono w-16 text-right">
+                {{ entry.pulledAt }}
+              </span>
         </div>
       </button>
       }

@@ -1,5 +1,5 @@
 import { CurrencyPipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CreditService } from '../../credit.service';
 import {
@@ -43,6 +43,20 @@ export class BureauPullComponent {
     dateOfBirth: ['', [Validators.required]],
   });
 
+  /** Total balance across all returned tradelines */
+  readonly totalTradelineBalance = computed(() => {
+    const r = this.report();
+    if (!r) return 0;
+    return r.tradelines.reduce((sum, t) => sum + (Number(t.balance) || 0), 0);
+  });
+
+  /** Total monthly payment across all returned tradelines */
+  readonly totalTradelinePayment = computed(() => {
+    const r = this.report();
+    if (!r) return 0;
+    return r.tradelines.reduce((sum, t) => sum + (Number(t.monthlyPayment) || 0), 0);
+  });
+
   onSubmit(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
@@ -65,7 +79,11 @@ export class BureauPullComponent {
         this.report.set(res);
         this.sessionHistory.update((history) => [
           {
-            pulledAt: new Date().toLocaleTimeString(),
+            pulledAt: new Date().toLocaleTimeString([], {
+              hour: '2-digit',
+              minute: '2-digit',
+              second: '2-digit',
+            }),
             applicantName: `${payload.firstName} ${payload.lastName}`,
             report: res,
           },
@@ -89,17 +107,42 @@ export class BureauPullComponent {
     this.errorMessage.set(null);
   }
 
+  /** Normalized position (0–100%) on a 300–850 credit score scale */
+  scorePercent(score: number): number {
+    const clamped = Math.min(850, Math.max(300, score));
+    return ((clamped - 300) / 550) * 100;
+  }
+
+  scoreBarColor(tier: string): string {
+    const variant = this.tierVariant(tier);
+    if (variant === 'success') return 'bg-emerald-500';
+    if (variant === 'info') return 'bg-brand-indigo';
+    if (variant === 'warning') return 'bg-amber-500';
+    return 'bg-rose-500';
+  }
+
+  /** Fixed ordering: check NEAR before PRIME so NEAR_PRIME isn't green */
   tierVariant(tier: string): 'success' | 'info' | 'warning' | 'danger' {
     const normalized = (tier || '').toUpperCase();
-    if (normalized.includes('SUPER') || normalized.includes('PRIME')) {
-      return 'success';
-    }
     if (normalized.includes('NEAR')) {
       return 'info';
     }
     if (normalized.includes('SUB')) {
       return 'warning';
     }
+    if (normalized.includes('SUPER') || normalized.includes('PRIME')) {
+      return 'success';
+    }
     return 'danger';
+  }
+
+  /** Splits "LATE_PAYMENT_30_DAYS: Reported within last 12 months" cleanly */
+  splitRemark(remark: string): { code: string | null; text: string } {
+    const idx = remark.indexOf(':');
+    if (idx === -1) return { code: null, text: remark };
+    return {
+      code: remark.slice(0, idx).trim(),
+      text: remark.slice(idx + 1).trim(),
+    };
   }
 }
