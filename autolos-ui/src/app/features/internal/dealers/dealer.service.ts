@@ -18,7 +18,8 @@ import {
   UpdateGovernanceRequest
 } from '../../../shared/models/dealer.model';
 import {
-  Observable
+  Observable,
+  of
 } from 'rxjs';
 
 @Injectable({
@@ -63,6 +64,15 @@ export class DealerService {
       `${this.baseUrl}/${encodeURIComponent(dealerId)}/governance`,
       request
     );
+  }
+
+  search(query: string): Observable<DealerDocument[]> {
+    const trimmed = query.trim();
+    if (!trimmed) {
+      return of([]);
+    }
+    const params = new HttpParams().set('q', trimmed);
+    return this.http.get<DealerDocument[]>(this.baseUrl, { params });
   }
 
 }

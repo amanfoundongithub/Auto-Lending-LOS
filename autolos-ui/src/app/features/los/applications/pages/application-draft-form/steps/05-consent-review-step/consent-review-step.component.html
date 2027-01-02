@@ -1,0 +1,94 @@
+<div class="px-6 py-4 border-b border-brand-slate-border">
+  <h2 class="text-base font-semibold text-brand-slate-text-primary">Consent & Review</h2>
+</div>
+
+<div class="p-6 space-y-6">
+  <!-- Read-Only Summary Strip -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-xl bg-slate-50 border border-brand-slate-border">
+    <div>
+      <div class="text-[11px] font-semibold uppercase tracking-wider text-brand-slate-text-secondary">
+        Dealer / Rooftop
+      </div>
+      <div class="text-sm font-semibold text-brand-slate-text-primary font-mono mt-0.5">
+        {{ selectedDealer()?.legalBusinessName || dealerId() || '—' }}
+        <span class="text-xs font-normal text-brand-slate-text-secondary block">
+          {{ dealerId() }} · {{ branchCode() || '—' }}
+        </span>
+      </div>
+    </div>
+
+    <div>
+      <div class="text-[11px] font-semibold uppercase tracking-wider text-brand-slate-text-secondary">
+        Applicant
+      </div>
+      <div class="text-sm font-semibold text-brand-slate-text-primary mt-0.5">
+        {{ primaryApplicantName() }}
+        @if (coApplicantCount() > 0) {
+        <span class="text-xs font-normal text-brand-slate-text-secondary">
+            (+{{ coApplicantCount() }} co-app)
+          </span>
+        }
+      </div>
+    </div>
+
+    <div>
+      <div class="text-[11px] font-semibold uppercase tracking-wider text-brand-slate-text-secondary">
+        Vehicle
+      </div>
+      <div class="text-sm font-semibold text-brand-slate-text-primary mt-0.5">
+        {{ vehicle().year }}
+        {{ vehicle().manufacturer }}
+        {{ vehicle().model }}
+      </div>
+    </div>
+
+    <div>
+      <div class="text-[11px] font-semibold uppercase tracking-wider text-brand-slate-text-secondary">
+        Selected Loan ({{ scenarioCount() }} scenario{{ scenarioCount() === 1 ? '' : 's' }})
+      </div>
+      @if (selectedScenario(); as sel) {
+      <div class="text-sm font-semibold text-brand-slate-text-primary mt-0.5 tabular-nums">
+        {{ estimatedLoanAmount(sel) | currency:'USD':'symbol':'1.0-0' }}
+        <span class="text-xs font-normal text-brand-slate-text-secondary">
+            ({{ sel.requestedTermMonths }} mo @ {{ sel.dealerProposedApr }}% APR)
+          </span>
+      </div>
+      }
+    </div>
+  </div>
+
+  <!-- Consent Checkboxes -->
+  <div [formGroup]="consentGroup()" class="space-y-4 pt-2 border-t border-brand-slate-border">
+    <label class="flex items-start gap-3 cursor-pointer">
+      <input
+        type="checkbox"
+        formControlName="creditPullConsentGranted"
+        class="w-4 h-4 mt-0.5 rounded accent-brand-indigo"
+      />
+      <div>
+        <div class="text-sm font-medium text-brand-slate-text-primary">
+          Credit pull consent granted by applicant
+        </div>
+        <div class="text-xs text-brand-slate-text-secondary">
+          Recorded with timestamp and user attribution on draft save.
+        </div>
+      </div>
+    </label>
+
+    <label class="flex items-start gap-3 cursor-pointer">
+      <input
+        type="checkbox"
+        formControlName="eSignConsentGranted"
+        class="w-4 h-4 mt-0.5 rounded accent-brand-indigo"
+      />
+      <div>
+        <div class="text-sm font-medium text-brand-slate-text-primary">
+          E-Sign consent granted by applicant
+        </div>
+        <div class="text-xs text-brand-slate-text-secondary">
+          Acknowledged and confirmed by sales representative.
+        </div>
+      </div>
+    </label>
+  </div>
+</div>

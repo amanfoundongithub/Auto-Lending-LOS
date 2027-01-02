@@ -1,0 +1,105 @@
+<div class="px-6 py-4 border-b border-brand-slate-border">
+  <h2 class="text-base font-semibold text-brand-slate-text-primary">Deal Structure</h2>
+</div>
+
+<div class="p-6 space-y-5">
+  <!-- Scenario Pills -->
+  <div class="flex flex-wrap items-center gap-2.5">
+    @for (sGroup of dealStructureArray().controls; track $index) {
+    <button
+      type="button"
+      (click)="selectScenarioTab($index)"
+      class="px-3.5 py-1.5 rounded-full text-xs font-semibold border flex items-center gap-2 transition-colors cursor-pointer"
+      [class.border-brand-indigo]="activeScenarioIndex() === $index"
+      [class.bg-indigo-50]="activeScenarioIndex() === $index"
+      [class.text-brand-indigo]="activeScenarioIndex() === $index"
+      [class.border-brand-slate-border]="activeScenarioIndex() !== $index"
+      [class.bg-white]="activeScenarioIndex() !== $index"
+      [class.text-brand-slate-text-secondary]="activeScenarioIndex() !== $index"
+    >
+        <span class="font-mono">
+          {{ sGroup.get('scenarioId')?.value || 'SCENARIO-' + ($index + 1) }}
+        </span>
+      @if (sGroup.get('selected')?.value) {
+      <span class="px-1.5 py-0.5 rounded bg-brand-indigo text-white text-[10px]">
+            Selected
+          </span>
+      }
+    </button>
+    }
+
+    <button
+      type="button"
+      (click)="onAddScenario()"
+      class="px-3.5 py-1.5 rounded-full text-xs font-medium border border-dashed border-slate-300 text-brand-slate-text-secondary hover:border-brand-indigo hover:text-brand-indigo transition-colors cursor-pointer"
+    >
+      + Add Scenario
+    </button>
+  </div>
+
+  <!-- Active Scenario Fields -->
+  <div class="space-y-5">
+    @for (sGroup of dealStructureArray().controls; track $index) {
+    @if (activeScenarioIndex() === $index) {
+    <div [formGroup]="sGroup" class="space-y-5">
+      <div class="px-4 py-2.5 rounded-lg border border-brand-slate-border bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+        <label class="flex items-center gap-2.5 text-sm font-medium text-brand-slate-text-primary cursor-pointer mb-0">
+          <input
+            type="radio"
+            [checked]="sGroup.get('selected')?.value"
+            (change)="setSelectedScenario($index)"
+            class="w-4 h-4 accent-brand-indigo"
+          />
+          <span>Set as Selected Scenario for Underwriting</span>
+        </label>
+
+        @if (dealStructureArray().length > 1) {
+        <button
+          type="button"
+          (click)="onRemoveScenario($index)"
+          class="text-xs font-medium text-rose-600 hover:text-rose-700 cursor-pointer"
+        >
+          Delete Scenario
+        </button>
+        }
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div class="form-field">
+          <label [for]="'scenarioId-' + $index">Scenario ID *</label>
+          <input [id]="'scenarioId-' + $index" type="text" formControlName="scenarioId" class="font-mono" />
+        </div>
+        <div class="form-field">
+          <label [for]="'sellingPrice-' + $index">Selling Price ($) *</label>
+          <input [id]="'sellingPrice-' + $index" type="number" formControlName="vehicleSellingPrice" />
+        </div>
+        <div class="form-field">
+          <label [for]="'downPayment-' + $index">Cash Down Payment ($) *</label>
+          <input [id]="'downPayment-' + $index" type="number" formControlName="cashDownPayment" />
+        </div>
+        <div class="form-field">
+          <label [for]="'term-' + $index">Term (Months) *</label>
+          <input [id]="'term-' + $index" type="number" formControlName="requestedTermMonths" />
+        </div>
+        <div class="form-field">
+          <label [for]="'apr-' + $index">Proposed APR (%) *</label>
+          <input [id]="'apr-' + $index" type="number" step="0.01" formControlName="dealerProposedApr" />
+        </div>
+        <div class="form-field">
+          <label [for]="'markup-' + $index">Dealer Markup (bps) *</label>
+          <input [id]="'markup-' + $index" type="number" formControlName="dealerMarkupBps" />
+        </div>
+        <div class="form-field">
+          <label [for]="'docFee-' + $index">Doc Fee ($) *</label>
+          <input [id]="'docFee-' + $index" type="number" formControlName="documentationFee" />
+        </div>
+        <div class="form-field">
+          <label [for]="'taxFee-' + $index">Reg & Tax Fee ($) *</label>
+          <input [id]="'taxFee-' + $index" type="number" formControlName="registrationAndTaxFee" />
+        </div>
+      </div>
+    </div>
+    }
+    }
+  </div>
+</div>

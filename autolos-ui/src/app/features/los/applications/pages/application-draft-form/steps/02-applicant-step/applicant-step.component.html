@@ -1,0 +1,497 @@
+<div class="px-6 py-4 border-b border-brand-slate-border flex items-center justify-between">
+  <h2 class="text-base font-semibold text-brand-slate-text-primary">Applicants</h2>
+</div>
+
+<div class="p-6 space-y-6">
+  <!-- Primary Applicant Accordion -->
+  <div class="border border-brand-slate-border rounded-xl overflow-visible">
+    <button
+      type="button"
+      (click)="expandedPrimary.set(!expandedPrimary())"
+      class="w-full px-4 py-3 bg-slate-50 flex items-center justify-between text-left cursor-pointer rounded-t-xl"
+    >
+      <div class="flex items-center gap-2.5">
+        <span class="text-sm font-semibold text-brand-slate-text-primary">
+          Primary Applicant — {{ primaryDisplayName }}
+        </span>
+        <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-indigo-100 text-brand-indigo">
+          Primary
+        </span>
+      </div>
+      <span class="text-xs text-brand-slate-text-secondary">
+        {{ expandedPrimary() ? 'Collapse' : 'Expand' }}
+      </span>
+    </button>
+
+    @if (expandedPrimary()) {
+    <div class="p-5 space-y-5">
+      <!-- Entry Mode Segmented Toggle -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="inline-flex rounded-lg border border-brand-slate-border bg-slate-50 p-0.5">
+          <button
+            type="button"
+            (click)="setPrimaryMode('SEARCH')"
+            class="px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer"
+            [class.bg-white]="primaryMode() === 'SEARCH'"
+            [class.text-brand-indigo]="primaryMode() === 'SEARCH'"
+            [class.shadow-sm]="primaryMode() === 'SEARCH'"
+            [class.text-brand-slate-text-secondary]="primaryMode() !== 'SEARCH'"
+          >
+            Search Existing Customer
+          </button>
+          <button
+            type="button"
+            (click)="setPrimaryMode('MANUAL')"
+            class="px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer"
+            [class.bg-white]="primaryMode() === 'MANUAL'"
+            [class.text-brand-indigo]="primaryMode() === 'MANUAL'"
+            [class.shadow-sm]="primaryMode() === 'MANUAL'"
+            [class.text-brand-slate-text-secondary]="primaryMode() !== 'MANUAL'"
+          >
+            Enter Manually
+          </button>
+        </div>
+      </div>
+
+      <!-- Customer Search Box -->
+      @if (primaryMode() === 'SEARCH') {
+      <div class="relative form-field">
+        <label for="primaryCustomerSearch">Search Customer in System</label>
+
+        @if (selectedPrimaryCustomer(); as cust) {
+        <div class="px-4 py-3 rounded-lg border border-indigo-200 bg-indigo-50/50 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="text-sm font-semibold text-brand-slate-text-primary">
+              {{ cust.firstName }} {{ cust.lastName }}
+            </div>
+            <div class="text-xs text-brand-slate-text-secondary font-mono mt-0.5">
+              {{ cust.id }}
+              @if (toFirstString(cust.email); as email) { · {{ email }} }
+              @if (toFirstString(cust.phoneNumber); as phone) { · {{ phone }} }
+            </div>
+          </div>
+          <button
+            type="button"
+            (click)="clearPrimaryCustomer()"
+            class="text-xs font-semibold text-brand-indigo hover:underline cursor-pointer"
+          >
+            Change
+          </button>
+        </div>
+        } @else {
+        <div class="relative">
+          <input
+            id="primaryCustomerSearch"
+            type="text"
+            [formControl]="primarySearchControl"
+            (focus)="onPrimarySearchFocus()"
+            (blur)="closePrimaryDropdownDelayed()"
+            autocomplete="off"
+            placeholder="Search by name, email, phone, or customer ID..."
+            class="pr-20"
+          />
+          @if (primarySearching()) {
+          <span class="text-xs text-brand-slate-text-secondary absolute right-3 top-1/2 -translate-y-1/2">
+            Searching...
+          </span>
+          }
+        </div>
+
+        @if (showPrimaryDropdown()) {
+        <div class="absolute left-0 right-0 top-full mt-1.5 z-30 bg-white border border-brand-slate-border rounded-xl shadow-lg max-h-60 overflow-y-auto divide-y divide-slate-100">
+          @if (primarySearching()) {
+          <div class="px-4 py-3 text-sm text-brand-slate-text-secondary">
+            Searching customers...
+          </div>
+          } @else if (primaryResults().length === 0) {
+          <div class="px-4 py-3 text-sm text-brand-slate-text-secondary flex items-center justify-between gap-3">
+            <span>No matching customers found.</span>
+            <button
+              type="button"
+              (mousedown)="setPrimaryMode('MANUAL')"
+              class="text-xs font-semibold text-brand-indigo hover:underline cursor-pointer"
+            >
+              Enter manually instead
+            </button>
+          </div>
+          } @else {
+          @for (item of primaryResults(); track item.id) {
+          <button
+            type="button"
+            (mousedown)="selectPrimaryCustomer(item)"
+            class="w-full px-4 py-3 text-left hover:bg-indigo-50/70 transition-colors cursor-pointer"
+          >
+            <div class="text-sm font-semibold text-brand-slate-text-primary">
+              {{ item.firstName }} {{ item.lastName }}
+            </div>
+            <div class="text-xs text-brand-slate-text-secondary font-mono mt-0.5">
+              {{ item.id }}
+              @if (toFirstString(item.email); as email) { · {{ email }} }
+              @if (toFirstString(item.phoneNumber); as phone) { · {{ phone }} }
+            </div>
+          </button>
+          }
+          }
+        </div>
+        }
+        }
+      </div>
+      }
+
+      <!-- Primary Applicant Form Fields -->
+      <div [formGroup]="primaryApplicantGroup()" class="space-y-5">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="form-field">
+            <label for="firstName">First Name *</label>
+            <input id="firstName" type="text" formControlName="firstName" />
+          </div>
+          <div class="form-field">
+            <label for="lastName">Last Name *</label>
+            <input id="lastName" type="text" formControlName="lastName" />
+          </div>
+          <div class="form-field">
+            <label for="dateOfBirth">Date of Birth *</label>
+            <input id="dateOfBirth" type="date" formControlName="dateOfBirth" />
+          </div>
+          <div class="form-field">
+            <label for="taxIdentifier">Tax ID / SSN / PAN *</label>
+            <input id="taxIdentifier" type="text" formControlName="taxIdentifier" class="font-mono" />
+          </div>
+          <div class="form-field">
+            <label for="email">Email *</label>
+            <input id="email" type="email" formControlName="email" />
+          </div>
+          <div class="form-field">
+            <label for="mobileNumber">Mobile Number *</label>
+            <input id="mobileNumber" type="text" formControlName="mobileNumber" />
+          </div>
+          <div class="form-field">
+            <label for="monthlyHousingExpense">Monthly Housing Expense ($) *</label>
+            <input id="monthlyHousingExpense" type="number" formControlName="monthlyHousingExpense" />
+          </div>
+        </div>
+
+        <div formGroupName="currentAddress" class="pt-4 border-t border-brand-slate-border">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-brand-slate-text-secondary mb-3">
+            Current Address
+          </h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="form-field md:col-span-2">
+              <label for="addressLine1">Address Line 1 *</label>
+              <input id="addressLine1" type="text" formControlName="addressLine1" />
+            </div>
+            <div class="form-field md:col-span-2">
+              <label for="addressLine2">Address Line 2</label>
+              <input id="addressLine2" type="text" formControlName="addressLine2" />
+            </div>
+            <div class="form-field">
+              <label for="city">City *</label>
+              <input id="city" type="text" formControlName="city" />
+            </div>
+            <div class="form-field">
+              <label for="state">State *</label>
+              <input id="state" type="text" formControlName="state" />
+            </div>
+            <div class="form-field">
+              <label for="postalCode">Postal Code *</label>
+              <input id="postalCode" type="text" formControlName="postalCode" class="font-mono" />
+            </div>
+            <div class="form-field">
+              <label for="country">Country *</label>
+              <input id="country" type="text" formControlName="country" />
+            </div>
+          </div>
+        </div>
+
+        <div formGroupName="employment" class="pt-4 border-t border-brand-slate-border">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-brand-slate-text-secondary mb-3">
+            Employment & Income
+          </h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="form-field">
+              <label for="employmentStatus">Employment Status *</label>
+              <select id="employmentStatus" formControlName="employmentStatus">
+                @for (s of employmentStatuses; track s) {
+                <option [value]="s">{{ s }}</option>
+                }
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="employerName">Employer Name *</label>
+              <input id="employerName" type="text" formControlName="employerName" />
+            </div>
+            <div class="form-field">
+              <label for="designation">Designation</label>
+              <input id="designation" type="text" formControlName="designation" />
+            </div>
+            <div class="form-field">
+              <label for="employerPhone">Employer Phone</label>
+              <input id="employerPhone" type="text" formControlName="employerPhone" />
+            </div>
+            <div class="form-field">
+              <label for="monthsOnJob">Months on Job *</label>
+              <input id="monthsOnJob" type="number" formControlName="monthsOnJob" />
+            </div>
+            <div class="form-field">
+              <label for="statedGrossMonthlyIncome">Gross Monthly Income ($) *</label>
+              <input id="statedGrossMonthlyIncome" type="number" formControlName="statedGrossMonthlyIncome" />
+            </div>
+            <div class="form-field">
+              <label for="otherMonthlyIncome">Other Monthly Income ($)</label>
+              <input id="otherMonthlyIncome" type="number" formControlName="otherMonthlyIncome" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    }
+  </div>
+
+  <!-- Co-Applicants Section -->
+  <div class="pt-2 border-t border-brand-slate-border space-y-4">
+    <div class="flex items-center justify-between pt-4">
+      <h3 class="text-sm font-semibold text-brand-slate-text-primary">
+        Co-Applicants ({{ coApplicantsArray().length }})
+      </h3>
+      <button
+        type="button"
+        (click)="onAddCoApplicant()"
+        class="px-3.5 py-1.5 rounded-lg border border-brand-indigo text-brand-indigo text-xs font-semibold hover:bg-indigo-50 transition-colors cursor-pointer"
+      >
+        + Add Co-Applicant
+      </button>
+    </div>
+
+    @if (coApplicantsArray().length === 0) {
+    <p class="text-xs text-brand-slate-text-secondary">
+      No co-applicants added. Click "+ Add Co-Applicant" if this is a joint application.
+    </p>
+    }
+
+    <div class="space-y-4">
+      @for (coGroup of coApplicantsArray().controls; track $index) {
+      <div [formGroup]="coGroup" class="border border-brand-slate-border rounded-xl overflow-visible">
+        <div class="px-4 py-3 bg-slate-50 flex items-center justify-between rounded-t-xl">
+          <button
+            type="button"
+            (click)="toggleCoApplicant($index)"
+            class="text-sm font-semibold text-brand-slate-text-primary cursor-pointer"
+          >
+            Co-Applicant #{{ $index + 1 }}
+            @if (coApplicantName($index)) {
+            — {{ coApplicantName($index) }}
+            }
+          </button>
+          <div class="flex items-center gap-3">
+            <button
+              type="button"
+              (click)="toggleCoApplicant($index)"
+              class="text-xs text-brand-slate-text-secondary cursor-pointer"
+            >
+              {{ isCoApplicantExpanded($index) ? 'Collapse' : 'Expand' }}
+            </button>
+            <button
+              type="button"
+              (click)="onRemoveCoApplicant($index)"
+              class="text-xs font-medium text-rose-600 hover:text-rose-700 cursor-pointer"
+            >
+              Remove
+            </button>
+          </div>
+        </div>
+
+        @if (isCoApplicantExpanded($index)) {
+        <div class="p-5 space-y-5">
+          <!-- Co-Applicant Mode Toggle -->
+          <div class="inline-flex rounded-lg border border-brand-slate-border bg-slate-50 p-0.5">
+            <button
+              type="button"
+              (click)="setCoMode($index, 'SEARCH')"
+              class="px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer"
+              [class.bg-white]="getCoMode($index) === 'SEARCH'"
+              [class.text-brand-indigo]="getCoMode($index) === 'SEARCH'"
+              [class.shadow-sm]="getCoMode($index) === 'SEARCH'"
+              [class.text-brand-slate-text-secondary]="getCoMode($index) !== 'SEARCH'"
+            >
+              Search Existing Customer
+            </button>
+            <button
+              type="button"
+              (click)="setCoMode($index, 'MANUAL')"
+              class="px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer"
+              [class.bg-white]="getCoMode($index) === 'MANUAL'"
+              [class.text-brand-indigo]="getCoMode($index) === 'MANUAL'"
+              [class.shadow-sm]="getCoMode($index) === 'MANUAL'"
+              [class.text-brand-slate-text-secondary]="getCoMode($index) !== 'MANUAL'"
+            >
+              Enter Manually
+            </button>
+          </div>
+
+          @if (getCoMode($index) === 'SEARCH') {
+          <div class="relative form-field">
+            <label [for]="'co-search-' + $index">Search Co-Applicant in System</label>
+
+            @if (selectedCoCustomers()[$index]; as coCust) {
+            <div class="px-4 py-3 rounded-lg border border-indigo-200 bg-indigo-50/50 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div class="text-sm font-semibold text-brand-slate-text-primary">
+                  {{ coCust.firstName }} {{ coCust.lastName }}
+                </div>
+                <div class="text-xs text-brand-slate-text-secondary font-mono mt-0.5">
+                  {{ coCust.id }}
+                  @if (toFirstString(coCust.email); as email) { · {{ email }} }
+                </div>
+              </div>
+              <button
+                type="button"
+                (click)="clearCoCustomer($index)"
+                class="text-xs font-semibold text-brand-indigo hover:underline cursor-pointer"
+              >
+                Change
+              </button>
+            </div>
+            } @else {
+            <input
+              [id]="'co-search-' + $index"
+              type="text"
+              [formControl]="getCoSearchControl($index)"
+              (focus)="onCoSearchFocus($index)"
+              (blur)="closeCoDropdownDelayed($index)"
+              autocomplete="off"
+              placeholder="Search by name, email, phone, or customer ID..."
+            />
+
+            @if (showCoDropdown()[$index]) {
+            <div class="absolute left-0 right-0 top-full mt-1.5 z-30 bg-white border border-brand-slate-border rounded-xl shadow-lg max-h-60 overflow-y-auto divide-y divide-slate-100">
+              @if (coSearching()[$index]) {
+              <div class="px-4 py-3 text-sm text-brand-slate-text-secondary">
+                Searching customers...
+              </div>
+              } @else if ((coResults()[$index]?.length ?? 0) === 0) {
+              <div class="px-4 py-3 text-sm text-brand-slate-text-secondary flex items-center justify-between gap-3">
+                <span>No matching customers found.</span>
+                <button
+                  type="button"
+                  (mousedown)="setCoMode($index, 'MANUAL')"
+                  class="text-xs font-semibold text-brand-indigo hover:underline cursor-pointer"
+                >
+                  Enter manually
+                </button>
+              </div>
+              } @else {
+              @for (item of coResults()[$index]; track item.id) {
+              <button
+                type="button"
+                (mousedown)="selectCoCustomer($index, item)"
+                class="w-full px-4 py-3 text-left hover:bg-indigo-50/70 transition-colors cursor-pointer"
+              >
+                <div class="text-sm font-semibold text-brand-slate-text-primary">
+                  {{ item.firstName }} {{ item.lastName }}
+                </div>
+                <div class="text-xs text-brand-slate-text-secondary font-mono mt-0.5">
+                  {{ item.id }}
+                  @if (toFirstString(item.email); as email) { · {{ email }} }
+                </div>
+              </button>
+              }
+              }
+            </div>
+            }
+            }
+          </div>
+          }
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="form-field">
+              <label [for]="'co-firstName-' + $index">First Name *</label>
+              <input [id]="'co-firstName-' + $index" type="text" formControlName="firstName" />
+            </div>
+            <div class="form-field">
+              <label [for]="'co-lastName-' + $index">Last Name *</label>
+              <input [id]="'co-lastName-' + $index" type="text" formControlName="lastName" />
+            </div>
+            <div class="form-field">
+              <label [for]="'co-dob-' + $index">Date of Birth *</label>
+              <input [id]="'co-dob-' + $index" type="date" formControlName="dateOfBirth" />
+            </div>
+            <div class="form-field">
+              <label [for]="'co-taxId-' + $index">Tax ID / SSN / PAN *</label>
+              <input [id]="'co-taxId-' + $index" type="text" formControlName="taxIdentifier" class="font-mono" />
+            </div>
+            <div class="form-field">
+              <label [for]="'co-email-' + $index">Email *</label>
+              <input [id]="'co-email-' + $index" type="email" formControlName="email" />
+            </div>
+            <div class="form-field">
+              <label [for]="'co-mobile-' + $index">Mobile Number *</label>
+              <input [id]="'co-mobile-' + $index" type="text" formControlName="mobileNumber" />
+            </div>
+            <div class="form-field">
+              <label [for]="'co-housing-' + $index">Monthly Housing Expense ($) *</label>
+              <input [id]="'co-housing-' + $index" type="number" formControlName="monthlyHousingExpense" />
+            </div>
+          </div>
+
+          <div formGroupName="currentAddress" class="pt-4 border-t border-brand-slate-border">
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-brand-slate-text-secondary mb-3">
+              Current Address
+            </h4>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="form-field md:col-span-2">
+                <label [for]="'co-addr1-' + $index">Address Line 1 *</label>
+                <input [id]="'co-addr1-' + $index" type="text" formControlName="addressLine1" />
+              </div>
+              <div class="form-field">
+                <label [for]="'co-city-' + $index">City *</label>
+                <input [id]="'co-city-' + $index" type="text" formControlName="city" />
+              </div>
+              <div class="form-field">
+                <label [for]="'co-state-' + $index">State *</label>
+                <input [id]="'co-state-' + $index" type="text" formControlName="state" />
+              </div>
+              <div class="form-field">
+                <label [for]="'co-zip-' + $index">Postal Code *</label>
+                <input [id]="'co-zip-' + $index" type="text" formControlName="postalCode" class="font-mono" />
+              </div>
+              <div class="form-field">
+                <label [for]="'co-country-' + $index">Country *</label>
+                <input [id]="'co-country-' + $index" type="text" formControlName="country" />
+              </div>
+            </div>
+          </div>
+
+          <div formGroupName="employment" class="pt-4 border-t border-brand-slate-border">
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-brand-slate-text-secondary mb-3">
+              Employment & Income
+            </h4>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="form-field">
+                <label [for]="'co-empStatus-' + $index">Employment Status *</label>
+                <select [id]="'co-empStatus-' + $index" formControlName="employmentStatus">
+                  @for (s of employmentStatuses; track s) {
+                  <option [value]="s">{{ s }}</option>
+                  }
+                </select>
+              </div>
+              <div class="form-field">
+                <label [for]="'co-employer-' + $index">Employer Name *</label>
+                <input [id]="'co-employer-' + $index" type="text" formControlName="employerName" />
+              </div>
+              <div class="form-field">
+                <label [for]="'co-months-' + $index">Months on Job *</label>
+                <input [id]="'co-months-' + $index" type="number" formControlName="monthsOnJob" />
+              </div>
+              <div class="form-field">
+                <label [for]="'co-income-' + $index">Gross Monthly Income ($) *</label>
+                <input [id]="'co-income-' + $index" type="number" formControlName="statedGrossMonthlyIncome" />
+              </div>
+            </div>
+          </div>
+        </div>
+        }
+      </div>
+      }
+    </div>
+  </div>
+</div>

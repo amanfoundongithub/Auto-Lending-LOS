@@ -1,0 +1,172 @@
+<div class="max-w-5xl mx-auto space-y-6">
+  <!-- Header -->
+  <div>
+    <p class="text-xs font-medium text-brand-slate-text-secondary mb-1">
+      LOS / Applications /
+      <span class="text-brand-slate-text-primary">
+        {{ isEditMode() ? 'Edit Draft' : 'New Draft' }}
+      </span>
+    </p>
+    <h1 class="text-2xl font-bold text-brand-slate-text-primary">
+      {{ isEditMode() ? 'Edit Application Draft' : 'New Loan Application Draft' }}
+    </h1>
+    <p class="text-sm text-brand-slate-text-secondary mt-1">
+      Capture dealer, applicant, vehicle, deal structure, and consent details to save a draft.
+    </p>
+  </div>
+
+  <!-- Horizontal 5-Step Stepper -->
+  <nav aria-label="Application steps" class="flex items-center justify-between gap-2 overflow-x-auto pb-1">
+    @for (step of steps; track step.id; let isLast = $last) {
+    <button
+      type="button"
+      (click)="goToStep(step.id)"
+      [disabled]="step.id > maxReachedStep() && step.id > currentStep()"
+      class="group relative flex items-center gap-2.5 pb-3 text-sm font-medium whitespace-nowrap transition-colors cursor-pointer disabled:cursor-not-allowed"
+      [class.text-brand-slate-text-primary]="currentStep() === step.id"
+      [class.text-brand-slate-text-secondary]="currentStep() !== step.id"
+    >
+        <span
+          class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold transition-colors"
+          [class.bg-brand-indigo]="currentStep() === step.id || step.id < currentStep()"
+          [class.text-white]="currentStep() === step.id || step.id < currentStep()"
+          [class.bg-slate-200]="step.id > currentStep()"
+          [class.text-slate-600]="step.id > currentStep()"
+        >
+          @if (step.id < currentStep()) {
+            <svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path
+                fill-rule="evenodd"
+                d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z"
+                clip-rule="evenodd"
+              />
+            </svg>
+          } @else {
+            {{ step.id }}
+          }
+        </span>
+
+      <span>{{ step.label }}</span>
+
+      @if (currentStep() === step.id) {
+      <span class="absolute bottom-0 left-0 right-0 h-0.5 bg-brand-indigo rounded-full"></span>
+      }
+    </button>
+
+    @if (!isLast) {
+    <div
+      class="flex-1 h-px min-w-4 mb-3 transition-colors"
+      [class.bg-brand-indigo]="step.id < currentStep()"
+      [class.bg-slate-200]="step.id >= currentStep()"
+    ></div>
+    }
+    }
+  </nav>
+
+  @if (errorMessage(); as error) {
+  <div class="p-4 rounded-card bg-rose-50 border border-rose-200 text-rose-800 text-sm">
+    {{ error }}
+  </div>
+  }
+
+  @if (loading()) {
+  <section class="bg-white border border-brand-slate-border rounded-card shadow-card p-8 text-center">
+    <p class="text-sm text-brand-slate-text-secondary">Loading application draft...</p>
+  </section>
+  } @else {
+  <form [formGroup]="form" (ngSubmit)="onSubmit()">
+    <section class="bg-white border border-brand-slate-border rounded-card shadow-card overflow-visible">
+      <!-- STEP 1: DEALER & ORIGINATION -->
+      @if (currentStep() === 1) {
+      <app-dealer-step
+        [dealerGroup]="form.controls.dealer"
+        [selectedDealer]="selectedDealer()"
+        (dealerChange)="onDealerChange($event)"
+      />
+      }
+
+      <!-- STEP 2: APPLICANTS -->
+      @if (currentStep() === 2) {
+      <app-applicant-step
+        [primaryApplicantGroup]="form.controls.primaryApplicant"
+        [coApplicantsArray]="coApplicants"
+        (addCoApplicant)="addCoApplicant()"
+        (removeCoApplicant)="removeCoApplicant($event)"
+      />
+      }
+
+      <!-- STEP 3: VEHICLE -->
+      @if (currentStep() === 3) {
+      <app-vehicle-step [vehicleGroup]="form.controls.vehicle" />
+      }
+
+      <!-- STEP 4: DEAL STRUCTURE -->
+      @if (currentStep() === 4) {
+      <app-deal-structure-step
+        [dealStructureArray]="dealStructure"
+        (addScenario)="addScenario()"
+        (removeScenario)="removeScenario($event)"
+      />
+      }
+
+      <!-- STEP 5: CONSENT & REVIEW -->
+      @if (currentStep() === 5) {
+      <app-consent-review-step
+        [consentGroup]="form.controls.consentRecord"
+        [selectedDealer]="selectedDealer()"
+        [dealerId]="form.controls.dealer.controls.dealerId.value"
+        [branchCode]="form.controls.dealer.controls.branchCode.value"
+        [primaryApplicantName]="primaryDisplayName()"
+        [coApplicantCount]="coApplicants.length"
+        [vehicle]="form.controls.vehicle.getRawValue()"
+        [scenarioCount]="dealStructure.length"
+        [selectedScenario]="selectedScenario"
+      />
+      }
+
+      <!-- Card Footer Navigation -->
+      <div class="px-6 py-4 bg-slate-50/50 border-t border-brand-slate-border flex items-center justify-between gap-3 rounded-b-card">
+        <div class="flex items-center gap-3">
+          @if (currentStep() === 1) {
+          <a
+            [routerLink]="isEditMode() ? ['/los/applications', applicationId()] : ['/los/applications']"
+            class="px-4 py-2 rounded-lg border border-brand-slate-border bg-white text-sm font-medium text-brand-slate-text-secondary hover:bg-slate-50"
+          >
+            Cancel
+          </a>
+          } @else {
+          <button
+            type="button"
+            (click)="prevStep()"
+            class="px-4 py-2 rounded-lg border border-brand-slate-border bg-white text-sm font-medium text-brand-slate-text-primary hover:bg-slate-50 cursor-pointer"
+          >
+            ← Back
+          </button>
+          }
+          <span class="text-xs text-brand-slate-text-secondary">
+              Step {{ currentStep() }} of {{ steps.length }}
+            </span>
+        </div>
+
+        @if (currentStep() < steps.length) {
+        <button type="button" (click)="nextStep()" class="btn-primary cursor-pointer">
+          Next →
+        </button>
+        } @else {
+        <button type="submit" [disabled]="submitting()" class="btn-primary cursor-pointer">
+          {{
+          submitting()
+          ? isEditMode()
+          ? 'Saving Draft...'
+          : 'Creating Draft...'
+          : isEditMode()
+          ? 'Save Draft Changes'
+          : 'Create Draft'
+          }}
+        </button>
+        }
+      </div>
+    </section>
+  </form>
+  }
+</div>

@@ -1,0 +1,511 @@
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  FormArray,
+  FormBuilder,
+  FormGroup,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { catchError, of } from 'rxjs';
+import { AuthService } from '../../../../../core/auth/auth.service';
+import {
+  ApplicantRecord,
+  DealRecord,
+  NewApplicationRequest,
+  UpdateApplicationRequest,
+  VehicleCondition,
+} from '../../../../../shared/models/application.model';
+import { DealerDocument } from '../../../../../shared/models/dealer.model';
+import { DealerService } from '../../../../internal/dealers/dealer.service';
+import { ApplicationService } from '../../application.service';
+import { DealerStepComponent } from './steps/01-dealer-step/dealer-step.component';
+import { ApplicantStepComponent } from './steps/02-applicant-step/applicant-step.component';
+import { VehicleStepComponent } from './steps/03-vehicle-step/vehicle-step.component';
+import { DealStructureStepComponent } from './steps/04-deal-structure-step/deal-structure-step.component';
+import { ConsentReviewStepComponent } from './steps/05-consent-review-step/consent-review-step.component';
+
+export interface WizardStep {
+  id: number;
+  label: string;
+}
+
+@Component({
+  selector: 'app-application-draft-form',
+  standalone: true,
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    DealerStepComponent,
+    ApplicantStepComponent,
+    VehicleStepComponent,
+    DealStructureStepComponent,
+    ConsentReviewStepComponent,
+  ],
+  templateUrl: './application-draft-form.component.html',
+  styleUrl: './application-draft-form.component.scss',
+})
+export class ApplicationDraftFormComponent implements OnInit {
+  private readonly fb = inject(FormBuilder);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
+  private readonly applicationService = inject(ApplicationService);
+  private readonly dealerService = inject(DealerService);
+
+  readonly steps: WizardStep[] = [
+    { id: 1, label: '1. Dealer' },
+    { id: 2, label: '2. Applicant' },
+    { id: 3, label: '3. Vehicle' },
+    { id: 4, label: '4. Deal Structure' },
+    { id: 5, label: '5. Consent & Review' },
+  ];
+
+  // Wizard State
+  readonly currentStep = signal<number>(1);
+  readonly maxReachedStep = signal<number>(1);
+  readonly selectedDealer = signal<DealerDocument | null>(null);
+
+  // Page State
+  readonly applicationId = signal<string | null>(null);
+  readonly isEditMode = signal(false);
+  readonly loading = signal(false);
+  readonly submitting = signal(false);
+  readonly errorMessage = signal<string | null>(null);
+
+  readonly form = this.fb.nonNullable.group({
+    dealer: this.fb.nonNullable.group({
+      dealerId: ['', [Validators.required]],
+      branchCode: ['', [Validators.required]],
+      channel: ['DEALER_PORTAL', [Validators.required]],
+      salesPersonId: ['', [Validators.required]],
+    }),
+    primaryApplicant: this.createApplicantGroup(),
+    coApplicants: this.fb.array<FormGroup>([]),
+    vehicle: this.fb.nonNullable.group({
+      condition: ['USED' as VehicleCondition, [Validators.required]],
+      vehicleIdentifier: ['', [Validators.required]],
+      year: [2024, [Validators.required, Validators.min(1900)]],
+      manufacturer: ['', [Validators.required]],
+      model: ['', [Validators.required]],
+      trim: [''],
+      odometerReading: [15000, [Validators.required, Validators.min(0)]],
+      exteriorColor: [''],
+      msrp: [32000, [Validators.required, Validators.min(0)]],
+    }),
+    dealStructure: this.fb.array<FormGroup>([
+      this.createDealGroup('SCENARIO-1', true),
+    ]),
+    consentRecord: this.fb.nonNullable.group({
+      creditPullConsentGranted: [true],
+      eSignConsentGranted: [true],
+    }),
+  });
+
+  get coApplicants(): FormArray<FormGroup> {
+    return this.form.controls.coApplicants;
+  }
+
+  get dealStructure(): FormArray<FormGroup> {
+    return this.form.controls.dealStructure;
+  }
+
+  readonly primaryDisplayName = computed(() => {
+    const p = this.form.controls.primaryApplicant.getRawValue();
+    const full = `${p.firstName || ''} ${p.lastName || ''}`.trim();
+    return full || 'Not entered yet';
+  });
+
+  get selectedScenario(): DealRecord | null {
+    const list = this.dealStructure.getRawValue() as DealRecord[];
+    return list.find((s) => s.selected) ?? list[0] ?? null;
+  }
+
+  ngOnInit(): void {
+    const user = this.auth.currentUser();
+    if (user?.userId) {
+      this.form.controls.dealer.controls.salesPersonId.setValue(user.userId);
+    }
+
+    const id = this.route.snapshot.paramMap.get('id');
+    if (id) {
+      this.applicationId.set(id);
+      this.isEditMode.set(true);
+      this.maxReachedStep.set(5);
+      this.loadDraft(id);
+    }
+  }
+
+  onDealerChange(dealer: DealerDocument | null): void {
+    this.selectedDealer.set(dealer);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Form Group Factories
+  // ---------------------------------------------------------------------------
+
+  private createApplicantGroup(): FormGroup {
+    return this.fb.nonNullable.group({
+      firstName: ['', [Validators.required]],
+      lastName: ['', [Validators.required]],
+      dateOfBirth: ['', [Validators.required]],
+      taxIdentifier: ['', [Validators.required]],
+      email: ['', [Validators.required, Validators.email]],
+      mobileNumber: ['', [Validators.required]],
+      monthlyHousingExpense: [1500, [Validators.required, Validators.min(0)]],
+      currentAddress: this.fb.nonNullable.group({
+        addressLine1: ['', [Validators.required]],
+        addressLine2: [''],
+        city: ['', [Validators.required]],
+        state: ['', [Validators.required]],
+        country: ['US', [Validators.required]],
+        postalCode: ['', [Validators.required]],
+      }),
+      employment: this.fb.nonNullable.group({
+        employmentStatus: ['FULL_TIME', [Validators.required]],
+        employerName: ['', [Validators.required]],
+        employerPhone: [''],
+        designation: [''],
+        monthsOnJob: [24, [Validators.required, Validators.min(0)]],
+        statedGrossMonthlyIncome: [
+          6000,
+          [Validators.required, Validators.min(0)],
+        ],
+        otherMonthlyIncome: [0, [Validators.min(0)]],
+      }),
+    });
+  }
+
+  private createDealGroup(scenarioId: string, selected: boolean): FormGroup {
+    return this.fb.nonNullable.group({
+      scenarioId: [scenarioId, [Validators.required]],
+      selected: [selected],
+      vehicleSellingPrice: [30000, [Validators.required, Validators.min(0)]],
+      cashDownPayment: [3000, [Validators.required, Validators.min(0)]],
+      requestedTermMonths: [
+        60,
+        [Validators.required, Validators.min(12), Validators.max(84)],
+      ],
+      dealerProposedApr: [7.49, [Validators.required, Validators.min(0)]],
+      dealerMarkupBps: [100, [Validators.required, Validators.min(0)]],
+      documentationFee: [495, [Validators.required, Validators.min(0)]],
+      registrationAndTaxFee: [1800, [Validators.required, Validators.min(0)]],
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Stepper Navigation
+  // ---------------------------------------------------------------------------
+
+  goToStep(stepId: number): void {
+    if (stepId <= this.maxReachedStep() || stepId < this.currentStep()) {
+      this.errorMessage.set(null);
+      this.currentStep.set(stepId);
+    }
+  }
+
+  nextStep(): void {
+    if (!this.validateCurrentStep()) {
+      return;
+    }
+
+    this.errorMessage.set(null);
+    const next = Math.min(this.currentStep() + 1, this.steps.length);
+    this.currentStep.set(next);
+    if (next > this.maxReachedStep()) {
+      this.maxReachedStep.set(next);
+    }
+  }
+
+  prevStep(): void {
+    this.errorMessage.set(null);
+    this.currentStep.set(Math.max(this.currentStep() - 1, 1));
+  }
+
+  private validateCurrentStep(): boolean {
+    const step = this.currentStep();
+
+    if (step === 1 && this.form.controls.dealer.invalid) {
+      this.form.controls.dealer.markAllAsTouched();
+      if (!this.selectedDealer()) {
+        this.errorMessage.set('Please search and select a dealer to continue.');
+      } else if (!this.form.controls.dealer.controls.branchCode.value) {
+        this.errorMessage.set('Please select a rooftop for the chosen dealer.');
+      } else {
+        this.errorMessage.set('Please complete all required dealer fields.');
+      }
+      return false;
+    }
+
+    if (step === 2) {
+      const primaryInvalid = this.form.controls.primaryApplicant.invalid;
+      const coInvalid = this.coApplicants.invalid;
+      if (primaryInvalid || coInvalid) {
+        this.form.controls.primaryApplicant.markAllAsTouched();
+        this.coApplicants.markAllAsTouched();
+        this.errorMessage.set(
+          'Please complete all required applicant and co-applicant fields.'
+        );
+        return false;
+      }
+    }
+
+    if (step === 3 && this.form.controls.vehicle.invalid) {
+      this.form.controls.vehicle.markAllAsTouched();
+      this.errorMessage.set('Please complete all required vehicle fields.');
+      return false;
+    }
+
+    if (step === 4 && this.dealStructure.invalid) {
+      this.dealStructure.markAllAsTouched();
+      this.errorMessage.set(
+        'Please complete all required fields across your deal scenarios.'
+      );
+      return false;
+    }
+
+    return true;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Co-Applicants & Scenarios Actions
+  // ---------------------------------------------------------------------------
+
+  addCoApplicant(): void {
+    this.coApplicants.push(this.createApplicantGroup());
+  }
+
+  removeCoApplicant(index: number): void {
+    this.coApplicants.removeAt(index);
+  }
+
+  addScenario(): void {
+    const nextNumber = this.dealStructure.length + 1;
+    this.dealStructure.push(
+      this.createDealGroup(`SCENARIO-${nextNumber}`, false)
+    );
+  }
+
+  removeScenario(index: number): void {
+    if (this.dealStructure.length <= 1) return;
+    this.dealStructure.removeAt(index);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Load & Submit
+  // ---------------------------------------------------------------------------
+
+  private loadDraft(id: string): void {
+    this.loading.set(true);
+    this.errorMessage.set(null);
+
+    this.applicationService.getById(id).subscribe({
+      next: (app) => {
+        this.form.patchValue({
+          dealer: {
+            dealerId: app.dealerId ?? '',
+          },
+          primaryApplicant: {
+            firstName: app.primaryApplicant?.firstName ?? '',
+            lastName: app.primaryApplicant?.lastName ?? '',
+            dateOfBirth: app.primaryApplicant?.dateOfBirth ?? '',
+            taxIdentifier: app.primaryApplicant?.taxId ?? '',
+            email: app.primaryApplicant?.email ?? '',
+            mobileNumber: app.primaryApplicant?.phoneNumber ?? '',
+            monthlyHousingExpense:
+              app.primaryApplicant?.monthlyHousingExpense ?? 0,
+            employment: {
+              employerName: app.primaryApplicant?.employerName ?? '',
+              monthsOnJob: app.primaryApplicant?.employmentDurationMonths ?? 0,
+              statedGrossMonthlyIncome:
+                app.primaryApplicant?.monthlyGrossIncome ?? 0,
+            },
+          },
+          vehicle: {
+            condition: app.vehicle?.condition ?? 'USED',
+            vehicleIdentifier: app.vehicle?.vin ?? '',
+            year: app.vehicle?.year ?? 2024,
+            manufacturer: app.vehicle?.make ?? '',
+            model: app.vehicle?.model ?? '',
+            trim: app.vehicle?.trim ?? '',
+            odometerReading: app.vehicle?.mileage ?? 0,
+            msrp: app.vehicle?.purchasePrice ?? 0,
+          },
+        });
+
+        if (this.dealStructure.length > 0 && app.dealStructure) {
+          this.dealStructure.at(0).patchValue({
+            vehicleSellingPrice: app.vehicle?.purchasePrice ?? 0,
+            cashDownPayment: app.dealStructure.downPayment ?? 0,
+            requestedTermMonths: app.dealStructure.tenorMonths ?? 60,
+          });
+        }
+
+        if (app.dealerId) {
+          this.dealerService
+            .search(app.dealerId)
+            .pipe(catchError(() => of([])))
+            .subscribe((matches) => {
+              const exact = matches.find((d) => d.id === app.dealerId);
+              if (exact) {
+                this.selectedDealer.set(exact);
+                const raw = exact as Record<string, any>;
+                const rooftops: any[] =
+                  (Array.isArray(raw['rooftops']) && raw['rooftops']) ||
+                  (Array.isArray(raw['branches']) && raw['branches']) ||
+                  [];
+                const firstCode = String(
+                  rooftops[0]?.rooftopId ??
+                  rooftops[0]?.branchCode ??
+                  rooftops[0]?.rooftopCode ??
+                  rooftops[0]?.code ??
+                  rooftops[0]?.id ??
+                  ''
+                ).trim();
+                if (
+                  firstCode &&
+                  !this.form.controls.dealer.controls.branchCode.value
+                ) {
+                  this.form.controls.dealer.controls.branchCode.setValue(
+                    firstCode
+                  );
+                }
+              }
+            });
+        }
+
+        this.loading.set(false);
+      },
+      error: (err) => {
+        this.loading.set(false);
+        this.errorMessage.set(
+          err?.error?.message ||
+          err?.error?.detail ||
+          'Failed to load application draft.'
+        );
+      },
+    });
+  }
+
+  private mapApplicant(raw: any): ApplicantRecord {
+    return {
+      firstName: (raw.firstName || '').trim(),
+      lastName: (raw.lastName || '').trim(),
+      dateOfBirth: raw.dateOfBirth,
+      taxIdentifier: (raw.taxIdentifier || '').trim(),
+      email: (raw.email || '').trim(),
+      mobileNumber: (raw.mobileNumber || '').trim(),
+      monthlyHousingExpense: Number(raw.monthlyHousingExpense || 0),
+      currentAddress: {
+        addressLine1: (raw.currentAddress?.addressLine1 || '').trim(),
+        addressLine2: (raw.currentAddress?.addressLine2 || '').trim() || null,
+        city: (raw.currentAddress?.city || '').trim(),
+        state: (raw.currentAddress?.state || '').trim(),
+        country: (raw.currentAddress?.country || 'US').trim(),
+        postalCode: (raw.currentAddress?.postalCode || '').trim(),
+      },
+      employment: {
+        employmentStatus: raw.employment?.employmentStatus || 'FULL_TIME',
+        employerName: (raw.employment?.employerName || '').trim(),
+        employerPhone: (raw.employment?.employerPhone || '').trim(),
+        designation: (raw.employment?.designation || '').trim(),
+        monthsOnJob: Number(raw.employment?.monthsOnJob || 0),
+        statedGrossMonthlyIncome: Number(
+          raw.employment?.statedGrossMonthlyIncome || 0
+        ),
+        otherMonthlyIncome: Number(raw.employment?.otherMonthlyIncome || 0),
+      },
+    };
+  }
+
+  onSubmit(): void {
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      this.errorMessage.set(
+        'Please review all steps and complete required fields before saving.'
+      );
+      return;
+    }
+
+    const raw = this.form.getRawValue();
+    const user = this.auth.currentUser();
+
+    const deals: DealRecord[] = this.dealStructure
+      .getRawValue()
+      .map((d: any) => ({
+        scenarioId: (d.scenarioId || '').trim(),
+        selected: Boolean(d.selected),
+        vehicleSellingPrice: Number(d.vehicleSellingPrice || 0),
+        cashDownPayment: Number(d.cashDownPayment || 0),
+        requestedTermMonths: Number(d.requestedTermMonths || 60),
+        dealerProposedApr: Number(d.dealerProposedApr || 0),
+        dealerMarkupBps: Number(d.dealerMarkupBps || 0),
+        documentationFee: Number(d.documentationFee || 0),
+        registrationAndTaxFee: Number(d.registrationAndTaxFee || 0),
+        tradeInDetails: null,
+        ancillaryProductRecords: [],
+      }));
+
+    if (!deals.some((d) => d.selected) && deals.length > 0) {
+      deals[0].selected = true;
+    }
+
+    const payload: NewApplicationRequest = {
+      dealer: {
+        dealerId: raw.dealer.dealerId.trim(),
+        branchCode: raw.dealer.branchCode.trim(),
+        channel: raw.dealer.channel,
+        salesPersonId: raw.dealer.salesPersonId.trim(),
+      },
+      primaryApplicant: this.mapApplicant(raw.primaryApplicant),
+      coApplicants: this.coApplicants
+        .getRawValue()
+        .map((c) => this.mapApplicant(c)),
+      vehicle: {
+        condition: raw.vehicle.condition,
+        vehicleIdentifier: raw.vehicle.vehicleIdentifier.trim(),
+        year: Number(raw.vehicle.year),
+        manufacturer: raw.vehicle.manufacturer.trim(),
+        model: raw.vehicle.model.trim(),
+        trim: raw.vehicle.trim.trim() || null,
+        odometerReading: Number(raw.vehicle.odometerReading),
+        exteriorColor: raw.vehicle.exteriorColor.trim() || null,
+        msrp: Number(raw.vehicle.msrp),
+      },
+      dealStructure: deals,
+      consentRecord: {
+        creditPullConsentGranted: raw.consentRecord.creditPullConsentGranted,
+        eSignConsentGranted: raw.consentRecord.eSignConsentGranted,
+        consentTimestamp: new Date().toISOString(),
+        consentIpAddress: '127.0.0.1',
+        consentRecordedBy: user?.email || user?.userId || 'internal-user',
+      },
+    };
+
+    this.submitting.set(true);
+    this.errorMessage.set(null);
+
+    const id = this.applicationId();
+    const request$ = id
+      ? this.applicationService.patchDraft(
+        id,
+        payload as UpdateApplicationRequest
+      )
+      : this.applicationService.createDraft(payload);
+
+    request$.subscribe({
+      next: (saved) => {
+        this.submitting.set(false);
+        this.router.navigate(['/los/applications', saved.applicationId]);
+      },
+      error: (err) => {
+        this.submitting.set(false);
+        this.errorMessage.set(
+          err?.error?.message ||
+          err?.error?.detail ||
+          `Failed to ${this.isEditMode() ? 'update' : 'create'} application draft.`
+        );
+      },
+    });
+  }
+}
