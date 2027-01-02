@@ -1,30 +1,14 @@
 import { CurrencyPipe } from '@angular/common';
-import {
-  Component,
-  DestroyRef,
-  OnInit,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import {
   FormArray,
   FormBuilder,
-  FormControl,
   FormGroup,
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import {
-  catchError,
-  debounceTime,
-  distinctUntilChanged,
-  of,
-  switchMap,
-  tap,
-} from 'rxjs';
+import { catchError, of } from 'rxjs';
 import { AuthService } from '../../../../../core/auth/auth.service';
 import {
   ApplicantRecord,
@@ -36,21 +20,17 @@ import {
 import { DealerDocument } from '../../../../../shared/models/dealer.model';
 import { DealerService } from '../../../../internal/dealers/dealer.service';
 import { ApplicationService } from '../../application.service';
+import { DealerStepComponent } from './steps/01-dealer-step/dealer-step.component';
 
 export interface WizardStep {
   id: number;
   label: string;
 }
 
-export interface RooftopOption {
-  code: string;
-  label: string;
-}
-
 @Component({
   selector: 'app-application-draft-form',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, CurrencyPipe],
+  imports: [ReactiveFormsModule, RouterLink, CurrencyPipe, DealerStepComponent],
   templateUrl: './application-draft-form.component.html',
   styleUrl: './application-draft-form.component.scss',
 })
@@ -61,7 +41,6 @@ export class ApplicationDraftFormComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly applicationService = inject(ApplicationService);
   private readonly dealerService = inject(DealerService);
-  private readonly destroyRef = inject(DestroyRef);
 
   readonly steps: WizardStep[] = [
     { id: 1, label: '1. Dealer' },
@@ -77,7 +56,6 @@ export class ApplicationDraftFormComponent implements OnInit {
     'CERTIFIED_PRE_OWNED',
   ];
 
-  readonly channels = ['DEALER_PORTAL', 'IN_STORE', 'ONLINE', 'PHONE'];
   readonly employmentStatuses = [
     'FULL_TIME',
     'PART_TIME',
@@ -92,42 +70,7 @@ export class ApplicationDraftFormComponent implements OnInit {
   readonly activeScenarioIndex = signal<number>(0);
   readonly expandedPrimary = signal<boolean>(true);
   readonly expandedCoApplicants = signal<Set<number>>(new Set([0]));
-
-  // Dealer Autocomplete & Rooftop State
-  readonly dealerSearchControl = new FormControl('', { nonNullable: true });
-  readonly dealerResults = signal<DealerDocument[]>([]);
-  readonly dealerSearching = signal<boolean>(false);
-  readonly showDealerDropdown = signal<boolean>(false);
   readonly selectedDealer = signal<DealerDocument | null>(null);
-
-  readonly availableRooftops = computed<RooftopOption[]>(() => {
-    const dealer = this.selectedDealer() as Record<string, any> | null;
-    if (!dealer) return [];
-
-    const rawList: any[] =
-      (Array.isArray(dealer['rooftops']) && dealer['rooftops']) ||
-      (Array.isArray(dealer['branches']) && dealer['branches']) ||
-      [];
-
-    return rawList
-      .map((r) => {
-        const code = String(
-          r?.rooftopId ??
-          r?.branchCode ??
-          r?.rooftopCode ??
-          r?.code ??
-          r?.id ??
-          ''
-        ).trim();
-        if (!code) return null;
-        const name = String(r?.name ?? r?.rooftopName ?? r?.city ?? '').trim();
-        return {
-          code,
-          label: name ? `${code} — ${name}` : code,
-        };
-      })
-      .filter((opt): opt is RooftopOption => opt !== null);
-  });
 
   // Page State
   readonly applicationId = signal<string | null>(null);
@@ -185,8 +128,6 @@ export class ApplicationDraftFormComponent implements OnInit {
       this.form.controls.dealer.controls.salesPersonId.setValue(user.userId);
     }
 
-    this.setupDealerSearch();
-
     const id = this.route.snapshot.paramMap.get('id');
     if (id) {
       this.applicationId.set(id);
@@ -196,74 +137,8 @@ export class ApplicationDraftFormComponent implements OnInit {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Dealer Search & Selection
-  // ---------------------------------------------------------------------------
-
-  private setupDealerSearch(): void {
-    this.dealerSearchControl.valueChanges
-      .pipe(
-        debounceTime(300),
-        distinctUntilChanged(),
-        tap((query) => {
-          const trimmed = query.trim();
-          if (!trimmed) {
-            this.dealerResults.set([]);
-            this.showDealerDropdown.set(false);
-            this.dealerSearching.set(false);
-          } else {
-            this.dealerSearching.set(true);
-            this.showDealerDropdown.set(true);
-          }
-        }),
-        switchMap((query) => {
-          const trimmed = query.trim();
-          if (!trimmed) return of([]);
-          return this.dealerService.search(trimmed).pipe(
-            catchError(() => of([]))
-          );
-        }),
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe((results) => {
-        this.dealerSearching.set(false);
-        this.dealerResults.set(results ?? []);
-      });
-  }
-
-  onDealerSearchFocus(): void {
-    if (
-      this.dealerSearchControl.value.trim().length > 0 &&
-      !this.selectedDealer()
-    ) {
-      this.showDealerDropdown.set(true);
-    }
-  }
-
-  selectDealer(dealer: DealerDocument): void {
+  onDealerChange(dealer: DealerDocument | null): void {
     this.selectedDealer.set(dealer);
-    this.form.controls.dealer.controls.dealerId.setValue(dealer.id);
-    this.showDealerDropdown.set(false);
-    this.dealerResults.set([]);
-    this.dealerSearchControl.setValue('', { emitEvent: false });
-
-    const rooftops = this.availableRooftops();
-    this.form.controls.dealer.controls.branchCode.setValue(
-      rooftops.length > 0 ? rooftops[0].code : ''
-    );
-  }
-
-  clearSelectedDealer(): void {
-    this.selectedDealer.set(null);
-    this.form.controls.dealer.controls.dealerId.setValue('');
-    this.form.controls.dealer.controls.branchCode.setValue('');
-    this.dealerSearchControl.setValue('', { emitEvent: false });
-    this.dealerResults.set([]);
-    this.showDealerDropdown.set(false);
-  }
-
-  closeDealerDropdownDelayed(): void {
-    setTimeout(() => this.showDealerDropdown.set(false), 180);
   }
 
   // ---------------------------------------------------------------------------
@@ -547,13 +422,25 @@ export class ApplicationDraftFormComponent implements OnInit {
               const exact = matches.find((d) => d.id === app.dealerId);
               if (exact) {
                 this.selectedDealer.set(exact);
-                const rooftops = this.availableRooftops();
+                const raw = exact as Record<string, any>;
+                const rooftops: any[] =
+                  (Array.isArray(raw['rooftops']) && raw['rooftops']) ||
+                  (Array.isArray(raw['branches']) && raw['branches']) ||
+                  [];
+                const firstCode = String(
+                  rooftops[0]?.rooftopId ??
+                  rooftops[0]?.branchCode ??
+                  rooftops[0]?.rooftopCode ??
+                  rooftops[0]?.code ??
+                  rooftops[0]?.id ??
+                  ''
+                ).trim();
                 if (
-                  rooftops.length > 0 &&
+                  firstCode &&
                   !this.form.controls.dealer.controls.branchCode.value
                 ) {
                   this.form.controls.dealer.controls.branchCode.setValue(
-                    rooftops[0].code
+                    firstCode
                   );
                 }
               }
