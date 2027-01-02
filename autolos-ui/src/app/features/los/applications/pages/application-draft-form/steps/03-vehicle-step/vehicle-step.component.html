@@ -1,0 +1,52 @@
+<div class="px-6 py-4 border-b border-brand-slate-border">
+  <h2 class="text-base font-semibold text-brand-slate-text-primary">Vehicle</h2>
+</div>
+
+<div [formGroup]="vehicleGroup()" class="p-6 grid grid-cols-1 md:grid-cols-3 gap-5">
+  <div class="form-field">
+    <label for="condition">Condition *</label>
+    <select id="condition" formControlName="condition">
+      @for (c of vehicleConditions; track c) {
+      <option [value]="c">{{ c }}</option>
+      }
+    </select>
+  </div>
+  <div class="form-field md:col-span-2">
+    <label for="vehicleIdentifier">VIN / Vehicle Identifier *</label>
+    <input
+      id="vehicleIdentifier"
+      type="text"
+      formControlName="vehicleIdentifier"
+      class="font-mono"
+      placeholder="1HGCM82633A004352"
+    />
+  </div>
+  <div class="form-field">
+    <label for="year">Year *</label>
+    <input id="year" type="number" formControlName="year" />
+  </div>
+  <div class="form-field">
+    <label for="manufacturer">Manufacturer *</label>
+    <input id="manufacturer" type="text" formControlName="manufacturer" placeholder="Honda" />
+  </div>
+  <div class="form-field">
+    <label for="model">Model *</label>
+    <input id="model" type="text" formControlName="model" placeholder="Accord" />
+  </div>
+  <div class="form-field">
+    <label for="trim">Trim</label>
+    <input id="trim" type="text" formControlName="trim" placeholder="EX-L" />
+  </div>
+  <div class="form-field">
+    <label for="odometerReading">Odometer Reading *</label>
+    <input id="odometerReading" type="number" formControlName="odometerReading" />
+  </div>
+  <div class="form-field">
+    <label for="msrp">MSRP ($) *</label>
+    <input id="msrp" type="number" formControlName="msrp" />
+  </div>
+  <div class="form-field">
+    <label for="exteriorColor">Exterior Color</label>
+    <input id="exteriorColor" type="text" formControlName="exteriorColor" placeholder="Platinum White" />
+  </div>
+</div>
