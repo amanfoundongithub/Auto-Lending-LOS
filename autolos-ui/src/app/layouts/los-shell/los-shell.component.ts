@@ -14,7 +14,7 @@ import {AuthService} from '../../core/auth/auth.service';
 interface NavItem {
   label: string;
   route: string;
-  icon: 'dashboard' | 'applications' | 'new-draft' | 'queue' | 'dealers' | 'customers' | 'audit' | 'settings';
+  icon: 'dashboard' | 'applications' | 'new-draft' | 'queue' | 'dealers' | 'customers' | 'audit' | 'settings' | 'search';
   exact?: boolean;
   badge?: number;
 }
@@ -32,6 +32,7 @@ interface NavGroup {
   styleUrl: './los-shell.component.scss',
 })
 export class LosShellComponent {
+
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
 
@@ -39,6 +40,23 @@ export class LosShellComponent {
   readonly quickSearch = signal('');
 
   readonly navGroups: NavGroup[] = [
+    {
+      title : 'APPLICATION',
+      items : [
+        {
+          label : 'New Application',
+          route : '/los/applications/new',
+          icon : "new-draft",
+          exact : true
+        },
+        {
+          label : 'Get Application',
+          route : '/los/application/search',
+          icon : "search",
+          exact : true
+        }
+      ]
+    },
     {
       title: 'OPERATIONS',
       items: [
