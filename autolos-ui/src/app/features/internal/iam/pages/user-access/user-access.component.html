@@ -1,0 +1,101 @@
+<div class="max-w-3xl mx-auto space-y-6">
+  <!-- Header -->
+  <div>
+    <p class="text-xs font-medium text-brand-slate-text-secondary mb-1">
+      IAM / <a routerLink="/internal/iam/users" class="hover:text-brand-slate-text-primary">Users</a> /
+      <span class="text-brand-slate-text-primary">Edit Access</span>
+    </p>
+    <h1 class="text-2xl font-bold text-brand-slate-text-primary">Edit User Access</h1>
+    <p class="text-sm text-brand-slate-text-secondary mt-1">
+      Update role assignments, dealer/rooftop scope, account status, or revoke active sessions.
+    </p>
+  </div>
+
+  <!-- Banners -->
+  @if (errorMessage(); as error) {
+  <div class="p-4 rounded-card bg-rose-50 border border-rose-200 text-rose-800 text-sm">
+    {{ error }}
+  </div>
+  }
+  @if (successMessage(); as msg) {
+  <div class="p-4 rounded-card bg-brand-emerald-light border border-emerald-200 text-brand-emerald-text text-sm">
+    {{ msg }}
+  </div>
+  }
+
+  @if (loading()) {
+  <p class="text-sm text-brand-slate-text-secondary py-6 text-center">Loading user...</p>
+  } @else if (user(); as u) {
+  <!-- Identity Summary -->
+  <section class="bg-white border border-brand-slate-border rounded-card p-5 shadow-card flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h2 class="text-lg font-bold text-brand-slate-text-primary">{{ u.fullName }}</h2>
+      <p class="text-xs text-brand-slate-text-secondary mt-0.5">
+        {{ u.email }} · <span class="font-mono text-brand-slate-text-primary">{{ u.userId }}</span>
+      </p>
+    </div>
+    <button
+      type="button"
+      (click)="onRevokeSessions()"
+      [disabled]="revoking()"
+      class="btn-secondary text-rose-600 border-rose-200 hover:bg-rose-50"
+    >
+      {{ revoking() ? 'Revoking...' : 'Revoke All Sessions' }}
+    </button>
+  </section>
+
+  <form [formGroup]="form" (ngSubmit)="onSave()" class="space-y-6">
+    <app-section-card title="Roles & Scope">
+      <div class="space-y-5">
+        <div>
+          <label>Assigned Roles *</label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-2">
+            @for (role of availableRoles; track role) {
+            <label
+              class="flex items-center gap-2.5 p-3 rounded-input border cursor-pointer normal-case tracking-normal font-medium text-sm transition-colors"
+              [class]="hasRole(role)
+                    ? 'border-brand-indigo bg-brand-indigo-light/50 text-brand-slate-text-primary'
+                    : 'border-brand-slate-border bg-white text-brand-slate-text-secondary hover:bg-slate-50'"
+            >
+              <input
+                type="checkbox"
+                [checked]="hasRole(role)"
+                (change)="toggleRole(role)"
+                class="rounded border-slate-300 text-brand-indigo"
+              />
+              <span>{{ role }}</span>
+            </label>
+            }
+          </div>
+          @if (rolesTouched() && selectedRoles().length === 0) {
+          <p class="field-error">Select at least one role.</p>
+          }
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-x-5 gap-y-4 pt-2 border-t border-brand-slate-border">
+          <div>
+            <label for="editDealerId">Dealer ID (optional)</label>
+            <input id="editDealerId" type="text" formControlName="dealerId" placeholder="Leave blank for global access" />
+          </div>
+          <div>
+            <label for="editRooftopId">Rooftop ID (optional)</label>
+            <input id="editRooftopId" type="text" formControlName="rooftopId" placeholder="e.g. RT-01" class="uppercase" />
+          </div>
+        </div>
+
+        <label class="flex items-center gap-2.5 normal-case tracking-normal font-medium text-sm text-brand-slate-text-primary cursor-pointer pt-2 border-t border-brand-slate-border">
+          <input type="checkbox" formControlName="active" class="rounded border-slate-300 text-brand-indigo" />
+          Account is active (uncheck to disable sign-in)
+        </label>
+      </div>
+    </app-section-card>
+
+    <div class="flex items-center justify-end gap-3">
+      <a routerLink="/internal/iam/users" class="btn-secondary">Back to Users</a>
+      <button type="submit" [disabled]="saving()" class="btn-primary">
+        {{ saving() ? 'Saving...' : 'Save Changes' }}
+      </button>
+    </div>
+  </form>
+  }
+</div>
