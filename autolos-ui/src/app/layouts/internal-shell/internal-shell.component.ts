@@ -72,6 +72,15 @@ export class InternalShellComponent {
     return this.auth.hasAnyRole([DEALER_ROLES.ADMIN]);
   });
 
+  readonly canViewCredit = computed(() => {
+    this.auth.currentUser();
+    return this.auth.hasAnyRole([
+      DEALER_ROLES.CREDIT_UNDERWRITER,
+      DEALER_ROLES.RISK_MANAGER,
+      DEALER_ROLES.ADMIN,
+    ]);
+  });
+
   onLogout(): void {
     this.auth.logout().subscribe({
       next: () => this.router.navigateByUrl('/auth/login'),

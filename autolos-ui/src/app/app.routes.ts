@@ -25,6 +25,13 @@ export const routes: Routes = [
         loadChildren: () =>
           import('./features/internal/iam/iam.routes').then((m) => m.IAM_ROUTES),
       },
+      {
+        path: 'credit',
+        loadChildren: () =>
+          import('./features/internal/credit/credit.routes').then(
+            (m) => m.CREDIT_ROUTES
+          ),
+      },
       { path: '', redirectTo: 'dealer/onboard', pathMatch: 'full' },
     ]
   },
