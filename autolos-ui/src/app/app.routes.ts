@@ -61,6 +61,13 @@ export const routes: Routes = [
             (m) => m.APPLICATION_ROUTES
           )
       },
+      {
+        path : 'fraud',
+        loadChildren : () =>
+          import('./features/los/fraud/fraud.routes').then(
+            (m) => m.FRAUD_ROUTES
+          )
+      },
       { path: '', redirectTo: 'applications', pathMatch: 'full' },
     ],
   },

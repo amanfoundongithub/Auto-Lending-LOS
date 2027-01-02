@@ -58,11 +58,26 @@ export class LosShellComponent {
       ]
     },
     {
+      title : 'FRAUD',
+      items : [
+        {
+          label : 'Active cases',
+          route : '/los/fraud/cases',
+          icon : 'audit',
+          exact : true
+        },
+        {
+          label : 'Evaluate Manually',
+          route : '/los/fraud/evaluate',
+          icon : "queue",
+          exact : true
+        }
+      ]
+    },
+    {
       title: 'OPERATIONS',
       items: [
         { label: 'Dashboard', route: '/los/dashboard', icon: 'dashboard', exact: true },
-        { label: 'Applications', route: '/los/applications', icon: 'applications', exact: true },
-        { label: 'New Draft', route: '/los/applications/new', icon: 'new-draft', exact: true },
         { label: 'Underwriting Queue', route: '/los/workbench', icon: 'queue' },
       ],
     },
