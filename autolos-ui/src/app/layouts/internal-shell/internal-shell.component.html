@@ -43,6 +43,21 @@
       </nav>
       }
 
+      @if (canViewCollateral()) {
+      <div class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider px-2 mt-6 mb-2">
+        Collateral
+      </div>
+      <nav class="space-y-1 text-sm">
+        <a
+          routerLink="/internal/collateral/valuation"
+          routerLinkActive="bg-brand-navy-light text-white font-medium"
+          class="block px-3 py-2 rounded-lg text-slate-300 hover:bg-brand-navy-light/60 hover:text-white transition-colors"
+        >
+          Vehicle Valuation
+        </a>
+      </nav>
+      }
+
       @if (canManageIam()) {
       <div class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider px-2 mt-6 mb-2">
         IAM

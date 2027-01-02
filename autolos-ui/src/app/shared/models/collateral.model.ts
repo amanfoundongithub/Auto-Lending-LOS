@@ -28,8 +28,12 @@ export const COLLATERAL_VALIDATION = {
 } as const;
 
 export const VEHICLE_CONDITIONS = [
-  'EXCELLENT',
-  'GOOD',
-  'FAIR',
-  'POOR',
+  'NEW',
+  'EXTRA_CLEAN',
+  'CLEAN',
+  'AVERAGE',
+  'ROUGH',
+  'SALVAGE',
+  'FLOOD',
+  'LEMON'
 ] as const;
