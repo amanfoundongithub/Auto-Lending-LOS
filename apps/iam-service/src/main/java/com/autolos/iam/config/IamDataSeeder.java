@@ -30,6 +30,10 @@ public class IamDataSeeder implements CommandLineRunner {
         seedIfMissing("USR-DEALER-OPS-1", "dealer.abcd@apexauto.com", "Maurice Williams (Ops)",
             List.of(UserRoles.ROLE_DEALER_OPS), "DLR-RJ-c5bbecd6-9", "RT-02");
 
+        // New: admin user
+        seedIfMissing("USR-ADMIN-02", "james.wilkins@apexauto.com", "James Wilkins",
+            List.of(UserRoles.ROLE_ADMIN), null, null);
+
         seedIfMissing("USR-DEALER-01", "dealer.fi@apexauto.com", "Apex F&I Manager",
             List.of("DEALER_FI", "DEALER_SALES"), "DLR-APEX-001", "ROOF-HYD-01");
 
