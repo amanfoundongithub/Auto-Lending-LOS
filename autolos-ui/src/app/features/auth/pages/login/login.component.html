@@ -1,0 +1,41 @@
+<div class="min-h-screen flex items-center justify-center bg-brand-slate-bg p-4">
+  <div class="w-full max-w-md bg-white border border-brand-slate-border rounded-card p-8 shadow-card space-y-6">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-lg bg-brand-indigo flex items-center justify-center font-bold text-white text-lg">
+        A
+      </div>
+      <div>
+        <h1 class="text-xl font-bold text-brand-slate-text-primary leading-tight">AutoLOS</h1>
+        <p class="text-xs text-brand-slate-text-secondary">Internal Operations Portal</p>
+      </div>
+    </div>
+
+    @if (errorMessage(); as error) {
+    <div class="p-3 rounded-input bg-rose-50 border border-rose-200 text-rose-800 text-sm">
+      {{ error }}
+    </div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="onSubmit()" class="space-y-4">
+      <div>
+        <label for="email">Work Email</label>
+        <input id="email" type="text" formControlName="email" placeholder="ops@autolos.internal" autocomplete="username" />
+        @if (form.controls.email.invalid && form.controls.email.touched) {
+        <p class="field-error">Enter a valid email address.</p>
+        }
+      </div>
+
+      <div>
+        <label for="password">Password</label>
+        <input id="password" type="password" formControlName="password" placeholder="••••••••" autocomplete="current-password" />
+        @if (form.controls.password.invalid && form.controls.password.touched) {
+        <p class="field-error">Password is required.</p>
+        }
+      </div>
+
+      <button type="submit" [disabled]="loading()" class="btn-primary w-full">
+        {{ loading() ? 'Signing in...' : 'Sign in' }}
+      </button>
+    </form>
+  </div>
+</div>
