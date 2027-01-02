@@ -1,0 +1,240 @@
+<div class="min-h-screen bg-[#F8FAFC] flex text-brand-slate-text-primary">
+  <!-- Mobile Backdrop -->
+  @if (mobileMenuOpen()) {
+  <div
+    class="fixed inset-0 z-30 bg-slate-900/40 backdrop-blur-[1px] lg:hidden"
+    (click)="closeMobileMenu()"
+  ></div>
+  }
+
+  <!-- Left Persistent Sidebar (240px) -->
+  <aside
+    class="fixed inset-y-0 left-0 z-40 w-60 bg-white border-r border-brand-slate-border flex flex-col transition-transform duration-200 ease-out lg:translate-x-0"
+    [class.-translate-x-full]="!mobileMenuOpen()"
+    [class.translate-x-0]="mobileMenuOpen()"
+  >
+    <!-- Brand Header -->
+    <div class="h-16 px-5 border-b border-brand-slate-border flex items-center justify-between shrink-0">
+      <a routerLink="/los/applications" class="flex items-center gap-2.5" (click)="closeMobileMenu()">
+        <div class="w-8 h-8 rounded-lg bg-brand-indigo text-white flex items-center justify-center shadow-sm">
+          <svg class="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 2L3 7v10l9 5 9-5V7l-9-5z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 22V12M3 7l9 5 9-5" />
+          </svg>
+        </div>
+        <span class="text-base font-bold tracking-tight text-slate-900">AutoLOS</span>
+      </a>
+      <span class="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-slate-100 text-slate-600 border border-slate-200">
+        v2.4
+      </span>
+    </div>
+
+    <!-- Navigation Groups -->
+    <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-6" aria-label="Primary navigation">
+      @for (group of navGroups; track group.title) {
+      <div>
+        <p class="px-3 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          {{ group.title }}
+        </p>
+        <ul class="space-y-1">
+          @for (item of group.items; track item.route) {
+          <li>
+            <a
+              [routerLink]="item.route"
+              routerLinkActive="bg-indigo-50 text-brand-indigo font-semibold"
+              [routerLinkActiveOptions]="{ exact: !!item.exact }"
+              (click)="closeMobileMenu()"
+              class="flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+            >
+                  <span class="flex items-center gap-2.5 min-w-0">
+                    @switch (item.icon) {
+                      @case ('dashboard') {
+                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                          <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                          <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                          <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                          <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                        </svg>
+                      }
+                      @case ('applications') {
+                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M14 2v6h6M8 13h8M8 17h5" />
+                        </svg>
+                      }
+                      @case ('new-draft') {
+                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M12 11v6M9 14h6" />
+                        </svg>
+                      }
+                      @case ('queue') {
+                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+                          <rect x="9" y="3" width="6" height="4" rx="1" />
+                          <path stroke-linecap="round" stroke-linejoin="round" d="m9 14 2 2 4-4" />
+                        </svg>
+                      }
+                      @case ('dealers') {
+                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M5 17H3v-5l2-5h14l2 5v5h-2m-14 0a2 2 0 1 0 4 0m-4 0a2 2 0 1 1 4 0m6 0a2 2 0 1 0 4 0m-4 0a2 2 0 1 1 4 0m-10 0h6" />
+                        </svg>
+                      }
+                      @case ('customers') {
+                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                          <circle cx="9" cy="7" r="4" />
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+                        </svg>
+                      }
+                      @case ('audit') {
+                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                        </svg>
+                      }
+                      @case ('settings') {
+                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                          <circle cx="12" cy="12" r="3" />
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                        </svg>
+                      }
+                      @case('search') {
+                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                          <circle cx="11" cy="11" r="8" />
+                          <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.35-4.35" />
+                        </svg>
+                      }
+                    }
+                    <span class="truncate">{{ item.label }}</span>
+                  </span>
+
+              @if (item.badge) {
+              <span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-indigo-100 text-brand-indigo">
+                      {{ item.badge }}
+                    </span>
+              }
+            </a>
+          </li>
+          }
+        </ul>
+      </div>
+      }
+    </nav>
+
+    <!-- Bottom User Profile Card -->
+    <div class="p-3 border-t border-brand-slate-border shrink-0">
+      <div class="p-2.5 rounded-xl border border-brand-slate-border bg-slate-50/70 flex items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-full bg-brand-indigo text-white text-xs font-bold flex items-center justify-center shrink-0">
+            {{ userInitials() }}
+          </div>
+          <div class="min-w-0">
+            <p class="text-xs font-semibold text-slate-900 truncate">{{ userName() }}</p>
+            <p class="text-[10px] font-medium uppercase tracking-wide text-slate-500 truncate">
+              {{ userRole() }}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          (click)="logout()"
+          title="Sign out"
+          class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors cursor-pointer shrink-0"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content Column -->
+  <div class="flex-1 flex flex-col min-w-0 lg:pl-60">
+    <!-- Sticky Top Header Bar (64px) -->
+    <header class="sticky top-0 z-20 h-16 bg-white/95 backdrop-blur border-b border-brand-slate-border px-4 sm:px-6 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <!-- Mobile Menu Button -->
+        <button
+          type="button"
+          (click)="toggleMobileMenu()"
+          class="lg:hidden p-2 -ml-2 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
+          aria-label="Toggle navigation menu"
+        >
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+
+        <!-- Dynamic Breadcrumb -->
+        <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 text-sm truncate">
+          @for (crumb of breadcrumbs(); track $index; let isLast = $last) {
+          @if ($index > 0) {
+          <span class="text-slate-300">/</span>
+          }
+          <span
+            class="truncate"
+            [class.font-semibold]="isLast"
+            [class.text-slate-900]="isLast"
+            [class.text-slate-500]="!isLast"
+          >
+              {{ crumb }}
+            </span>
+          }
+        </nav>
+      </div>
+
+      <!-- Right Controls: Quick Search + Actions -->
+      <div class="flex items-center gap-2.5 shrink-0">
+        <form (ngSubmit)="onQuickSearch()" class="hidden md:block relative">
+          <svg
+            class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            viewBox="0 0 20 20"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path
+              fill-rule="evenodd"
+              d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z"
+              clip-rule="evenodd"
+            />
+          </svg>
+          <input
+            type="text"
+            [ngModel]="quickSearch()"
+            (ngModelChange)="quickSearch.set($event)"
+            name="quickSearch"
+            placeholder="Jump to App ID..."
+            class="w-60 pl-9 pr-3 py-1.5 text-sm rounded-lg border border-brand-slate-border bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-indigo/20 focus:border-brand-indigo transition-colors"
+          />
+        </form>
+
+        <button
+          type="button"
+          title="Notifications"
+          class="relative p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors cursor-pointer"
+        >
+          <svg class="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13.73 21a2 2 0 0 1-3.46 0" />
+          </svg>
+          <span class="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+        </button>
+
+        <a
+          routerLink="/los/applications/new"
+          class="btn-primary text-xs sm:text-sm px-3.5 py-2 whitespace-nowrap"
+        >
+          + New Draft
+        </a>
+      </div>
+    </header>
+
+    <!-- Routed Workspace -->
+    <main class="flex-1 p-4 sm:p-6 lg:p-8">
+      <router-outlet />
+    </main>
+  </div>
+</div>

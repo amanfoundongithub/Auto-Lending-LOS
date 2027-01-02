@@ -33,6 +33,8 @@ gateway:
       target-uri: "http://localhost:18086"
     - path-prefix: "/api/v1/collateral"
       target-uri: "http://localhost:18085"
+    - path-prefix: "/api/v1/fraud"
+      target-uri: "http://localhost:9963"
 
 management:
   endpoints:

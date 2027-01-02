@@ -1,0 +1,306 @@
+<div class="max-w-7xl mx-auto space-y-6">
+  <!-- Header -->
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <p class="text-xs font-medium text-brand-slate-text-secondary mb-1">
+        LOS / Fraud / <span class="text-brand-slate-text-primary">Evaluate & Review</span>
+      </p>
+      <h1 class="text-2xl font-bold text-brand-slate-text-primary">
+        Manual Fraud Evaluation
+      </h1>
+      <p class="text-sm text-brand-slate-text-secondary mt-1">
+        Run the fraud rule engine against an application payload or escalate directly to manual review.
+      </p>
+    </div>
+
+    <a
+      routerLink="/los/fraud/cases"
+      class="px-4 py-2 rounded-lg border border-brand-slate-border bg-white text-sm font-medium text-brand-slate-text-primary hover:bg-slate-50"
+    >
+      ← Back to Queue
+    </a>
+  </div>
+
+  @if (errorMessage(); as error) {
+  <div class="p-4 rounded-card bg-rose-50 border border-rose-200 text-rose-800 text-sm">
+    {{ error }}
+  </div>
+  }
+
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+    <!-- Left 2/3: Evaluation Form -->
+    <form
+      [formGroup]="form"
+      (submit)="$event.preventDefault(); run('EVALUATE')"
+      class="lg:col-span-2 bg-white border border-brand-slate-border rounded-card shadow-card overflow-hidden"
+    >
+      <div class="px-6 py-4 border-b border-brand-slate-border flex items-center justify-between">
+        <h2 class="text-base font-semibold text-brand-slate-text-primary">
+          Evaluation Payload
+        </h2>
+        <button
+          type="button"
+          (click)="resetForm()"
+          class="text-xs font-medium text-brand-slate-text-secondary hover:text-brand-slate-text-primary cursor-pointer"
+        >
+          Clear Form
+        </button>
+      </div>
+
+      <div class="p-6 space-y-6">
+        <!-- Application & Dealer -->
+        <div>
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-brand-slate-text-secondary mb-3">
+            Application & Dealer
+          </h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="space-y-1">
+              <label for="applicationId" class="block text-xs font-semibold text-brand-slate-text-primary">
+                Application ID *
+              </label>
+              <input id="applicationId" type="text" formControlName="applicationId" placeholder="APPLICATION-..." class="w-full px-3 py-2 text-sm font-mono rounded-lg border border-brand-slate-border bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-indigo/20 focus:border-brand-indigo" />
+            </div>
+            <div class="space-y-1">
+              <label for="dealerId" class="block text-xs font-semibold text-brand-slate-text-primary">
+                Dealer ID *
+              </label>
+              <input id="dealerId" type="text" formControlName="dealerId" placeholder="DLR-..." class="w-full px-3 py-2 text-sm font-mono rounded-lg border border-brand-slate-border bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-indigo/20 focus:border-brand-indigo" />
+            </div>
+            <div class="space-y-1">
+              <label for="rooftopId" class="block text-xs font-semibold text-brand-slate-text-primary">
+                Rooftop ID
+              </label>
+              <input id="rooftopId" type="text" formControlName="rooftopId" placeholder="RT-01" class="w-full px-3 py-2 text-sm font-mono rounded-lg border border-brand-slate-border bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-indigo/20 focus:border-brand-indigo" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Primary Applicant -->
+        <div class="pt-4 border-t border-brand-slate-border">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-brand-slate-text-secondary mb-3">
+            Primary Applicant
+          </h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div class="space-y-1">
+              <label for="primaryCustomerId" class="block text-xs font-semibold text-brand-slate-text-primary">
+                Customer ID *
+              </label>
+              <input id="primaryCustomerId" type="text" formControlName="primaryCustomerId" class="w-full px-3 py-2 text-sm font-mono rounded-lg border border-brand-slate-border bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-indigo/20 focus:border-brand-indigo" />
+            </div>
+            <div class="space-y-1">
+              <label for="primaryTaxId" class="block text-xs font-semibold text-brand-slate-text-primary">
+                Tax ID *
+              </label>
+              <input id="primaryTaxId" type="text" formControlName="primaryTaxId" class="w-full px-3 py-2 text-sm font-mono rounded-lg border border-brand-slate-border bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-indigo/20 focus:border-brand-indigo" />
+            </div>
+            <div class="space-y-1">
+              <label for="creditScore" class="block text-xs font-semibold text-brand-slate-text-primary">
+                Credit Score
+              </label>
+              <input id="creditScore" type="number" formControlName="creditScore" class="w-full px-3 py-2 text-sm rounded-lg border border-brand-slate-border bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-indigo/20 focus:border-brand-indigo" />
+            </div>
+            <div class="space-y-1">
+              <label for="primaryEmail" class="block text-xs font-semibold text-brand-slate-text-primary">
+                Email
+              </label>
+              <input id="primaryEmail" type="email" formControlName="primaryEmail" class="w-full px-3 py-2 text-sm rounded-lg border border-brand-slate-border bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-indigo/20 focus:border-brand-indigo" />
+            </div>
+            <div class="space-y-1">
+              <label for="primaryPhone" class="block text-xs font-semibold text-brand-slate-text-primary">
+                Phone
+              </label>
+              <input id="primaryPhone" type="text" formControlName="primaryPhone" class="w-full px-3 py-2 text-sm rounded-lg border border-brand-slate-border bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-indigo/20 focus:border-brand-indigo" />
+            </div>
+            <div class="space-y-1">
+              <label for="primaryPostalCode" class="block text-xs font-semibold text-brand-slate-text-primary">
+                Postal Code
+              </label>
+              <input id="primaryPostalCode" type="text" formControlName="primaryPostalCode" class="w-full px-3 py-2 text-sm font-mono rounded-lg border border-brand-slate-border bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-indigo/20 focus:border-brand-indigo" />
+            </div>
+            <div class="space-y-1">
+              <label for="statedMonthlyIncome" class="block text-xs font-semibold text-brand-slate-text-primary">
+                Stated Monthly Income
+              </label>
+              <input id="statedMonthlyIncome" type="number" formControlName="statedMonthlyIncome" class="w-full px-3 py-2 text-sm rounded-lg border border-brand-slate-border bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-indigo/20 focus:border-brand-indigo" />
+            </div>
+            <div class="space-y-1">
+              <label for="verifiedMonthlyIncome" class="block text-xs font-semibold text-brand-slate-text-primary">
+                Verified Monthly Income
+              </label>
+              <input id="verifiedMonthlyIncome" type="number" formControlName="verifiedMonthlyIncome" class="w-full px-3 py-2 text-sm rounded-lg border border-brand-slate-border bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-indigo/20 focus:border-brand-indigo" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Collateral & Loan -->
+        <div class="pt-4 border-t border-brand-slate-border">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-brand-slate-text-secondary mb-3">
+            Collateral & Loan
+          </h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="space-y-1 sm:col-span-2">
+              <label for="vin" class="block text-xs font-semibold text-brand-slate-text-primary">
+                VIN *
+              </label>
+              <input id="vin" type="text" formControlName="vin" class="w-full px-3 py-2 text-sm font-mono rounded-lg border border-brand-slate-border bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-indigo/20 focus:border-brand-indigo" />
+            </div>
+            <div class="space-y-1">
+              <label for="requestedLoanAmount" class="block text-xs font-semibold text-brand-slate-text-primary">
+                Loan Amount
+              </label>
+              <input id="requestedLoanAmount" type="number" formControlName="requestedLoanAmount" class="w-full px-3 py-2 text-sm rounded-lg border border-brand-slate-border bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-indigo/20 focus:border-brand-indigo" />
+            </div>
+            <div class="space-y-1">
+              <label for="submittedBookValue" class="block text-xs font-semibold text-brand-slate-text-primary">
+                Submitted Book Value
+              </label>
+              <input id="submittedBookValue" type="number" formControlName="submittedBookValue" class="w-full px-3 py-2 text-sm rounded-lg border border-brand-slate-border bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-indigo/20 focus:border-brand-indigo" />
+            </div>
+            <div class="space-y-1">
+              <label for="factoryBaseBookValue" class="block text-xs font-semibold text-brand-slate-text-primary">
+                Factory Base Book Value
+              </label>
+              <input id="factoryBaseBookValue" type="number" formControlName="factoryBaseBookValue" class="w-full px-3 py-2 text-sm rounded-lg border border-brand-slate-border bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-indigo/20 focus:border-brand-indigo" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Optional Co-Applicants -->
+        <div class="pt-4 border-t border-brand-slate-border space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-brand-slate-text-secondary">
+              Co-Applicants ({{ coApplicants.length }})
+            </h3>
+            <button
+              type="button"
+              (click)="addCoApplicant()"
+              class="px-3 py-1 rounded-lg border border-brand-indigo text-brand-indigo text-xs font-semibold hover:bg-indigo-50 cursor-pointer"
+            >
+              + Add Co-Applicant
+            </button>
+          </div>
+
+          @for (co of coApplicants.controls; track $index) {
+          <div [formGroup]="co" class="p-4 rounded-xl border border-brand-slate-border bg-slate-50/60 space-y-3">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-brand-slate-text-primary">
+                  Co-Applicant #{{ $index + 1 }}
+                </span>
+              <button
+                type="button"
+                (click)="removeCoApplicant($index)"
+                class="text-xs font-medium text-rose-600 hover:underline cursor-pointer"
+              >
+                Remove
+              </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <input type="text" formControlName="customerId" placeholder="Customer ID *" class="px-3 py-1.5 text-sm font-mono rounded-lg border border-brand-slate-border bg-white" />
+              <input type="text" formControlName="taxId" placeholder="Tax ID *" class="px-3 py-1.5 text-sm font-mono rounded-lg border border-brand-slate-border bg-white" />
+              <input type="email" formControlName="email" placeholder="Email" class="px-3 py-1.5 text-sm rounded-lg border border-brand-slate-border bg-white" />
+            </div>
+          </div>
+          }
+        </div>
+      </div>
+
+      <!-- Footer Actions -->
+      <div class="px-6 py-4 bg-slate-50/50 border-t border-brand-slate-border flex flex-wrap items-center justify-end gap-3">
+        <button
+          type="button"
+          (click)="run('REVIEW')"
+          [disabled]="submittingMode() !== null"
+          class="px-4 py-2 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 text-sm font-semibold hover:bg-amber-100 cursor-pointer disabled:opacity-60"
+        >
+          {{ submittingMode() === 'REVIEW' ? 'Requesting Review...' : 'Request Manual Review' }}
+        </button>
+        <button
+          type="submit"
+          [disabled]="submittingMode() !== null"
+          class="btn-primary px-5 py-2 text-sm cursor-pointer disabled:opacity-60"
+        >
+          {{ submittingMode() === 'EVALUATE' ? 'Evaluating...' : 'Run Evaluation' }}
+        </button>
+      </div>
+    </form>
+
+    <!-- Right 1/3: Assessment Result Card -->
+    <section class="bg-white border border-brand-slate-border rounded-card shadow-card overflow-hidden">
+      <div class="px-6 py-4 border-b border-brand-slate-border">
+        <h2 class="text-base font-semibold text-brand-slate-text-primary">
+          Assessment Result
+        </h2>
+      </div>
+
+      <div class="p-6">
+        @if (!assessment()) {
+        <p class="text-sm text-brand-slate-text-secondary">
+          Submit an evaluation or manual review request to inspect the fraud score, disposition, and triggered signals here.
+        </p>
+        } @else {
+        @if (assessment(); as a) {
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center gap-2">
+                <span class="px-3 py-1 rounded-full text-sm font-bold bg-rose-50 text-rose-700 border border-rose-200 tabular-nums">
+                  {{ a.fraudScore }} / 100
+                </span>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                  {{ a.riskLevel }}
+                </span>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                  {{ a.disposition }}
+                </span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 text-xs p-3.5 rounded-xl bg-slate-50 border border-brand-slate-border">
+            <div>
+              <div class="text-brand-slate-text-secondary uppercase font-semibold text-[10px]">Action</div>
+              <div class="font-semibold text-brand-slate-text-primary mt-0.5">{{ a.recommendedAction }}</div>
+            </div>
+            <div>
+              <div class="text-brand-slate-text-secondary uppercase font-semibold text-[10px]">Funding Hold</div>
+              <div class="font-semibold mt-0.5" [class.text-rose-600]="a.fundingBlocked" [class.text-emerald-600]="!a.fundingBlocked">
+                {{ a.fundingBlocked ? 'BLOCKED' : 'CLEAR' }}
+              </div>
+            </div>
+            <div class="col-span-2">
+              <div class="text-brand-slate-text-secondary uppercase font-semibold text-[10px]">Evaluated At</div>
+              <div class="text-brand-slate-text-primary mt-0.5">{{ a.evaluatedAt | date:'medium' }}</div>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-brand-slate-text-secondary">
+              Triggered Signals ({{ a.triggeredSignals.length }})
+            </h3>
+            @if (a.triggeredSignals.length === 0) {
+            <p class="text-xs text-brand-slate-text-secondary">No rules triggered.</p>
+            } @else {
+            @for (sig of a.triggeredSignals; track sig.ruleCode) {
+            <div class="p-3 rounded-lg border border-brand-slate-border text-xs space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono font-bold text-brand-slate-text-primary">{{ sig.ruleCode }}</span>
+                <span class="font-bold text-rose-700 tabular-nums">+{{ sig.scoreContribution }}</span>
+              </div>
+              <p class="text-brand-slate-text-secondary">{{ sig.description }}</p>
+            </div>
+            }
+            }
+          </div>
+
+          @if (a.caseId) {
+          <a
+            [routerLink]="['/los/fraud/cases', a.caseId]"
+            [queryParams]="{ applicationId: a.applicationId }"
+            class="block w-full text-center btn-primary py-2 text-xs"
+          >
+            Open Case {{ a.caseId }} →
+          </a>
+          }
+        </div>
+        }
+        }
+      </div>
+    </section>
+  </div>
+</div>

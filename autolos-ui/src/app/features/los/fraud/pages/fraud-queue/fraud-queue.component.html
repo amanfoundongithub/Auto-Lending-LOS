@@ -1,0 +1,174 @@
+<div class="max-w-7xl mx-auto space-y-6">
+  <!-- Header -->
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <p class="text-xs font-medium text-brand-slate-text-secondary mb-1">
+        LOS / Fraud / <span class="text-brand-slate-text-primary">Queue</span>
+      </p>
+      <h1 class="text-2xl font-bold text-brand-slate-text-primary">Fraud Queue</h1>
+      <p class="text-sm text-brand-slate-text-secondary mt-1">
+        Monitor, investigate, and resolve flagged loan applications and fraud holds.
+      </p>
+    </div>
+
+    <button
+      type="button"
+      (click)="loadCases()"
+      [disabled]="loading()"
+      class="px-3.5 py-2 rounded-lg border border-brand-slate-border bg-white text-sm font-medium text-brand-slate-text-primary hover:bg-slate-50 cursor-pointer"
+    >
+      {{ loading() ? 'Refreshing...' : 'Refresh' }}
+    </button>
+  </div>
+
+  <!-- KPI Strip -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="bg-white border border-brand-slate-border rounded-card shadow-card p-5">
+      <p class="text-xs font-medium text-brand-slate-text-secondary">Cases Loaded</p>
+      <p class="text-2xl font-bold text-brand-slate-text-primary mt-1">{{ kpis().total }}</p>
+    </div>
+    <div class="bg-white border border-brand-slate-border rounded-card shadow-card p-5">
+      <p class="text-xs font-medium text-brand-slate-text-secondary">Investigating</p>
+      <p class="text-2xl font-bold text-amber-600 mt-1">{{ kpis().investigating }}</p>
+    </div>
+    <div class="bg-white border border-brand-slate-border rounded-card shadow-card p-5">
+      <p class="text-xs font-medium text-brand-slate-text-secondary">High Risk (≥ 70)</p>
+      <p class="text-2xl font-bold text-rose-600 mt-1">{{ kpis().highRisk }}</p>
+    </div>
+    <div class="bg-white border border-brand-slate-border rounded-card shadow-card p-5">
+      <p class="text-xs font-medium text-brand-slate-text-secondary">Confirmed Fraud</p>
+      <p class="text-2xl font-bold text-rose-700 mt-1">{{ kpis().confirmed }}</p>
+    </div>
+  </div>
+
+  @if (errorMessage(); as error) {
+  <div class="p-4 rounded-card bg-rose-50 border border-rose-200 text-rose-800 text-sm">
+    {{ error }}
+  </div>
+  }
+
+  <!-- Table Card -->
+  <section class="bg-white border border-brand-slate-border rounded-card shadow-card overflow-hidden">
+    <!-- Filter Bar -->
+    <div class="px-6 py-4 border-b border-brand-slate-border flex flex-wrap items-center justify-between gap-4">
+      <div class="flex flex-wrap items-center gap-2">
+        @for (filter of statusFilters; track filter.label) {
+        <button
+          type="button"
+          (click)="selectStatus(filter.value)"
+          class="px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer"
+          [class.bg-indigo-50]="selectedStatus() === filter.value"
+          [class.border-brand-indigo]="selectedStatus() === filter.value"
+          [class.text-brand-indigo]="selectedStatus() === filter.value"
+          [class.bg-white]="selectedStatus() !== filter.value"
+          [class.border-brand-slate-border]="selectedStatus() !== filter.value"
+          [class.text-brand-slate-text-secondary]="selectedStatus() !== filter.value"
+        >
+          {{ filter.label }}
+        </button>
+        }
+      </div>
+
+      <input
+        type="text"
+        [ngModel]="searchQuery()"
+        (ngModelChange)="searchQuery.set($event)"
+        placeholder="Filter by Case ID, App ID, Dealer, Rule..."
+        class="w-full sm:w-72 px-3 py-1.5 text-sm rounded-lg border border-brand-slate-border bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-indigo/20 focus:border-brand-indigo"
+      />
+    </div>
+
+    <!-- Data Table -->
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="bg-slate-50/80 border-b border-brand-slate-border text-[11px] font-semibold uppercase tracking-wider text-brand-slate-text-secondary">
+        <tr>
+          <th class="px-6 py-3">Case / App ID</th>
+          <th class="px-6 py-3">Dealer</th>
+          <th class="px-6 py-3">Triggered Rules</th>
+          <th class="px-6 py-3">Score</th>
+          <th class="px-6 py-3">Disposition</th>
+          <th class="px-6 py-3">Updated</th>
+          <th class="px-6 py-3 text-right">Action</th>
+        </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+        @if (loading()) {
+        <tr>
+          <td colspan="7" class="px-6 py-10 text-center text-brand-slate-text-secondary">
+            Loading fraud cases...
+          </td>
+        </tr>
+        } @else if (filteredCases().length === 0) {
+        <tr>
+          <td colspan="7" class="px-6 py-10 text-center text-brand-slate-text-secondary">
+            No fraud cases found matching the current filter.
+          </td>
+        </tr>
+        } @else {
+        @for (item of filteredCases(); track item.caseId) {
+        <tr class="hover:bg-slate-50/70 transition-colors">
+          <td class="px-6 py-4">
+            <div class="font-mono font-semibold text-brand-indigo text-xs">
+              {{ item.applicationId }}
+            </div>
+            <div class="font-mono text-[11px] text-brand-slate-text-secondary mt-0.5">
+              {{ item.caseId }}
+            </div>
+          </td>
+          <td class="px-6 py-4 font-mono text-xs text-brand-slate-text-primary">
+            {{ item.dealerId }}
+          </td>
+          <td class="px-6 py-4">
+            <div class="flex flex-wrap gap-1.5 max-w-xs">
+              @for (sig of item.signals.slice(0, 2); track sig.ruleCode) {
+              <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[10px] font-semibold">
+                        {{ sig.ruleCode }}
+                      </span>
+              }
+              @if (item.signals.length > 2) {
+              <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-semibold">
+                        +{{ item.signals.length - 2 }}
+                      </span>
+              }
+            </div>
+          </td>
+          <td class="px-6 py-4">
+                  <span
+                    class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold tabular-nums"
+                    [class]="scoreBadgeClass(item.fraudScore)"
+                  >
+                    {{ item.fraudScore }} / 100
+                  </span>
+          </td>
+          <td class="px-6 py-4">
+                  <span
+                    class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wide"
+                    [class]="statusBadgeClass(item.status)"
+                  >
+                    {{ item.status }}
+                  </span>
+            @if (item.entityBlacklisted) {
+            <span class="ml-1.5 text-[10px] font-semibold text-rose-600">BLACKLISTED</span>
+            }
+          </td>
+          <td class="px-6 py-4 text-xs text-brand-slate-text-secondary whitespace-nowrap">
+            {{ (item.updatedAt || item.createdAt) | date:'short' }}
+          </td>
+          <td class="px-6 py-4 text-right whitespace-nowrap">
+            <a
+              [routerLink]="['/los/fraud/cases', item.caseId]"
+              [queryParams]="{ applicationId: item.applicationId }"
+              class="px-3 py-1.5 rounded-lg border border-brand-slate-border bg-white text-xs font-semibold text-brand-indigo hover:bg-indigo-50 transition-colors"
+            >
+              Open Case →
+            </a>
+          </td>
+        </tr>
+        }
+        }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>

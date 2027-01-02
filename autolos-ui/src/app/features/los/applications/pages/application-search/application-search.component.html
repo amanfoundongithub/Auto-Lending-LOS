@@ -1,0 +1,166 @@
+<div class="max-w-4xl mx-auto space-y-6">
+  <!-- Header -->
+  <div>
+    <p class="text-xs font-medium text-brand-slate-text-secondary mb-1">
+      LOS / Applications /
+      <span class="text-brand-slate-text-primary">Get Application</span>
+    </p>
+    <h1 class="text-2xl font-bold text-brand-slate-text-primary">
+      Search Application
+    </h1>
+    <p class="text-sm text-brand-slate-text-secondary mt-1">
+      Look up an existing loan application by its Application ID to view status, review details, or resume a draft.
+    </p>
+  </div>
+
+  <!-- Search Card -->
+  <section class="bg-white border border-brand-slate-border rounded-card shadow-card p-6 space-y-4">
+    <form (submit)="$event.preventDefault(); onSearch()" class="flex flex-col sm:flex-row gap-3">
+      <div class="relative flex-1">
+        <svg
+          class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          aria-hidden="true"
+        >
+          <circle cx="11" cy="11" r="8" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.35-4.35" />
+        </svg>
+        <input
+          type="text"
+          [formControl]="searchControl"
+          placeholder="Enter Application ID (e.g. APP-2027-0194)..."
+          class="w-full pl-10 pr-4 py-2.5 text-sm font-mono rounded-lg border border-brand-slate-border bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-indigo/20 focus:border-brand-indigo transition-colors"
+        />
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        @if (searchControl.value) {
+        <button
+          type="button"
+          (click)="clearSearch()"
+          class="px-4 py-2.5 rounded-lg border border-brand-slate-border bg-white text-sm font-medium text-brand-slate-text-secondary hover:bg-slate-50 cursor-pointer"
+        >
+          Clear
+        </button>
+        }
+        <button
+          type="submit"
+          [disabled]="searching()"
+          class="btn-primary px-5 py-2.5 text-sm cursor-pointer whitespace-nowrap"
+        >
+          {{ searching() ? 'Searching...' : 'Search' }}
+        </button>
+      </div>
+    </form>
+
+    <!-- Recent Lookups -->
+    @if (recentIds().length > 0) {
+    <div class="flex flex-wrap items-center gap-2 pt-1">
+      <span class="text-xs text-brand-slate-text-secondary">Recent:</span>
+      @for (recent of recentIds(); track recent) {
+      <button
+        type="button"
+        (click)="onSearch(recent)"
+        class="px-2.5 py-1 rounded-md text-xs font-mono bg-slate-100 hover:bg-indigo-50 hover:text-brand-indigo text-slate-600 transition-colors cursor-pointer"
+      >
+        {{ recent }}
+      </button>
+      }
+    </div>
+    }
+  </section>
+
+  <!-- Error Banner -->
+  @if (errorMessage(); as error) {
+  <div class="p-4 rounded-card bg-rose-50 border border-rose-200 text-rose-800 text-sm">
+    {{ error }}
+  </div>
+  }
+
+  <!-- Result Preview Card -->
+  @if (result(); as app) {
+  <section class="bg-white border border-brand-slate-border rounded-card shadow-card overflow-hidden">
+    <div class="px-6 py-4 border-b border-brand-slate-border flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <h2 class="text-base font-bold font-mono text-brand-slate-text-primary">
+            {{ app.applicationId || app.id }}
+          </h2>
+          @if (app.status) {
+          <span class="px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-full bg-indigo-50 text-brand-indigo border border-indigo-100">
+                {{ app.status }}
+              </span>
+          }
+        </div>
+        <p class="text-xs text-brand-slate-text-secondary mt-0.5">
+          Dealer ID: <span class="font-mono">{{ app.dealerId || '—' }}</span>
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          (click)="openEdit(app.applicationId || app.id)"
+          class="px-3.5 py-2 rounded-lg border border-brand-slate-border bg-white text-xs font-semibold text-brand-slate-text-primary hover:bg-slate-50 cursor-pointer"
+        >
+          Edit Draft
+        </button>
+        <button
+          type="button"
+          (click)="openDetail(app.applicationId || app.id)"
+          class="btn-primary text-xs px-4 py-2 cursor-pointer"
+        >
+          View Full Details →
+        </button>
+      </div>
+    </div>
+
+    <div class="p-6 grid grid-cols-1 sm:grid-cols-3 gap-5">
+      <div>
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-brand-slate-text-secondary">
+          Primary Applicant
+        </div>
+        <div class="text-sm font-semibold text-brand-slate-text-primary mt-1">
+          {{ app.primaryApplicant?.firstName }} {{ app.primaryApplicant?.lastName }}
+        </div>
+        @if (app.primaryApplicant?.email) {
+        <div class="text-xs text-brand-slate-text-secondary mt-0.5">
+          {{ app.primaryApplicant.email }}
+        </div>
+        }
+      </div>
+
+      <div>
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-brand-slate-text-secondary">
+          Vehicle
+        </div>
+        <div class="text-sm font-semibold text-brand-slate-text-primary mt-1">
+          {{ app.vehicle?.year }} {{ app.vehicle?.make }} {{ app.vehicle?.model }}
+        </div>
+        @if (app.vehicle?.vin) {
+        <div class="text-xs font-mono text-brand-slate-text-secondary mt-0.5">
+          {{ app.vehicle.vin }}
+        </div>
+        }
+      </div>
+
+      <div>
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-brand-slate-text-secondary">
+          Purchase Price / Term
+        </div>
+        <div class="text-sm font-semibold text-brand-slate-text-primary mt-1 tabular-nums">
+          {{ (app.vehicle?.purchasePrice ?? 0) | currency:'USD':'symbol':'1.0-0' }}
+          @if (app.dealStructure?.tenorMonths) {
+          <span class="text-xs font-normal text-brand-slate-text-secondary">
+                ({{ app.dealStructure.tenorMonths }} mo)
+              </span>
+          }
+        </div>
+      </div>
+    </div>
+  </section>
+  }
+</div>
